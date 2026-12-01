@@ -136,23 +136,27 @@ export default function SaveConflictDialog() {
                   {entity} · {kind}
                   {c.their_user ? ` · ${c.their_user}` : ''}
                 </div>
-                <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
-                  <ConflictValue
-                    label="Было"
-                    lines={values.base}
-                    className="text-muted-foreground"
-                  />
-                  <ConflictValue
-                    label="У вас"
-                    lines={values.yours}
-                    className="font-medium text-success"
-                  />
-                  <ConflictValue
-                    label={sameUser ? 'В другой вкладке' : 'На сервере'}
-                    lines={values.theirs}
-                    className="font-medium text-info"
-                  />
-                </dl>
+                {values.summary ? (
+                  <p className="mt-3 text-xs text-muted-foreground">{values.summary}</p>
+                ) : (
+                  <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+                    <ConflictValue
+                      label="Было"
+                      lines={values.base}
+                      className="text-muted-foreground"
+                    />
+                    <ConflictValue
+                      label="У вас"
+                      lines={values.yours}
+                      className="font-medium text-success"
+                    />
+                    <ConflictValue
+                      label={sameUser ? 'В другой вкладке' : 'На сервере'}
+                      lines={values.theirs}
+                      className="font-medium text-info"
+                    />
+                  </dl>
+                )}
               </li>
             );
           })}
