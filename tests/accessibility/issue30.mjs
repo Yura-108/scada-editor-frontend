@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { checkContrast } from './contrast.mjs';
 import { mockWorkspace } from './fixtures.mjs';
 
+const importedRoot = 'Площадка 1.test-catalog';
 const catalog = 'BN1.Очень-длинное-название-базы-каналов';
 const tag = catalog + '.Насос.Группа.Параметры.Уставка';
 const secondTag = 'BN2.Другая-база.Двигатель.Ток';
@@ -39,8 +40,27 @@ async function mockIssue(context, origin) {
   await context.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace(/\/$/, '');
+    if (path === '/api/device/import') {
+      assert.equal(route.request().method(), 'POST');
+      const form = route.request().postDataBuffer()?.toString();
+      assert.ok(form?.includes('filename="test-catalog.cdbx"'));
+      assert.ok(form?.includes('name="project"\r\n\r\ntest-catalog'));
+      return route.fulfill({
+        json: {
+          root: importedRoot,
+          channels: 1,
+          nodes: 1,
+          merged: [],
+          guessedType: [],
+          skipped: [],
+        },
+      });
+    }
     if (path === '/api/device/fullHierarchy') {
       const root = url.searchParams.get('project');
+      if (root === importedRoot) {
+        return route.fulfill({ json: { nodes: [{ key: importedRoot + '.Канал' }], params: [] } });
+      }
       roots.push(root);
       return route.fulfill({
         json: { nodes: [{ key: root === catalog ? tag : secondTag }], params: [] },
@@ -90,6 +110,24 @@ async function capture(page, name) {
   if (!dir) return;
   await mkdir(dir, { recursive: true });
   await page.screenshot({ path: join(dir, name + '.png'), animations: 'disabled' });
+}
+
+async function verifyCatalogImport(page, origin) {
+  await page.goto(origin + '/channels');
+  await page.getByText('База каналов не загружена', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Импорт .cdbx', exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Выберите файл .cdbx' }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: 'test-catalog.cdbx',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('fixture'),
+  });
+  await page.getByRole('button', { name: 'Импортировать', exact: true }).click();
+  const report = page.getByRole('dialog', { name: 'Импорт завершён' });
+  await report.getByText(importedRoot, { exact: true }).waitFor();
 }
 
 export async function verifyIssue30(browser, origin) {
@@ -210,8 +248,9 @@ export async function verifyIssue30(browser, origin) {
     await page.getByRole('tab', { name: 'История таблиц', exact: true }).click();
     await page.getByText('Добавлена таблица «table_1»', { exact: true }).waitFor();
     await capture(page, 'data-history');
+    await verifyCatalogImport(page, origin);
     console.log(
-      'Issue #30: подписи 1280 px, выбор проекта, дерево тегов, справка, применение и история проверены.',
+      'Issue #30: подписи 1280 px, выбор проекта, дерево тегов, справка, применение, история и отправка .cdbx проверены.',
     );
   } finally {
     await context.close();

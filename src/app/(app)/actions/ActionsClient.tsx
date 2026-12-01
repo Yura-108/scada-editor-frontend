@@ -153,6 +153,7 @@ export default function ActionsClient() {
       <PageHeader
         title="Действия операторов"
         help={ACTIONS_HELP}
+        helpSectionId="actions"
         description="Нажатия операторов в мониторе, управление процедурами и ручные записи тегов"
         alwaysShowTitle
       />

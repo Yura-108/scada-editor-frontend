@@ -10,8 +10,8 @@ import type { SectionHelp } from '@/shared/ui/page/PageHelp';
 const KEY = 'scada.section-help.intro.automation';
 let shownInTab = false;
 
-export function AutomationHelpIntro({ help }: { help: SectionHelp }) {
-  const hidden = useSectionHelpHidden();
+export function AutomationHelpIntro({ help, sectionId }: { help: SectionHelp; sectionId: string }) {
+  const hidden = useSectionHelpHidden(sectionId);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {

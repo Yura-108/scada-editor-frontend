@@ -74,11 +74,14 @@ export function AutomationPage({
         (sameWatchdog(draft.watchdog, saved.watchdog) ? 0 : 1)
       : 0;
 
+  const helpSectionId = `automation-${tab}`;
+
   return (
     <PageFrame>
       <PageHeader
         title="Автоматизация"
         help={AUTOMATION_HELP[tab]}
+        helpSectionId={helpSectionId}
         actions={
           <AutomationHeaderActions doc={doc} canWrite={canWrite} unsavedCount={unsavedCount} />
         }
@@ -100,7 +103,7 @@ export function AutomationPage({
         />
       </PageHeader>
 
-      <AutomationHelpIntro help={AUTOMATION_HELP[tab]} />
+      <AutomationHelpIntro help={AUTOMATION_HELP[tab]} sectionId={helpSectionId} />
 
       {project && draft && !canWrite && <ReadOnlyBanner projectName={project.name} />}
 

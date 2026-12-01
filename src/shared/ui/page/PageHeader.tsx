@@ -15,6 +15,7 @@ import { PageHelp, type SectionHelp } from './PageHelp';
  * `className` — для строки с содержимым (например, свой `gap`).
  * `actions` также подходит для статусов, которые должны оставаться на виду.
  * `help` добавляет кнопку «?» у правого края шапки.
+ * `helpSectionId` — идентификатор раздела для настройки скрытия справки по разделу.
  */
 export function PageHeader({
   title,
@@ -22,6 +23,7 @@ export function PageHeader({
   description,
   actions,
   help,
+  helpSectionId,
   alwaysShowTitle = false,
   shrinkContent = false,
   stackOnNarrow = false,
@@ -34,6 +36,8 @@ export function PageHeader({
   description?: React.ReactNode;
   actions?: React.ReactNode;
   help?: SectionHelp;
+  /** Идентификатор раздела для настройки скрытия справки по разделу. */
+  helpSectionId?: string;
   alwaysShowTitle?: boolean;
   shrinkContent?: boolean;
   /** На узком экране отдаёт вкладкам всю первую строку. */
@@ -98,7 +102,7 @@ export function PageHeader({
           {actions}
         </div>
       )}
-      {help && <PageHelp help={help} />}
+      {help && helpSectionId && <PageHelp help={help} sectionId={helpSectionId} />}
     </div>
   );
 }
