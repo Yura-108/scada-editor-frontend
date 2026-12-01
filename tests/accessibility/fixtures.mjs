@@ -27,13 +27,20 @@ const responses = new Map([
   ['/api/logs', [1, 2].map((id) => ({ ...logEntry, id, sequence: id }))],
 ]);
 
-export async function mockWorkspace(context, origin) {
+export async function mockWorkspace(context, origin, { restoreProject = true } = {}) {
   // Тестовая сессия нужна только фронтенду. Запросы API и WS не выходят за пределы браузера.
   const claims = Buffer.from(
-    JSON.stringify({ sub: 'fixture-operator', admin: true, exp: Math.floor(Date.now() / 1000) + 600 }),
+    JSON.stringify({
+      sub: 'fixture-operator',
+      admin: true,
+      exp: Math.floor(Date.now() / 1000) + 600,
+    }),
   ).toString('base64url');
-  await context.addCookies([{ name: 'access_token', value: `fixture.${claims}.fixture`, url: origin }]);
-  await context.addInitScript(() => localStorage.setItem('scada.lastProjectId', '27'));
+  await context.addCookies([
+    { name: 'access_token', value: `fixture.${claims}.fixture`, url: origin },
+  ]);
+  if (restoreProject)
+    await context.addInitScript(() => localStorage.setItem('scada.lastProjectId', '27'));
   await context.routeWebSocket('**/*', (socket) => socket.close());
   await context.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
@@ -41,7 +48,9 @@ export async function mockWorkspace(context, origin) {
     if (path === '/api/device/hierarchy') {
       await route.fulfill({
         json: {
-          nodes: ['Проект 1', 'Проект 2'].map((name) => ({ key: `${url.searchParams.get('site')}.${name}` })),
+          nodes: ['Проект 1', 'Проект 2'].map((name) => ({
+            key: `${url.searchParams.get('site')}.${name}`,
+          })),
           params: [],
         },
       });

@@ -146,6 +146,8 @@ export function DataPage({
             canRemoveTable={!!data && data.tables.length > 0}
             tablesLoaded={!!data}
             tablesDirty={dataDirty}
+            applying={tables.applying}
+            awaitingApply={tables.awaitingApply}
             dirty={dirty}
             saving={saving}
             invalidCells={invalidCells}

@@ -219,12 +219,12 @@ const DeviceTreePanel = ({ fill = false, compact = false }: DeviceTreePanelProps
             // Встроенное дерево («Автоматизация», выбор тега): выбор проекта прямо здесь, а не
             // отсылка в другой раздел.
             <div className="flex flex-col items-center gap-3 px-4 py-8 text-center text-sm text-muted-foreground">
-              <p>Дерево пусто — загрузите площадку и проект:</p>
+              <p>Выберите площадку и базу каналов, затем нажмите «Загрузить».</p>
               <ChannelsProjectPicker layout="stacked" />
             </div>
           ) : (
             <div className="px-4 py-10 text-center text-sm text-muted-foreground">
-              Дерево пусто — выберите площадку и проект на панели сверху.
+              Выберите площадку и базу каналов на панели сверху.
             </div>
           )
         ) : (

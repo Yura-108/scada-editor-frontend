@@ -1,34 +1,38 @@
-"use client";
+'use client';
 
-import React, {useEffect, useState} from "react";
-import {FileUp, FolderPlus} from "lucide-react";
-import {toast} from "sonner";
-import {cn} from "@/shared/lib/cn";
-import {useModalStore} from "@/shared/ui/dialog/modalStore";
-import {Button} from "@/shared/ui/Button";
-import {Field} from "@/shared/ui/field/Field";
-import {Input} from "@/shared/ui/field/Input";
-import {Select} from "@/shared/ui/field/Select";
-import {fieldBase, fieldLabelClass, fieldSizes} from "@/shared/ui/field/fieldStyles";
-import {useCloseModal} from "@/shared/ui/dialog/useCloseModal";
-import {DialogBody, DialogFooter, DialogHeader} from "@/shared/ui/dialog/DialogParts";
-import {pickFile} from "@/shared/lib/pickFile";
-import type {CdbxImportReport} from "@/core/devices";
-import {openImportReportModal} from "./OpenImportReportModal";
-import {errorTextFromJson} from "@/core/access";
-import {useDeviceTreeStore} from "@/core/devices";
+import React, { useEffect, useState } from 'react';
+import { FileUp, FolderPlus } from 'lucide-react';
+import { toast } from 'sonner';
+import { cn } from '@/shared/lib/cn';
+import { useModalStore } from '@/shared/ui/dialog/modalStore';
+import { Button } from '@/shared/ui/Button';
+import { Field } from '@/shared/ui/field/Field';
+import { Input } from '@/shared/ui/field/Input';
+import { Select } from '@/shared/ui/field/Select';
+import { fieldBase, fieldLabelClass, fieldSizes } from '@/shared/ui/field/fieldStyles';
+import { useCloseModal } from '@/shared/ui/dialog/useCloseModal';
+import { DialogBody, DialogFooter, DialogHeader } from '@/shared/ui/dialog/DialogParts';
+import { pickFile } from '@/shared/lib/pickFile';
+import type { CdbxImportReport } from '@/core/devices';
+import { openImportReportModal } from './OpenImportReportModal';
+import { errorTextFromJson } from '@/core/access';
+import { useDeviceTreeStore } from '@/core/devices';
 
 /** Кнопка выбора файла выглядит как поле. */
-const pickerClass = cn(fieldBase, "flex items-center gap-3 text-left");
+const pickerClass = cn(fieldBase, 'flex items-center gap-3 text-left');
 
 /** Пункт «Новая площадка…» в списке площадок. */
-const NEW_SITE = "__new__";
+const NEW_SITE = '__new__';
 
 /** Площадка и проект — имена узлов базы, точка в них разделяет уровни пути. */
-const badSegment = (value: string) => !value.trim() || value.includes(".");
+const badSegment = (value: string) => !value.trim() || value.includes('.');
 
 /** Выбор одного файла исходников ПЛК; повторный клик по выбранному — сброс. */
-function PlcSourceButton({hint, file, onChange}: {
+function PlcSourceButton({
+  hint,
+  file,
+  onChange,
+}: {
   hint: string;
   file: File | null;
   onChange: (file: File | null) => void;
@@ -38,7 +42,7 @@ function PlcSourceButton({hint, file, onChange}: {
       onChange(null);
       return;
     }
-    const picked = await pickFile("");
+    const picked = await pickFile('');
     if (picked) onChange(picked);
   };
 
@@ -46,8 +50,8 @@ function PlcSourceButton({hint, file, onChange}: {
     <button
       type="button"
       onClick={() => void handleClick()}
-      title={file ? "Убрать файл" : `Выбрать ${hint}`}
-      className={cn(pickerClass, fieldSizes.sm, !file && "text-muted-foreground")}
+      title={file ? 'Убрать файл' : `Выбрать ${hint}`}
+      className={cn(pickerClass, fieldSizes.sm, !file && 'text-muted-foreground')}
     >
       <FileUp className="h-4 w-4 shrink-0 text-primary" />
       <span className="min-w-0 flex-1 truncate">{file ? file.name : hint}</span>
@@ -63,8 +67,8 @@ function ImportCdbxContent() {
   // Исходники проекта ПЛК (контракт, раздел 1.1): необязательны и независимы друг от друга.
   const [ioFile, setIoFile] = useState<File | null>(null);
   const [objectsFile, setObjectsFile] = useState<File | null>(null);
-  const [site, setSite] = useState("");
-  const [project, setProject] = useState("");
+  const [site, setSite] = useState('');
+  const [project, setProject] = useState('');
   const [sites, setSites] = useState<string[]>([]);
   // Новая площадка вводится руками; по умолчанию — выбор из существующих. Раньше площадка
   // всегда была свободным полем с примером «Барановичи-1», и опечатка в «BN1» молча
@@ -73,32 +77,42 @@ function ImportCdbxContent() {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    fetch("/api/device/site/")
-      .then(res => (res.ok ? res.json() : []))
+    fetch('/api/device/site/')
+      .then((res) => (res.ok ? res.json() : []))
       .then((data: unknown) => {
-        const list = Array.isArray(data) ? data.filter((s): s is string => typeof s === "string") : [];
+        const list = Array.isArray(data)
+          ? data.filter((s): s is string => typeof s === 'string')
+          : [];
         setSites(list);
-        if (list.length) setSite(prev => prev || list[0]);
+        if (list.length) setSite((prev) => prev || list[0]);
         else setNewSite(true);
       })
-      .catch(() => { setSites([]); setNewSite(true); });
+      .catch(() => {
+        setSites([]);
+        setNewSite(true);
+      });
   }, []);
 
-  const siteTaken = newSite && sites.some(s => s.trim().toLowerCase() === site.trim().toLowerCase());
+  const siteTaken =
+    newSite && sites.some((s) => s.trim().toLowerCase() === site.trim().toLowerCase());
 
   const handlePick = async () => {
-    const picked = await pickFile(".cdbx");
+    const picked = await pickFile('.cdbx');
     if (!picked) return;
     setFile(picked);
     // Имя проекта по умолчанию — из файла, но менять его инженер вправе: бэкенд из файла
     // ничего не берёт, путь базы задаётся здесь.
     if (!project.trim()) {
-      const base = picked.name.replace(/\.cdbx$/i, "").replace(/\./g, "_").trim();
+      const base = picked.name
+        .replace(/\.cdbx$/i, '')
+        .replace(/\./g, '_')
+        .trim();
       if (base) setProject(base);
     }
   };
 
-  const canSubmit = Boolean(file) && !badSegment(site) && !badSegment(project) && !siteTaken && !isLoading;
+  const canSubmit =
+    Boolean(file) && !badSegment(site) && !badSegment(project) && !siteTaken && !isLoading;
 
   const handleSubmit = async () => {
     if (!file || !canSubmit) return;
@@ -106,21 +120,23 @@ function ImportCdbxContent() {
     setIsLoading(true);
     try {
       const form = new FormData();
-      form.append("file", file);
-      form.append("site", site.trim());
-      form.append("project", project.trim());
+      form.append('file', file);
+      form.append('site', site.trim());
+      form.append('project', project.trim());
       // Только выбранные: расширение не проверяем, непохожее бэкенд молча пропустит.
-      if (ioFile) form.append("io", ioFile);
-      if (objectsFile) form.append("objects", objectsFile);
+      if (ioFile) form.append('io', ioFile);
+      if (objectsFile) form.append('objects', objectsFile);
 
-      const res = await fetch("/api/device/import", {method: "POST", body: form});
+      const res = await fetch('/api/device/import', { method: 'POST', body: form });
       const data = await res.json().catch(() => null);
 
       if (!res.ok) {
         // 409 «проект уже есть» и 400 «битый файл» — объяснимые отказы, текст бэкенда
         // точнее любого нашего: показываем его как есть.
         // 403 PATH_NOT_ALLOWED — проект вне веток каталога пользователя.
-        throw new Error(errorTextFromJson(res.status, data, `Не удалось импортировать файл (${res.status})`));
+        throw new Error(
+          errorTextFromJson(res.status, data, `Не удалось импортировать файл (${res.status})`),
+        );
       }
 
       const report = data as CdbxImportReport;
@@ -134,8 +150,8 @@ function ImportCdbxContent() {
 
       openImportReportModal(report);
     } catch (err) {
-      console.error("Ошибка импорта .cdbx:", err);
-      toast.error(err instanceof Error ? err.message : "Не удалось импортировать файл");
+      console.error('Ошибка импорта .cdbx:', err);
+      toast.error(err instanceof Error ? err.message : 'Не удалось импортировать файл');
     } finally {
       setIsLoading(false);
     }
@@ -145,7 +161,7 @@ function ImportCdbxContent() {
     <>
       <DialogHeader
         title="Импорт базы каналов"
-        description="Файл `.cdbx` старой системы станет новым проектом базы каналов. Площадку и имя проекта задаёте вы — из файла они не берутся. Существующие проекты импорт не трогает."
+        description="Из файла .cdbx будет создана новая база каналов. Выберите площадку и укажите имя базы. Существующие базы сохранятся."
       />
 
       <DialogBody className="space-y-5">
@@ -154,11 +170,11 @@ function ImportCdbxContent() {
           <button
             type="button"
             onClick={() => void handlePick()}
-            className={cn(pickerClass, fieldSizes.md, !file && "text-muted-foreground")}
+            className={cn(pickerClass, fieldSizes.md, !file && 'text-muted-foreground')}
           >
             <FileUp className="h-5 w-5 shrink-0 text-primary" />
             <span className="min-w-0 flex-1 truncate">
-              {file ? file.name : "Выберите файл .cdbx"}
+              {file ? file.name : 'Выберите файл .cdbx'}
             </span>
             {file && (
               <span className="shrink-0 text-xs text-muted-foreground">
@@ -172,25 +188,46 @@ function ImportCdbxContent() {
           <Select
             value={newSite ? NEW_SITE : site}
             onValueChange={(v) => {
-              if (v === NEW_SITE) { setNewSite(true); setSite(""); }
-              else { setNewSite(false); setSite(v); }
+              if (v === NEW_SITE) {
+                setNewSite(true);
+                setSite('');
+              } else {
+                setNewSite(false);
+                setSite(v);
+              }
             }}
             placeholder="Выберите площадку"
-            options={[...sites.map(s => ({value: s, label: s})), {value: NEW_SITE, label: "Новая площадка…"}]}
+            options={[
+              ...sites.map((s) => ({ value: s, label: s })),
+              { value: NEW_SITE, label: 'Новая площадка…' },
+            ]}
           />
         </Field>
         {newSite && (
           <Field
             label="Имя новой площадки"
-            hint={sites.length ? "Будет создана новая площадка. Если площадка уже есть — выберите её в списке выше." : "Площадок ещё нет — импорт создаст первую."}
-            error={siteTaken ? "Такая площадка уже есть — выберите её в списке выше" : undefined}
+            hint={
+              sites.length
+                ? 'Будет создана новая площадка. Если площадка уже есть — выберите её в списке выше.'
+                : 'Площадок ещё нет — импорт создаст первую.'
+            }
+            error={siteTaken ? 'Такая площадка уже есть — выберите её в списке выше' : undefined}
           >
-            <Input autoFocus value={site} onChange={(e) => setSite(e.target.value)} placeholder="Например, BN2" />
+            <Input
+              autoFocus
+              value={site}
+              onChange={(e) => setSite(e.target.value)}
+              placeholder="Например, BN2"
+            />
           </Field>
         )}
 
-        <Field label="Проект">
-          <Input value={project} onChange={(e) => setProject(e.target.value)} placeholder="BN1_MCA2" />
+        <Field label="Имя базы каналов">
+          <Input
+            value={project}
+            onChange={(e) => setProject(e.target.value)}
+            placeholder="BN1_MCA2"
+          />
         </Field>
 
         <details className="rounded-xl border border-border px-4 py-3">
@@ -199,7 +236,8 @@ function ImportCdbxContent() {
           </summary>
           <p className="mt-3 text-xs text-muted-foreground">
             Эти файлы лежат в проекте ПЛК рядом с <code>main.plua</code>. Без них приборы
-            раскладываются по общему правилу, а объекты получают имена вида <code>LINE1.OBJECT</code>.
+            раскладываются по общему правилу, а объекты получают имена вида{' '}
+            <code>LINE1.OBJECT</code>.
           </p>
           <div className="mt-3 space-y-2">
             <PlcSourceButton hint="main.io.lua" file={ioFile} onChange={setIoFile} />
@@ -207,9 +245,9 @@ function ImportCdbxContent() {
           </div>
         </details>
 
-        {(site.includes(".") || project.includes(".")) && (
+        {(site.includes('.') || project.includes('.')) && (
           <p className="text-sm text-destructive">
-            Точка разделяет уровни пути в базе — в имени площадки и проекта её быть не может.
+            Точка разделяет уровни пути в базе — в имени площадки и базы её быть не может.
           </p>
         )}
       </DialogBody>
@@ -218,7 +256,7 @@ function ImportCdbxContent() {
         <Button onClick={closeModal}>Отмена</Button>
         <Button variant="primary" onClick={() => void handleSubmit()} disabled={!canSubmit}>
           <FolderPlus size={16} />
-          {isLoading ? "Импорт…" : "Импортировать"}
+          {isLoading ? 'Импорт…' : 'Импортировать'}
         </Button>
       </DialogFooter>
     </>
@@ -226,5 +264,5 @@ function ImportCdbxContent() {
 }
 
 export function openImportCdbxModal() {
-  useModalStore.getState().openModal(<ImportCdbxContent />, {size: "md", closeOnOverlay: false});
+  useModalStore.getState().openModal(<ImportCdbxContent />, { size: 'md', closeOnOverlay: false });
 }

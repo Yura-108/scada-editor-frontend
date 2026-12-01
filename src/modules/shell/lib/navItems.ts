@@ -1,4 +1,14 @@
-import {Activity, ClipboardList, Cpu, Database, HashIcon, Layout, Scroll, ShieldCheck, type LucideIcon} from "lucide-react";
+import {
+  Activity,
+  ClipboardList,
+  Cpu,
+  Database,
+  HashIcon,
+  Layout,
+  Scroll,
+  ShieldCheck,
+  type LucideIcon,
+} from 'lucide-react';
 
 export interface NavItem {
   name: string;
@@ -9,17 +19,17 @@ export interface NavItem {
 }
 
 export const baseNavItems: NavItem[] = [
-  {name: "Редактор схем", href: "/editor", icon: Layout, projectScoped: true},
-  {name: "Монитор", href: "/monitor", icon: Activity, projectScoped: true},
-  {name: "Автоматизация", href: "/automation", icon: Cpu, projectScoped: true},
-  {name: "Данные проекта", href: "/data", icon: Database, projectScoped: true},
-  {name: "База каналов", href: "/channels", icon: HashIcon},
-  {name: "Логирование", href: "/log", icon: Scroll},
-  {name: "Журнал действий", href: "/actions", icon: ClipboardList},
+  { name: 'Редактор схем', href: '/editor', icon: Layout, projectScoped: true },
+  { name: 'Монитор', href: '/monitor', icon: Activity, projectScoped: true },
+  { name: 'Автоматизация', href: '/automation', icon: Cpu, projectScoped: true },
+  { name: 'Данные проекта', href: '/data', icon: Database, projectScoped: true },
+  { name: 'База каналов', href: '/channels', icon: HashIcon },
+  { name: 'Изменения базы каналов', href: '/log', icon: Scroll },
+  { name: 'Действия операторов', href: '/actions', icon: ClipboardList },
 ];
 
 /** Только администратору (claim `admin` из токена); сама страница проверяет это ещё раз. */
-export const adminItem: NavItem = {name: "Администрирование", href: "/admin", icon: ShieldCheck};
+export const adminItem: NavItem = { name: 'Администрирование', href: '/admin', icon: ShieldCheck };
 
 /**
  * Раздел считается активным и на вложенных маршрутах: точное сравнение
@@ -30,4 +40,4 @@ export const isSectionActive = (pathname: string, href: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
 
 export const sectionOf = (pathname: string): NavItem | undefined =>
-  [...baseNavItems, adminItem].find(item => isSectionActive(pathname, item.href));
+  [...baseNavItems, adminItem].find((item) => isSectionActive(pathname, item.href));

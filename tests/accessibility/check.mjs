@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { checkContrast } from './contrast.mjs';
 import { mockWorkspace } from './fixtures.mjs';
+import { verifyIssue30 } from './issue30.mjs';
 
 const require = createRequire(import.meta.url);
 const axePath = require.resolve('axe-core/axe.min.js');
@@ -16,7 +17,9 @@ async function freePort() {
   const server = createServer().listen(0, host);
   await once(server, 'listening');
   const { port } = server.address();
-  await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+  await new Promise((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
   return port;
 }
 
@@ -35,7 +38,11 @@ const ready = {
   '/data': (page) => page.getByRole('tab', { name: 'Таблицы', exact: true }).waitFor(),
   '/actions': (page) => page.getByText('За выбранный период действий нет').waitFor(),
   '/admin': (page) => page.getByRole('tab', { name: 'Пользователи', exact: true }).waitFor(),
-  '/channels': (page) => page.getByRole('button', { name: /площадк/i }).first().waitFor(),
+  '/channels': (page) =>
+    page
+      .getByRole('button', { name: /площадк/i })
+      .first()
+      .waitFor(),
   '/editor': (page) => page.getByRole('tab', { name: 'Тестовая схема', exact: true }).waitFor(),
   '/monitor': (page) => page.getByRole('radiogroup', { name: 'Режим монитора' }).waitFor(),
 };
@@ -45,10 +52,13 @@ async function inspect(page, label) {
   const { violations } = await page.evaluate(async () => {
     // Проверяем открытые меню и панели после перехода, иначе axe измеряет промежуточную прозрачность.
     await new Promise(requestAnimationFrame);
-    const transitions = document.getAnimations().filter(
-      (animation) => animation.playState === 'running'
-        && Number.isFinite(animation.effect?.getComputedTiming().endTime),
-    );
+    const transitions = document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation.playState === 'running' &&
+          Number.isFinite(animation.effect?.getComputedTiming().endTime),
+      );
     await Promise.all(transitions.map((animation) => animation.finished.catch(() => {})));
     return window.axe.run();
   });
@@ -59,9 +69,11 @@ async function inspect(page, label) {
     }
   }
   const namedRules = ['region', 'landmark-unique', 'heading-order', 'empty-table-header'];
-  return violations.filter(
-    ({ id, impact }) => impact === 'critical' || impact === 'serious' || namedRules.includes(id),
-  ).map(({ id }) => `${label}: ${id}`);
+  return violations
+    .filter(
+      ({ id, impact }) => impact === 'critical' || impact === 'serious' || namedRules.includes(id),
+    )
+    .map(({ id }) => `${label}: ${id}`);
 }
 
 async function checkChannelLists(page, label) {
@@ -77,11 +89,13 @@ async function checkChannelLists(page, label) {
   const failures = await inspect(page, `${label} /channels (площадки)`);
   await page.keyboard.press('Escape');
   await sites.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label')?.startsWith('Площадка:'));
+  await page.waitForFunction(() =>
+    document.activeElement?.getAttribute('aria-label')?.startsWith('Площадка:'),
+  );
 
-  const projectTrigger = page.getByRole('button', { name: /^Проекты базы каналов:/ });
+  const projectTrigger = page.getByRole('button', { name: /^Базы каналов:/ });
   await projectTrigger.click();
-  const projects = page.getByRole('listbox', { name: 'Проекты базы каналов', exact: true });
+  const projects = page.getByRole('listbox', { name: 'Базы каналов', exact: true });
   await projects.press('Home');
   await projects.press('Space');
   await projects.press('ArrowDown');
@@ -123,9 +137,18 @@ async function checkEditorPanels(page, label) {
 }
 
 async function checkPageContrast(page, path, theme) {
-  const names = { '/automation': 'Задачи', '/data': 'Таблицы', '/admin': 'Пользователи', '/editor': 'Палитра' };
+  const names = {
+    '/automation': 'Задачи',
+    '/data': 'Таблицы',
+    '/admin': 'Пользователи',
+    '/editor': 'Палитра',
+  };
   const tab = names[path];
-  if (tab) await checkContrast(page.getByRole('tab', { name: tab, exact: true }), `${theme} ${path} ${tab}`);
+  if (tab)
+    await checkContrast(
+      page.getByRole('tab', { name: tab, exact: true }),
+      `${theme} ${path} ${tab}`,
+    );
   if (path === '/log' || path === '/actions') {
     const button = page.getByRole('button', { name: 'Показать', exact: true });
     await checkContrast(button, `${theme} ${path} Показать`);
@@ -133,7 +156,10 @@ async function checkPageContrast(page, path, theme) {
     await checkContrast(button, `${theme} ${path} Показать при наведении`);
   }
   if (path === '/log') {
-    await checkContrast(page.getByRole('button', { name: 'подробнее', exact: true }).first(), `${theme} ${path} подробнее`);
+    await checkContrast(
+      page.getByRole('button', { name: 'подробнее', exact: true }).first(),
+      `${theme} ${path} подробнее`,
+    );
   }
 }
 
@@ -148,14 +174,19 @@ async function checkTheme(browser, origin, colorScheme) {
     for (const [path, waitUntilReady] of Object.entries(ready)) {
       await page.goto(origin + path);
       await waitUntilReady(page);
-      await page.waitForFunction((theme) => document.documentElement.classList.contains(theme), colorScheme);
+      await page.waitForFunction(
+        (theme) => document.documentElement.classList.contains(theme),
+        colorScheme,
+      );
       if (path === '/automation' || path === '/data' || path === '/monitor') {
         await page.getByRole('combobox', { name: 'Проект', exact: true }).waitFor();
       }
       assert.equal(await page.getByRole('main').count(), 1);
       if (path === '/automation') {
         await page.keyboard.press('Tab');
-        await page.waitForFunction(() => document.activeElement?.getAttribute('href') === '#main-content');
+        await page.waitForFunction(
+          () => document.activeElement?.getAttribute('href') === '#main-content',
+        );
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => document.activeElement?.id === 'main-content');
       }
@@ -192,6 +223,7 @@ try {
     failures.push(...(await checkTheme(browser, origin, colorScheme)));
   }
   assert.deepEqual(failures, [], 'Нарушения доступности в интерфейсе');
+  await verifyIssue30(browser, origin);
   console.log('axe: восемь рабочих разделов в светлой и тёмной теме проверены.');
 } finally {
   await browser?.close();

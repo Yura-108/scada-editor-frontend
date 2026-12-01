@@ -1,14 +1,30 @@
-import {useCallback, useEffect, useState} from "react";
-import {toast} from "sonner";
-import type {VersionSummary} from "@/core/project";
+import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import { useSessionUserStore } from '@/core/access';
+import type { VersionSummary } from '@/core/project';
 import {
-  fetchProjectData, fetchProjectDataVersions, ProjectDataSaveError, reloadProjectData, restoreProjectDataVersion,
+  fetchProjectData,
+  fetchProjectDataVersions,
+  ProjectDataSaveError,
+  reloadProjectData,
+  restoreProjectDataVersion,
   saveProjectData,
-} from "../api/projectDataApi";
-import type {ProjectDataSet, ProjectDataTable, ProjectDataValidationError} from "../types/projectData.types";
-import {confirmRemoveTable} from "../ui/TablesEditor";
-import {confirmRestoreDataVersion} from "../ui/confirmRestoreDataVersion";
-import {offerReload} from "./offerReload";
+} from '../api/projectDataApi';
+import type {
+  ProjectDataSet,
+  ProjectDataTable,
+  ProjectDataValidationError,
+} from '../types/projectData.types';
+import { confirmRemoveTable } from '../ui/TablesEditor';
+import { confirmRestoreDataVersion } from '../ui/confirmRestoreDataVersion';
+import {
+  acknowledgeTablesApply,
+  markTablesAwaitingApply,
+  readTablesApply,
+  tablesApplyKey,
+  useTablesAwaitingApply,
+} from './tablesApplyMemory';
+import { offerReload } from './offerReload';
 
 /**
  * Таблицы данных проекта (`…/data`) — отдельный документ со своей версией: загрузка, правка,
@@ -23,6 +39,10 @@ export function useTablesDocument(projectId: number | null, historyOpen: boolean
   // `null` — ещё не загружены: «Сохранений ещё не было» только на пустой ответ сервера.
   const [versions, setVersions] = useState<VersionSummary[] | null>(null);
   const [selectedTable, setSelectedTable] = useState(0);
+  const [applying, setApplying] = useState(false);
+  const login = useSessionUserStore((s) => s.login);
+  const applyKey = tablesApplyKey(login, projectId);
+  const awaitingApply = useTablesAwaitingApply(applyKey);
 
   // Документ прежнего проекта сбрасывается при смене проекта во время рендера, а не в эффекте
   // (`set-state-in-effect`): эффект только загружает.
@@ -34,14 +54,19 @@ export function useTablesDocument(projectId: number | null, historyOpen: boolean
   }
 
   const load = useCallback(
-    () => projectId == null ? Promise.resolve() : fetchProjectData(projectId).then(
-      (doc: ProjectDataSet) => {
-        setData(doc);
-        setDirty(false);
-        setErrors([]);
-      },
-      err => { toast.error((err as Error).message); },
-    ),
+    () =>
+      projectId == null
+        ? Promise.resolve()
+        : fetchProjectData(projectId).then(
+            (doc: ProjectDataSet) => {
+              setData(doc);
+              setDirty(false);
+              setErrors([]);
+            },
+            (err) => {
+              toast.error((err as Error).message);
+            },
+          ),
     [projectId],
   );
 
@@ -57,11 +82,13 @@ export function useTablesDocument(projectId: number | null, historyOpen: boolean
 
   useEffect(() => {
     if (!historyOpen || projectId == null) return;
-    fetchProjectDataVersions(projectId).then(setVersions).catch(err => toast.error((err as Error).message));
+    fetchProjectDataVersions(projectId)
+      .then(setVersions)
+      .catch((err) => toast.error((err as Error).message));
   }, [historyOpen, projectId, data?.version]);
 
   const edit = (tables: ProjectDataTable[]) => {
-    setData(d => (d ? {...d, tables} : d));
+    setData((d) => (d ? { ...d, tables } : d));
     setDirty(true);
   };
 
@@ -70,10 +97,13 @@ export function useTablesDocument(projectId: number | null, historyOpen: boolean
     if (!data || projectId == null) return false;
     try {
       const saved = await saveProjectData(projectId, data.version, data.tables);
+      if (saved.version !== data.version) markTablesAwaitingApply(applyKey);
       setData(saved);
       setDirty(false);
       setErrors([]);
-      toast.success(`Таблицы сохранены, версия ${saved.version}. Чтобы задачи увидели правку, нажмите «Применить данные»`);
+      toast.success(
+        `Таблицы сохранены, версия ${saved.version}. Чтобы задачи увидели правку, нажмите «Применить данные»`,
+      );
       return true;
     } catch (err) {
       if (err instanceof ProjectDataSaveError && err.errors.length) {
@@ -81,7 +111,7 @@ export function useTablesDocument(projectId: number | null, historyOpen: boolean
         toast.error(`Таблицы не прошли проверку: ${err.errors.length}`);
       } else if (err instanceof ProjectDataSaveError && err.conflict) {
         toast.error(err.message);
-        await offerReload("Таблицы", reload);
+        await offerReload('Таблицы', reload);
       } else {
         toast.error((err as Error).message);
       }
@@ -97,13 +127,18 @@ export function useTablesDocument(projectId: number | null, historyOpen: boolean
   };
 
   const apply = async () => {
-    if (projectId == null) return;
+    if (projectId == null || applying) return;
+    const token = readTablesApply(applyKey);
+    setApplying(true);
     try {
       const result = await reloadProjectData(projectId);
-      if (result === "applied") toast.success("Данные отправлены в automation");
-      else toast.info("Проект сейчас не исполняется — данные подхватятся при его запуске");
+      acknowledgeTablesApply(applyKey, token);
+      if (result === 'applied') toast.success('Данные отправлены в автоматизацию');
+      else toast.info('Проект сейчас не исполняется — данные подхватятся при его запуске');
     } catch (err) {
       toast.error((err as Error).message);
+    } finally {
+      setApplying(false);
     }
   };
 
@@ -113,6 +148,7 @@ export function useTablesDocument(projectId: number | null, historyOpen: boolean
     if (!ok) return;
     try {
       await restoreProjectDataVersion(projectId, versionNo);
+      markTablesAwaitingApply(applyKey);
       await reload();
       toast.success(`Версия ${versionNo} восстановлена`);
     } catch (err) {
@@ -121,7 +157,21 @@ export function useTablesDocument(projectId: number | null, historyOpen: boolean
   };
 
   return {
-    data, dirty, errors, invalidCells, setInvalidCells, versions, selectedTable, setSelectedTable,
-    reload, edit, save, removeSelectedTable, apply, restore,
+    data,
+    dirty,
+    errors,
+    invalidCells,
+    setInvalidCells,
+    versions,
+    selectedTable,
+    setSelectedTable,
+    reload,
+    edit,
+    save,
+    removeSelectedTable,
+    apply,
+    restore,
+    applying,
+    awaitingApply,
   };
 }

@@ -1,16 +1,16 @@
-"use client";
+'use client';
 
-import {Layers} from "lucide-react";
-import {DiagramElement} from "@/core/scene";
-import {elementTypeLabel} from "../../lib/propertiesPanel";
-import {useEditorStore} from "../../model/editorStore";
-import {Banner} from "@/shared/ui/Banner";
-import {Button} from "@/shared/ui/Button";
+import { Layers } from 'lucide-react';
+import { DiagramElement } from '@/core/scene';
+import { elementTypeLabel } from '../../lib/propertiesPanel';
+import { useEditorStore } from '../../model/editorStore';
+import { Banner } from '@/shared/ui/Banner';
+import { Button } from '@/shared/ui/Button';
 
 /** Заголовок панели и плашка режима «Править все состояния». */
-export function PanelHeader({element}: {element: DiagramElement}) {
-  const editAllStates = useEditorStore(s => s.editAllStates);
-  const setEditAllStates = useEditorStore(s => s.setEditAllStates);
+export function PanelHeader({ element }: { element: DiagramElement }) {
+  const editAllStates = useEditorStore((s) => s.editAllStates);
+  const setEditAllStates = useEditorStore((s) => s.setEditAllStates);
 
   return (
     <>
@@ -19,12 +19,12 @@ export function PanelHeader({element}: {element: DiagramElement}) {
         {/* Единый вид заголовка панели (как в «Слоях»): раньше здесь был
             h3 text-base «Progress_bar Properties», в LayersPanel — h3 text-xs
             uppercase, а в RecipesPanel — h1 text-2xl. */}
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h3
+          className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+          title={['Идентификатор элемента', element.key].join(': ')}
+        >
           Свойства: {elementTypeLabel(element.type)}
         </h3>
-        <p className="text-xs text-muted-foreground mt-1 font-mono">
-          ID: {element.key.slice(0, 8)}...
-        </p>
       </div>
 
       {/* Режим правки всех состояний виден на ЛЮБОЙ вкладке: иначе про него забывают,
@@ -36,7 +36,16 @@ export function PanelHeader({element}: {element: DiagramElement}) {
           tone="warning"
           icon={Layers}
           className="shrink-0 mx-4 mt-3 items-center rounded-lg px-3 py-1.5 text-xs"
-          actions={<Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setEditAllStates(false)}>Выключить</Button>}
+          actions={
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs"
+              onClick={() => setEditAllStates(false)}
+            >
+              Выключить
+            </Button>
+          }
         >
           Правка идёт во все состояния
         </Banner>

@@ -101,7 +101,7 @@ export default function ChannelsProjectPicker({ layout = 'toolbar' }: Props) {
         );
       } catch (err) {
         if (cancelled) return;
-        toast.error('Не удалось загрузить список проектов');
+        toast.error('Не удалось загрузить список баз каналов');
         console.error(err);
       } finally {
         if (!cancelled) setIsFetchingProjects(false);
@@ -124,15 +124,15 @@ export default function ChannelsProjectPicker({ layout = 'toolbar' }: Props) {
       if (!nodesError)
         toast.success(
           selectedProjects.length > 1
-            ? `Загружено проектов: ${selectedProjects.length}`
-            : 'Проект загружен',
+            ? `Загружено баз: ${selectedProjects.length}`
+            : 'База каналов загружена',
         );
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Неизвестная ошибка';
       toast.error(
         message.includes('Failed to fetch')
           ? 'Не удалось подключиться к серверу. Проверьте соединение.'
-          : message || 'Ошибка загрузки проекта',
+          : message || 'Ошибка загрузки базы каналов',
       );
     } finally {
       setIsSubmitting(false);
@@ -155,8 +155,8 @@ export default function ChannelsProjectPicker({ layout = 'toolbar' }: Props) {
     selectedSites.length === 0
       ? 'Сначала выберите площадку'
       : selectedProjects.length === 0
-        ? 'Выберите один или несколько проектов'
-        : 'Загрузить устройства выбранных проектов в дерево';
+        ? 'Выберите одну или несколько баз каналов'
+        : 'Загрузить устройства выбранных баз каналов в дерево';
   const stacked = layout === 'stacked';
 
   return (
@@ -175,12 +175,12 @@ export default function ChannelsProjectPicker({ layout = 'toolbar' }: Props) {
       />
 
       <MultiSelect
-        label="Проекты базы каналов"
+        label="Базы каналов"
         className={stacked ? 'w-full' : 'w-64 xl:w-80'} // шире там, где есть место: «Танки-нормализации-молока» обрезался и на 1366 px (#16 п. 12)
         options={availableProjects}
         selected={selectedProjects}
         onChange={setSelectedProjects}
-        placeholder={selectedSites.length ? 'Проект…' : 'Сначала площадка'}
+        placeholder={selectedSites.length ? 'База каналов…' : 'Сначала площадка'}
         icon={<FolderOpen />}
         disabled={selectedSites.length === 0}
         isLoading={isFetchingProjects}

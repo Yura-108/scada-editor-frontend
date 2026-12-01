@@ -87,3 +87,5 @@ gone from both sides.
   and steps are shown inline in the «Рецепты» panel by expanding a row. An earlier attempt put
   a generated table on a dedicated scene; that meant canvas elements which had to be kept in
   sync with a recipe living on the backend, for no gain.
+
+В форме редактирования подсказки о паузе и ожидании шага используют слово «рецепт».

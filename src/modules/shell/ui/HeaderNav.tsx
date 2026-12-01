@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { cn } from '@/shared/lib/cn';
@@ -18,10 +18,6 @@ const linkActive = 'text-foreground bg-accent shadow-[inset_0_0_0_1px_var(--bord
 // поэтому в тёмной теме неактивный пункт всегда был белым и не отличался от активного.
 const linkIdle = 'text-muted-foreground hover:text-foreground hover:bg-accent/60';
 
-/** Пункт с подписью: им же меряется, помещаются ли подписи. */
-const labeledClass = 'px-3 py-2 text-sm font-medium';
-const iconOnlyClass = 'p-2.5';
-
 function ItemContent({
   item,
   isActive,
@@ -35,11 +31,18 @@ function ItemContent({
     <>
       <item.icon
         className={cn(
-          'w-5 h-5 shrink-0 transition-colors',
+          'w-5 h-5 shrink-0 transition-colors xl:size-4',
           isActive ? 'text-primary' : 'text-current',
         )}
       />
-      {labeled && <span className="min-w-0 truncate">{item.name}</span>}
+      <span
+        className={cn(
+          'min-w-0 truncate xl:block xl:max-w-full xl:shrink-0 xl:whitespace-normal xl:wrap-anywhere xl:text-center xl:leading-tight',
+          !labeled && 'hidden',
+        )}
+      >
+        {item.name}
+      </span>
     </>
   );
 }
@@ -52,73 +55,31 @@ export default function HeaderNav({ isAdmin = false }: { isAdmin?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuAction = mobileOpen ? 'Закрыть меню' : 'Открыть меню';
 
-  // Когда все подписи не помещаются, оставляем подпись активного раздела.
-  // Меряем невидимую копию с подписями: по самой навигации не понять, влезут ли подписи,
-  // пока она показана без них. Стартуем с иконок, чтобы шапка не мигала переполнением.
-  const navRef = useRef<HTMLElement>(null);
-  const measureRef = useRef<HTMLDivElement>(null);
-  const [labeled, setLabeled] = useState(false);
-
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    const measure = measureRef.current;
-    if (!nav || !measure) return;
-    const update = () => setLabeled(measure.scrollWidth <= nav.clientWidth);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(nav);
-    observer.observe(measure);
-    return () => observer.disconnect();
-  }, [navItems.length]);
-
   return (
     <>
       <Tooltip.Provider delayDuration={150} skipDelayDuration={300}>
         <nav
-          ref={navRef}
-          className="relative hidden md:flex min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden"
+          className="hidden min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden md:flex"
           aria-label="Разделы"
         >
-          {/* Мерка: та же разметка с подписями, невидимая и вне потока. */}
-          <div
-            ref={measureRef}
-            aria-hidden
-            className="pointer-events-none invisible absolute left-0 top-0 flex w-max gap-1"
-          >
-            {navItems.map((item) => (
-              <span key={item.href} className={cn(linkBase, labeledClass)}>
-                <ItemContent item={item} isActive={false} labeled />
-              </span>
-            ))}
-          </div>
-
           {navItems.map((item) => {
             const isActive = activeItem === item;
-            const showLabel = labeled || isActive;
             const link = (
               <Link
                 href={item.href}
                 aria-current={isActive ? 'page' : undefined}
-                // Без подписи имя ссылки для скринридеров даём явно.
-                aria-label={labeled ? undefined : item.name}
+                aria-label={item.name}
                 onClick={guardedClick(() => router.push(item.href))}
                 className={cn(
                   linkBase,
-                  showLabel ? labeledClass : iconOnlyClass,
+                  'xl:h-14 xl:max-w-36 xl:min-w-0 xl:flex-auto xl:shrink xl:flex-col xl:gap-0.5 xl:px-1 xl:py-1 xl:text-xs xl:font-medium',
+                  isActive ? 'min-w-0 shrink px-2 py-2 text-sm font-medium' : 'p-2.5',
                   isActive ? linkActive : linkIdle,
-                  !labeled && isActive && 'min-w-0 shrink px-2',
                 )}
               >
-                <ItemContent item={item} isActive={isActive} labeled={showLabel} />
+                <ItemContent item={item} isActive={isActive} labeled={isActive} />
               </Link>
             );
-            // В компактном режиме подпись активного раздела тоже может обрезаться.
-            if (labeled)
-              return (
-                <span key={item.href} className="contents">
-                  {link}
-                </span>
-              );
             return (
               <Tooltip.Root key={item.href}>
                 <Tooltip.Trigger asChild>{link}</Tooltip.Trigger>

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { RefreshCw, Save, Trash2, Upload } from 'lucide-react';
+import { CircleAlert, RefreshCw, Save, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/shared/ui/Button';
 import { IconButton } from '@/shared/ui/IconButton';
 
@@ -22,6 +22,8 @@ export function DataHeaderActions({
   canRemoveTable,
   tablesLoaded,
   tablesDirty,
+  applying,
+  awaitingApply,
   dirty,
   saving,
   invalidCells,
@@ -38,6 +40,8 @@ export function DataHeaderActions({
   canRemoveTable: boolean;
   tablesLoaded: boolean;
   tablesDirty: boolean;
+  applying: boolean;
+  awaitingApply: boolean;
   dirty: boolean;
   saving: boolean;
   invalidCells: number;
@@ -53,7 +57,7 @@ export function DataHeaderActions({
           className="text-xs text-muted-foreground"
           title={onVariablesTab ? 'Версия набора автоматизации' : 'Версия таблиц'}
         >
-          v{version}
+          {onVariablesTab ? 'Автоматизация' : 'Таблицы'} v{version}
         </span>
       )}
       <IconButton
@@ -66,31 +70,44 @@ export function DataHeaderActions({
       {canWrite && tablesTab && canRemoveTable && (
         <Button
           size="sm"
-          className="text-destructive max-xl:px-2"
+          className="text-destructive max-2xl:px-2"
           onClick={onRemoveTable}
           title="Удалить выбранную таблицу (применится при сохранении)"
           aria-label="Удалить таблицу"
         >
           <Trash2 size={14} />
-          <span className={secondaryLabel}>Удалить таблицу</span>
+          <span className="hidden 2xl:inline">Удалить таблицу</span>
         </Button>
       )}
       {canWrite ? (
         <>
+          <span
+            role="status"
+            className={
+              awaitingApply ? 'flex items-center gap-1 text-xs text-foreground' : 'sr-only'
+            }
+          >
+            {awaitingApply && (
+              <>
+                <CircleAlert size={15} aria-hidden className="shrink-0 text-warning" />
+                <span title="Таблицы сохранены и ждут применения">Не применено</span>
+              </>
+            )}
+          </span>
           <Button
             size="sm"
             className="max-xl:px-2"
             onClick={onApply}
-            disabled={!tablesLoaded || tablesDirty}
+            disabled={!tablesLoaded || tablesDirty || applying || saving}
             title={
               tablesDirty
                 ? 'Сначала сохраните таблицы'
-                : 'Применить данные: попросить automation перечитать сохранённые данные'
+                : 'Применить данные: попросить автоматизацию перечитать сохранённые данные'
             }
             aria-label="Применить данные"
           >
             <Upload size={14} />
-            <span className={secondaryLabel}>Применить данные</span>
+            <span className={secondaryLabel}>{applying ? 'Применяем…' : 'Применить данные'}</span>
           </Button>
           <Button
             variant="primary"

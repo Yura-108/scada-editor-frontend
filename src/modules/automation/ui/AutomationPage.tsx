@@ -16,6 +16,7 @@ import { sameWatchdog, taskDraftState } from '../lib/automationDraft';
 import { useAutomationDocument } from '../model/useAutomationDocument';
 import { useTaskActions } from '../model/useTaskActions';
 import { AUTOMATION_HELP, AUTOMATION_TABS, type AutomationTab } from './automationHelp';
+import { AutomationHelpIntro } from './AutomationHelpIntro';
 import { AutomationHeaderActions } from './AutomationHeaderActions';
 import { AutomationTabContent } from './AutomationTabContent';
 
@@ -98,6 +99,8 @@ export function AutomationPage({
           items={AUTOMATION_TABS}
         />
       </PageHeader>
+
+      <AutomationHelpIntro help={AUTOMATION_HELP[tab]} />
 
       {project && draft && !canWrite && <ReadOnlyBanner projectName={project.name} />}
 
