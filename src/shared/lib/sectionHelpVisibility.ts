@@ -2,15 +2,50 @@
 
 import { useSyncExternalStore } from 'react';
 
+// Известные разделы со справкой — для меню пользователя.
+export const HELP_SECTIONS = [
+  { id: 'editor', label: 'Редактор схем' },
+  { id: 'recipes', label: 'Редактор схем — Рецепты' },
+  { id: 'monitor-live', label: 'Монитор — Живые данные' },
+  { id: 'monitor-procedures', label: 'Монитор — Процедуры' },
+  { id: 'monitor-archive', label: 'Монитор — Архив' },
+  { id: 'actions', label: 'Журнал действий' },
+  { id: 'log', label: 'Логирование' },
+  { id: 'channels', label: 'База каналов' },
+  { id: 'automation-tasks', label: 'Автоматизация — Задачи' },
+  { id: 'automation-watchdog', label: 'Автоматизация — Watchdog' },
+  { id: 'automation-history', label: 'Автоматизация — История' },
+  { id: 'data-tables', label: 'Данные проекта — Таблицы' },
+  { id: 'data-variables', label: 'Данные проекта — Переменные' },
+  { id: 'data-history', label: 'Данные проекта — История таблиц' },
+  { id: 'admin-users', label: 'Администрирование — Пользователи' },
+  { id: 'admin-branches', label: 'Администрирование — Ветки каталога' },
+] as const;
+
 const KEY = 'scada.section-help.hidden';
 const CHANGE_EVENT = 'scada:section-help-visibility';
-let hiddenOverride: boolean | null = null;
+let hiddenOverride: string | null = null;
 
-function readHidden() {
+function readStoredHidden() {
+  if (hiddenOverride !== null) return hiddenOverride;
   try {
-    return hiddenOverride ?? window.localStorage.getItem(KEY) === '1';
+    return window.localStorage.getItem(KEY) ?? '';
   } catch {
-    return false;
+    return '';
+  }
+}
+
+function parseHidden(raw: string): Set<string> {
+  if (raw === '1' || raw === '["global"]') {
+    return new Set(HELP_SECTIONS.map(({ id }) => id));
+  }
+  if (!raw || raw === '0') return new Set();
+
+  try {
+    const ids: unknown = JSON.parse(raw);
+    return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []);
+  } catch {
+    return new Set();
   }
 }
 
@@ -26,17 +61,37 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useSectionHelpHidden() {
-  return useSyncExternalStore(subscribe, readHidden, () => false);
+export function useSectionHelpHidden(sectionId: string) {
+  return useSyncExternalStore(
+    subscribe,
+    () => parseHidden(readStoredHidden()).has(sectionId),
+    () => false,
+  );
 }
 
-export function setSectionHelpHidden(hidden: boolean) {
+export function useHiddenSectionHelp() {
+  return parseHidden(useSyncExternalStore(subscribe, readStoredHidden, () => ''));
+}
+
+function writeHidden(raw: string) {
   try {
-    window.localStorage.setItem(KEY, hidden ? '1' : '0');
+    if (raw) window.localStorage.setItem(KEY, raw);
+    else window.localStorage.removeItem(KEY);
     hiddenOverride = null;
   } catch {
     // Если хранилище недоступно, настройка действует в текущей вкладке.
-    hiddenOverride = hidden;
+    hiddenOverride = raw;
   }
   window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+export function setSectionHelpHidden(sectionId: string, hidden: boolean) {
+  const ids = parseHidden(readStoredHidden());
+  if (hidden) ids.add(sectionId);
+  else ids.delete(sectionId);
+  writeHidden(JSON.stringify([...ids]));
+}
+
+export function showAllSectionHelp() {
+  writeHidden('');
 }
