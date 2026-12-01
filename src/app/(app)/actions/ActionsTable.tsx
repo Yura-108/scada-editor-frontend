@@ -84,10 +84,14 @@ export function ActionsTable({
               </td>
               <td className={journalTd}>
                 {r.outcome === 'OK' ? (
-                  <Badge tone="success">OK</Badge>
+                  <Badge tone="success" className="text-foreground">
+                    OK
+                  </Badge>
                 ) : (
                   <div className="space-y-1">
-                    <Badge tone="destructive">{r.outcome === 'ERROR' ? 'Ошибка' : r.outcome}</Badge>
+                    <Badge tone="destructive" className="text-foreground">
+                      {r.outcome === 'ERROR' ? 'Ошибка' : r.outcome}
+                    </Badge>
                     {r.error && (
                       <div className="text-xs text-destructive break-words">{r.error}</div>
                     )}
