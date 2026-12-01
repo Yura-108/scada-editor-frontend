@@ -51,7 +51,7 @@ export function DataHeaderActions({
   onSave: () => void;
 }) {
   return (
-    <div className="flex items-center gap-1.5 xl:gap-3">
+    <div className="flex items-center gap-1.5 2xl:gap-3">
       {loaded && version != null && (
         <span
           className="text-xs text-muted-foreground"
@@ -96,7 +96,7 @@ export function DataHeaderActions({
           </span>
           <Button
             size="sm"
-            className="max-xl:px-2"
+            className="max-2xl:px-2"
             onClick={onApply}
             disabled={!tablesLoaded || tablesDirty || applying || saving}
             title={
@@ -112,6 +112,7 @@ export function DataHeaderActions({
           <Button
             variant="primary"
             size="sm"
+            className="max-2xl:px-2"
             onClick={onSave}
             disabled={!loaded || !dirty || saving || (!onVariablesTab && invalidCells > 0)}
             title={

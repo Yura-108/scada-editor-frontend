@@ -165,7 +165,7 @@ export function DataPage({
           className="min-w-24 max-w-36 lg:max-w-48"
         />
         <Tabs
-          className="shrink-0 max-lg:[&>button]:px-2"
+          className="shrink-0 max-2xl:[&>button]:px-2"
           aria-label="Разделы данных проекта"
           value={tab}
           onValueChange={setTab}

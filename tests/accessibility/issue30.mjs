@@ -173,15 +173,17 @@ export async function verifyIssue30(browser, origin) {
     await page.getByRole('button', { name: 'Сохранить', exact: true }).first().click();
     const pending = page.getByText('Не применено', { exact: true });
     await pending.waitFor();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const remainingSpace = await page
+      .getByRole('tab', { name: 'История таблиц', exact: true })
+      .evaluate(
+        (tab) =>
+          tab.closest('[class*="overflow-x-auto"]').getBoundingClientRect().right -
+          tab.getBoundingClientRect().right,
+      );
     assert.ok(
-      await page
-        .getByRole('tab', { name: 'История таблиц', exact: true })
-        .evaluate(
-          (tab) =>
-            tab.getBoundingClientRect().right <=
-            tab.closest('[class*="overflow-x-auto"]').getBoundingClientRect().right,
-        ),
-      'Вкладки данных остаются видимыми рядом с отметкой о применении',
+      remainingSpace >= 0,
+      'Вкладки данных остаются видимыми. Остаток ширины ' + remainingSpace,
     );
     await capture(page, 'data-awaiting-apply');
     await page.reload();
