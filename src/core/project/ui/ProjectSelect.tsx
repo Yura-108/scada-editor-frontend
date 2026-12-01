@@ -35,6 +35,7 @@ export function ProjectSelect({
       value={selectedValue}
       onValueChange={(v) => onChange(Number(v))}
       placeholder="Проект…"
+      aria-label="Проект"
       title={options.find((option) => option.value === selectedValue)?.label}
       options={options}
     />

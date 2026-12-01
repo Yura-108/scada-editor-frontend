@@ -1,6 +1,7 @@
 import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
+import { PageHelp, type SectionHelp } from './PageHelp';
 
 /**
  * Шапка раздела — одна строка 48px: название, затем выбор проекта и вкладки (`children`),
@@ -13,12 +14,14 @@ import { cn } from '@/shared/lib/cn';
  * `alwaysShowTitle` — для раздела, где в строке почти ничего нет (администрирование).
  * `className` — для строки с содержимым (например, свой `gap`).
  * `actions` также подходит для статусов, которые должны оставаться на виду.
+ * `help` добавляет кнопку «?» у правого края шапки.
  */
 export function PageHeader({
   title,
   icon: Icon,
   description,
   actions,
+  help,
   alwaysShowTitle = false,
   shrinkContent = false,
   className,
@@ -29,12 +32,13 @@ export function PageHeader({
   /** Пояснение к разделу — приглушённо после названия, только на широком окне. */
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  help?: SectionHelp;
   alwaysShowTitle?: boolean;
   shrinkContent?: boolean;
   className?: string;
   children?: React.ReactNode;
 }) {
-  const shown = alwaysShowTitle ? 'flex' : 'hidden xl:flex';
+  const hiddenOnSmall = !alwaysShowTitle && 'max-xl:hidden';
 
   return (
     <div className="flex h-(--page-header-h) shrink-0 items-center gap-3 border-b bg-card px-4">
@@ -45,16 +49,39 @@ export function PageHeader({
           className,
         )}
       >
-        <div className={cn(shown, 'shrink-0 items-baseline gap-3')}>
-          {Icon && <Icon size={16} aria-hidden className="shrink-0 self-center text-primary" />}
-          <h1 className="text-sm font-semibold text-foreground">{title}</h1>
-          {description && <span className="text-xs text-muted-foreground">{description}</span>}
+        <div
+          className={cn(
+            'flex shrink-0 items-baseline gap-3',
+            !alwaysShowTitle && 'max-xl:contents',
+          )}
+        >
+          {Icon && (
+            <Icon
+              size={16}
+              aria-hidden
+              className={cn(hiddenOnSmall, 'shrink-0 self-center text-primary')}
+            />
+          )}
+          <h1
+            className={cn(
+              'text-sm font-semibold text-foreground',
+              !alwaysShowTitle && 'max-xl:sr-only',
+            )}
+          >
+            {title}
+          </h1>
+          {description && (
+            <span className={cn(hiddenOnSmall, 'text-xs text-muted-foreground')}>
+              {description}
+            </span>
+          )}
         </div>
         {children}
       </div>
       {actions && (
         <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">{actions}</div>
       )}
+      {help && <PageHelp help={help} />}
     </div>
   );
 }
