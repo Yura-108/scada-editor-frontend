@@ -26,6 +26,7 @@ import { PageFrame } from '@/shared/ui/page/PageFrame';
 import { PageHeader } from '@/shared/ui/page/PageHeader';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
+import { MONITOR_HELP } from './monitorHelp';
 import { useMonitorRevoked, useMonitorSession } from './useMonitorSession';
 
 // Окна монитора для меню элемента на холсте.
@@ -50,7 +51,10 @@ export default function MonitorClient() {
   const loadScene = useEditorStore((s) => s.loadScene);
   const runtimeFlags = useEditorStore((s) => s.projectRuntimeFlags);
   const releaseVersionNo = useEditorStore((s) => s.releaseVersionNo);
-  const releaseError = useEditorStore((s) => s.releaseError);
+  const releaseUnavailable = useEditorStore((s) => s.releaseUnavailable);
+  const prodVersionNo = useEditorStore((s) =>
+    currentProject ? s.projectProdVersions[currentProject.id] : undefined,
+  );
 
   useMonitorSession();
 
@@ -97,6 +101,7 @@ export default function MonitorClient() {
     <PageFrame>
       <PageHeader
         title="Монитор"
+        help={MONITOR_HELP[showProcedures ? 'procedures' : mode]}
         className="gap-2 xl:gap-3"
         shrinkContent
         actions={
@@ -124,6 +129,7 @@ export default function MonitorClient() {
 
         <Select
           size="sm"
+          aria-label="Схема"
           className="min-w-24 max-w-32 xl:max-w-48"
           // На экране процедур схема не показана — и в списке её нет (#6 п. 3): выбор любой,
           // в том числе той же, возвращает к схеме.
@@ -201,10 +207,13 @@ export default function MonitorClient() {
           id="monitor-canvas"
           className="relative flex-1 min-w-0 min-h-0 overflow-hidden bg-card"
         >
-          {showProcedures ? (
+          {releaseUnavailable && !scene ? (
+            <NoReleaseNotice
+              prodVersionNo={prodVersionNo}
+              inOperation={projectKey == null ? undefined : runtimeFlags[projectKey]}
+            />
+          ) : showProcedures ? (
             <ProcedurePanel />
-          ) : releaseError && !scene ? (
-            <NoReleaseNotice message={releaseError} />
           ) : !isArchive && status === 'rejected' ? (
             <RejectedNotice detail={statusDetail} />
           ) : scene ? (
@@ -218,7 +227,7 @@ export default function MonitorClient() {
           )}
 
           {/* Над вкладкой «Процедуры» HUD не нужен — он дублировал бы её и закрывал. */}
-          {!showProcedures && !isArchive && <ProcedureHud />}
+          {scene && !showProcedures && !isArchive && status !== 'rejected' && <ProcedureHud />}
           {/* «Опции» и инспектор — плавающие окна над схемой, не модалки. */}
           {!showProcedures && !isArchive && <FloatingWindowsLayer />}
         </div>
