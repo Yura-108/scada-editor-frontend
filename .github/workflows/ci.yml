@@ -33,10 +33,14 @@ jobs:
         env:
           HUSKY: '0'
         run: npm ci
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
       - name: Run project checks
         run: npm run check:pr
+      - name: Install Chromium for accessibility tests
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Run accessibility tests
+        run: npm run test:a11y
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
   secrets:
     name: Secret scan
