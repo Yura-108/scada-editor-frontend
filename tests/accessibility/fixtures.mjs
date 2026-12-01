@@ -16,7 +16,21 @@ const logEntry = {
   batchId: 'test-batch',
 };
 
+const actions = ['OK', 'ERROR'].map((outcome) => ({
+  ts: new Date().toISOString(),
+  username: 'fixture-operator',
+  projectId: project.id,
+  kind: 'ACTION',
+  componentId: null,
+  component: null,
+  target: 'Тестовое действие',
+  tags: null,
+  outcome,
+  error: null,
+}));
+
 const responses = new Map([
+  ['/api/runtime/actions', actions],
   ['/api/editor/projects', [project]],
   ['/api/editor/projects/27/runtime', { inOperation: true, prodVersionNo: 1 }],
   ['/api/editor/scene', [scene]],

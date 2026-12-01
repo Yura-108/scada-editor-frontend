@@ -100,7 +100,7 @@ export const removeImportedProject = async (projectKey: string) => {
   } else {
     tree.setState({ nodes: [], params: [] });
   }
-  toast.success('Проект удалён');
+  toast.success('База каналов удалена');
 };
 
 export const deleteOptionParam = async (key: string) => {
@@ -216,8 +216,8 @@ export const handleContextAction = async (action: DeviceAction, nodeKey: string 
     const confirmed = await confirmModal({
       title: `Удалить базу каналов ${nodeKey} целиком?`,
       description:
-        'Схемы, привязанные к его тегам, потеряют связь. Отмены нет: ' +
-        '«Отменить» в журнале действий импорт и удаление не откатывает.',
+        'Схемы, привязанные к тегам этой базы, потеряют связь. Отмены нет: ' +
+        '«Отменить» в разделе «Изменения базы каналов» импорт и удаление не откатывает.',
       confirmLabel: 'Удалить',
       danger: true,
     });

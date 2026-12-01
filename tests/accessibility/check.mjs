@@ -36,7 +36,7 @@ const ready = {
   '/log': (page) => page.getByRole('button', { name: 'Показать изменения операции' }).click(),
   '/automation': (page) => page.getByRole('tab', { name: 'Задачи', exact: true }).waitFor(),
   '/data': (page) => page.getByRole('tab', { name: 'Таблицы', exact: true }).waitFor(),
-  '/actions': (page) => page.getByText('За выбранный период действий нет').waitFor(),
+  '/actions': (page) => page.getByText('Ошибка', { exact: true }).waitFor(),
   '/admin': (page) => page.getByRole('tab', { name: 'Пользователи', exact: true }).waitFor(),
   '/channels': (page) =>
     page
@@ -154,6 +154,11 @@ async function checkPageContrast(page, path, theme) {
     await checkContrast(button, `${theme} ${path} Показать`);
     await button.hover();
     await checkContrast(button, `${theme} ${path} Показать при наведении`);
+  }
+  if (path === '/actions') {
+    for (const status of ['OK', 'Ошибка']) {
+      await checkContrast(page.getByText(status, { exact: true }), `${theme} ${path} ${status}`);
+    }
   }
   if (path === '/log') {
     await checkContrast(

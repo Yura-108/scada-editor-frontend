@@ -23,15 +23,21 @@ export function ProjectSelect({
   labelOf?: (project: { id: number; name: string }) => string;
   className?: string;
 }) {
+  const options = projects.map((p) => ({
+    value: String(p.id),
+    label: labelOf ? labelOf(p) : p.name,
+  }));
+  const selectedValue = value == null ? '' : String(value);
   return (
     <Select
       size="sm"
       className={cn('min-w-40 max-w-48', className)}
-      value={value == null ? '' : String(value)}
+      value={selectedValue}
       onValueChange={(v) => onChange(Number(v))}
       placeholder="Проект…"
       aria-label="Проект"
-      options={projects.map((p) => ({ value: String(p.id), label: labelOf ? labelOf(p) : p.name }))}
+      title={options.find((option) => option.value === selectedValue)?.label}
+      options={options}
     />
   );
 }
