@@ -27,11 +27,15 @@ const responses = new Map([
   ['/api/logs', [1, 2].map((id) => ({ ...logEntry, id, sequence: id }))],
 ]);
 
-export async function mockWorkspace(context, origin, { restoreProject = true } = {}) {
+export async function mockWorkspace(
+  context,
+  origin,
+  { restoreProject = true, login = 'fixture-operator' } = {},
+) {
   // Тестовая сессия нужна только фронтенду. Запросы API и WS не выходят за пределы браузера.
   const claims = Buffer.from(
     JSON.stringify({
-      sub: 'fixture-operator',
+      sub: login,
       admin: true,
       exp: Math.floor(Date.now() / 1000) + 600,
     }),

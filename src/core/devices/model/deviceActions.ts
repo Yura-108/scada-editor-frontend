@@ -1,18 +1,24 @@
-import {toast} from "sonner";
-import type {DeviceAction, ParamAction} from "../ui/contextMenuItems";
-import type {NodeParamType} from "../types/channelsTypes";
-import {OpenCreateDeviveModal} from "../ui/modals/OpenCreateDeviceModal";
-import {OpenCreateProjectModal, OpenCreateSiteModal} from "../ui/modals/OpenCreateContainerModal";
-import {openGatewayExportModal} from "../ui/modals/OpenGatewayExportModal";
-import {confirmModal, promptModal} from "@/shared/ui/dialog/confirmModal";
+import { toast } from 'sonner';
+import type { DeviceAction, ParamAction } from '../ui/contextMenuItems';
+import type { NodeParamType } from '../types/channelsTypes';
+import { OpenCreateDeviveModal } from '../ui/modals/OpenCreateDeviceModal';
+import { OpenCreateProjectModal, OpenCreateSiteModal } from '../ui/modals/OpenCreateContainerModal';
+import { openGatewayExportModal } from '../ui/modals/OpenGatewayExportModal';
+import { confirmModal, promptModal } from '@/shared/ui/dialog/confirmModal';
 import {
-  createDeviceRequest, createParamRequest, deleteDeviceRequest, deleteImportedProjectRequest,
-  deleteParamRequest, deleteParamUnchecked, errorMessage, patchParamsRequest,
-} from "../api/devicesApi";
-import {useDeviceTreeStore} from "./deviceTreeStore";
-import {useDeviceSelection} from "./deviceSelectionStore";
-import {useDeviceLocksStore} from "./deviceLocksStore";
-import {getParamTypes, loadDeviceTemplates} from "./deviceDictionaries";
+  createDeviceRequest,
+  createParamRequest,
+  deleteDeviceRequest,
+  deleteImportedProjectRequest,
+  deleteParamRequest,
+  deleteParamUnchecked,
+  errorMessage,
+  patchParamsRequest,
+} from '../api/devicesApi';
+import { useDeviceTreeStore } from './deviceTreeStore';
+import { useDeviceSelection } from './deviceSelectionStore';
+import { useDeviceLocksStore } from './deviceLocksStore';
+import { getParamTypes, loadDeviceTemplates } from './deviceDictionaries';
 
 /**
  * Правка базы каналов: узлы, параметры, пункты контекстного меню дерева и параметров.
@@ -20,7 +26,7 @@ import {getParamTypes, loadDeviceTemplates} from "./deviceDictionaries";
  */
 const tree = useDeviceTreeStore;
 
-export const addDevice = async (node: {type: number; idNode: string; parentKey: string}) => {
+export const addDevice = async (node: { type: number; idNode: string; parentKey: string }) => {
   let created: Awaited<ReturnType<typeof createDeviceRequest>>;
   try {
     created = await createDeviceRequest(node);
@@ -29,7 +35,7 @@ export const addDevice = async (node: {type: number; idNode: string; parentKey: 
     toast.error(errorMessage(err, 'Не удалось создать узел'));
     return;
   }
-  const {nodeDTO, params} = created;
+  const { nodeDTO, params } = created;
 
   const parts = nodeDTO.key.split('.');
   const title = parts.pop() || '';
@@ -39,7 +45,7 @@ export const addDevice = async (node: {type: number; idNode: string; parentKey: 
     key: nodeDTO.key,
     title: title,
     parentKey: parentKey,
-  }
+  };
 
   tree.setState((state) => ({
     nodes: [...state.nodes, newNode],
@@ -75,7 +81,7 @@ export const removeImportedProject = async (projectKey: string) => {
     await deleteImportedProjectRequest(site, project);
   } catch (err) {
     console.error('Ошибка при удалении импортированного проекта:', err);
-    toast.error(errorMessage(err, 'Не удалось удалить проект'));
+    toast.error(errorMessage(err, 'Не удалось удалить базу каналов'));
     return;
   }
 
@@ -83,13 +89,16 @@ export const removeImportedProject = async (projectKey: string) => {
   // (как в removeDevice) оставил бы их в дереве без корня. Перечитываем то, что
   // осталось, и убираем проект из загруженных — иначе следующая загрузка запросила бы
   // уже несуществующий.
-  const rest = (tree.getState().loadedRootPath ?? []).filter(p => p !== projectKey);
-  tree.setState({loadedRootPath: rest});
+  const rest = (tree.getState().loadedRootPath ?? []).filter((p) => p !== projectKey);
+  tree.setState({ loadedRootPath: rest });
   useDeviceSelection.getState().selectDevice(null);
   if (rest.length) {
-    await tree.getState().loadNodes(rest).catch(() => {});
+    await tree
+      .getState()
+      .loadNodes(rest)
+      .catch(() => {});
   } else {
-    tree.setState({nodes: [], params: []});
+    tree.setState({ nodes: [], params: [] });
   }
   toast.success('Проект удалён');
 };
@@ -104,8 +113,8 @@ export const deleteOptionParam = async (key: string) => {
   }
 
   tree.setState((state) => ({
-    params: state.params.filter(p => p.key !== key)
-  }))
+    params: state.params.filter((p) => p.key !== key),
+  }));
 };
 
 export const addParam = async (param: { id: number; value: string; parentKey: string }) => {
@@ -119,7 +128,7 @@ export const addParam = async (param: { id: number; value: string; parentKey: st
   }
 
   tree.setState((state) => ({
-    params: [...state.params, newParam]
+    params: [...state.params, newParam],
   }));
 };
 
@@ -128,7 +137,7 @@ export const removeParam = async (key: string) => {
     await deleteParamUnchecked(key);
 
     tree.setState((state) => ({
-      params: state.params.filter(p => p.key !== key),
+      params: state.params.filter((p) => p.key !== key),
     }));
   } catch (err) {
     console.error('Ошибка при удалении параметра:', err);
@@ -144,7 +153,7 @@ export const updateParam = async (changes: { key: string; value: string }[]) => 
   type paramFromServer = {
     key: string;
     value: string;
-  }
+  };
 
   // Ключи сравниваем строками: в ответе ключ — строка («235808»), а в параметрах из иерархии —
   // число. Строгое сравнение не находило параметр — значение в сторе оставалось старым (после
@@ -154,11 +163,13 @@ export const updateParam = async (changes: { key: string; value: string }[]) => 
     // Обновляем существующие
     const merged = state.params.map((param) => {
       const upd = updatedList.find((u: paramFromServer) => sameKey(u.key, param.key));
-      return upd ? {...param, value: upd.value} : param;
+      return upd ? { ...param, value: upd.value } : param;
     });
 
     // Добавляем новые, которых не было
-    const newParams = updatedList.filter((u: paramFromServer) => !state.params.some((p) => sameKey(p.key, u.key)));
+    const newParams = updatedList.filter(
+      (u: paramFromServer) => !state.params.some((p) => sameKey(p.key, u.key)),
+    );
 
     return {
       params: [...merged, ...newParams],
@@ -192,7 +203,9 @@ export const handleContextAction = async (action: DeviceAction, nodeKey: string 
     OpenCreateDeviveModal(nodeKey);
   }
   if (action === 'edit') {
-    await useDeviceLocksStore.getState().toggleEditing(useDeviceSelection.getState().selectedDevice ?? '');
+    await useDeviceLocksStore
+      .getState()
+      .toggleEditing(useDeviceSelection.getState().selectedDevice ?? '');
   }
   if (action === 'export_gateway') {
     if (!nodeKey) return;
@@ -201,9 +214,10 @@ export const handleContextAction = async (action: DeviceAction, nodeKey: string 
   if (action === 'delete_import') {
     if (!nodeKey) return;
     const confirmed = await confirmModal({
-      title: `Удалить проект ${nodeKey} целиком?`,
-      description: 'Схемы, привязанные к его тегам, потеряют связь. Отмены нет: '
-        + '«Отменить» в журнале действий импорт и удаление не откатывает.',
+      title: `Удалить базу каналов ${nodeKey} целиком?`,
+      description:
+        'Схемы, привязанные к его тегам, потеряют связь. Отмены нет: ' +
+        '«Отменить» в журнале действий импорт и удаление не откатывает.',
       confirmLabel: 'Удалить',
       danger: true,
     });
@@ -219,8 +233,7 @@ export const handleContextParamAction = async (action: ParamAction, paramKey: st
   }
   if (action === 'add') {
     if (!useDeviceSelection.getState().selectedDevice) return;
-    const id = getParamTypes()
-      .find(paramsType => paramsType.name === 'Общие параметры')?.id;
+    const id = getParamTypes().find((paramsType) => paramsType.name === 'Общие параметры')?.id;
     const title = await promptModal({
       title: 'Новый параметр',
       label: 'Название параметра',
@@ -231,7 +244,7 @@ export const handleContextParamAction = async (action: ParamAction, paramKey: st
       const newParam = {
         id: Number(id),
         value: title,
-        parentKey: useDeviceSelection.getState().selectedDevice ?? ''
+        parentKey: useDeviceSelection.getState().selectedDevice ?? '',
       };
 
       await addParam(newParam);
@@ -244,7 +257,7 @@ export const handleContextParamAction = async (action: ParamAction, paramKey: st
       confirmLabel: 'Сохранить',
     });
     if (title && paramKey) {
-      const changes = [{key: paramKey, value: title}];
+      const changes = [{ key: paramKey, value: title }];
       await updateParam(changes);
     }
   }

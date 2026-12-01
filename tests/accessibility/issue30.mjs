@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { checkContrast } from './contrast.mjs';
 import { mockWorkspace } from './fixtures.mjs';
 
 const catalog = 'BN1.Очень-длинное-название-базы-каналов';
@@ -27,7 +28,10 @@ const version = (version_no) => ({
 });
 
 async function mockIssue(context, origin) {
-  await mockWorkspace(context, origin, { restoreProject: false });
+  await mockWorkspace(context, origin, {
+    restoreProject: false,
+    login: 'operator-with-a-very-long-login-for-the-navigation-test',
+  });
   let data = { project_id: 27, version: 11, tables: [] };
   let applyCalls = 0;
   const roots = [];
@@ -52,7 +56,7 @@ async function mockIssue(context, origin) {
       applyCalls += 1;
       return route.fulfill(
         applyCalls === 1
-          ? { status: 500, json: { message: 'Повторите применение' } }
+          ? { status: 500, json: { message: 'runtime service is unreachable' } }
           : { status: 202, json: {} },
       );
     }
@@ -124,6 +128,10 @@ export async function verifyIssue30(browser, origin) {
       );
     assert.ok(labelsFit, 'Все подписи меню помещаются на 1280 px');
 
+    await checkContrast(
+      page.getByText('Задачи — автоматика без оператора', { exact: true }),
+      'Светлая тема: заголовок вводной справки',
+    );
     await page.getByRole('button', { name: 'Свернуть справку' }).click();
     const input = page.getByRole('textbox', { name: 'Входы 1 путь тега' });
     await input.waitFor();
@@ -174,23 +182,28 @@ export async function verifyIssue30(browser, origin) {
     const pending = page.getByText('Не применено', { exact: true });
     await pending.waitFor();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    const remainingSpace = await page
-      .getByRole('tab', { name: 'История таблиц', exact: true })
-      .evaluate(
-        (tab) =>
-          tab.closest('[class*="overflow-x-auto"]').getBoundingClientRect().right -
-          tab.getBoundingClientRect().right,
+    for (const width of [800, 900]) {
+      await page.setViewportSize({ width, height: 800 });
+      const remainingSpace = await page
+        .getByRole('tab', { name: 'История таблиц', exact: true })
+        .evaluate(
+          (tab) =>
+            tab.closest('[class*="overflow-x-auto"]').getBoundingClientRect().right -
+            tab.getBoundingClientRect().right,
+        );
+      assert.ok(
+        remainingSpace >= 0,
+        `Вкладки данных видны при ${width} px. Остаток ширины: ${remainingSpace}`,
       );
-    assert.ok(
-      remainingSpace >= 0,
-      'Вкладки данных остаются видимыми. Остаток ширины ' + remainingSpace,
-    );
+    }
     await capture(page, 'data-awaiting-apply');
     await page.reload();
     await pending.waitFor();
     const apply = page.getByRole('button', { name: 'Применить данные', exact: true });
     await apply.click();
-    await page.getByText('Повторите применение', { exact: true }).waitFor();
+    await page
+      .getByText('Не удалось применить данные. Повторите попытку.', { exact: true })
+      .waitFor();
     await pending.waitFor();
     await apply.click();
     await pending.waitFor({ state: 'hidden' });

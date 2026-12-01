@@ -1,6 +1,6 @@
-import type {DeviceParamsLayoutType} from "../types/nodeTypes";
-import type {NodeParamType, NodeType} from "../types/channelsTypes";
-import {describeDenial, errorTextFromJson, isAccessDenial} from "@/core/access";
+import type { DeviceParamsLayoutType } from '../types/nodeTypes';
+import type { NodeParamType, NodeType } from '../types/channelsTypes';
+import { describeDenial, errorTextFromJson, isAccessDenial } from '@/core/access';
 
 /**
  * Запросы базы каналов (`/api/device/*`, блокировки `/api/lock`, `/api/unlock`).
@@ -27,9 +27,13 @@ const parseOk = async <T>(res: Response, fallback: string): Promise<T> => {
     // Отказ по веткам каталога — `{error: "FORBIDDEN", reason: "PATH_NOT_ALLOWED"}`.
     if (isAccessDenial(body)) throw new Error(describeDenial(body));
     const message =
-      (body && typeof body === "object" && typeof (body as {message?: unknown}).message === "string"
-        ? (body as {message: string}).message
-        : "") || text.slice(0, 200) || `${fallback} (${res.status})`;
+      (body &&
+      typeof body === 'object' &&
+      typeof (body as { message?: unknown }).message === 'string'
+        ? (body as { message: string }).message
+        : '') ||
+      text.slice(0, 200) ||
+      `${fallback} (${res.status})`;
     throw new Error(message);
   }
 
@@ -39,7 +43,7 @@ const parseOk = async <T>(res: Response, fallback: string): Promise<T> => {
 export const errorMessage = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
-export type DeviceTemplateList = {templates: {key: number; value: string}[]};
+export type DeviceTemplateList = { templates: { key: number; value: string }[] };
 
 export const fetchParamLayout = async (): Promise<DeviceParamsLayoutType[]> => {
   const res = await fetch('/api/device/param/layout');
@@ -55,12 +59,14 @@ export const fetchFullHierarchy = async (project: string) => {
     throw new Error(`Ошибка загрузки: ${project}`);
   }
 
-  const json: {nodes: {key: string}[], params: NodeParamType[]} = await res.json();
+  const json: { nodes: { key: string }[]; params: NodeParamType[] } = await res.json();
   return json;
 };
 
 /** Прямые дети площадки с параметрами; null — ответ не 2xx. */
-export const fetchSiteHierarchy = async (site: string): Promise<{params?: NodeParamType[]} | null> => {
+export const fetchSiteHierarchy = async (
+  site: string,
+): Promise<{ params?: NodeParamType[] } | null> => {
   const res = await fetch(`/api/device/hierarchy?site=${encodeURIComponent(site)}`);
   if (!res.ok) return null;
   return res.json();
@@ -84,26 +90,30 @@ export const lockDevices = async (keys: string[]): Promise<string[]> => {
 export const unlockDevices = async (keys: string[]): Promise<string[]> => {
   const res = await fetch(`api/unlock/`, {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(keys),
   });
   return parseOk<string[]>(res, 'Не удалось снять блокировку');
 };
 
-export const createDeviceRequest = async (node: {type: number; idNode: string; parentKey: string}) => {
+export const createDeviceRequest = async (node: {
+  type: number;
+  idNode: string;
+  parentKey: string;
+}) => {
   const res = await fetch('/api/device/', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(node),
   });
-  return parseOk<{nodeDTO: NodeType; params: NodeParamType[]}>(res, 'Не удалось создать узел');
+  return parseOk<{ nodeDTO: NodeType; params: NodeParamType[] }>(res, 'Не удалось создать узел');
 };
 
 export const deleteDeviceRequest = async (key: string) => {
   // Ключ узла — путь с точками и кириллицей: кодируем сами, а не полагаемся на браузер.
   const res = await fetch(`/api/device/${encodeURIComponent(key)}`, {
     method: 'DELETE',
-    headers: {'Content-Type': 'application/json'},
+    headers: { 'Content-Type': 'application/json' },
   });
   await parseOk(res, 'Не удалось удалить узел');
 };
@@ -111,13 +121,15 @@ export const deleteDeviceRequest = async (key: string) => {
 export const deleteImportedProjectRequest = async (site: string, project: string) => {
   const res = await fetch(
     `/api/device/import/${encodeURIComponent(site)}/${encodeURIComponent(project)}`,
-    {method: 'DELETE'},
+    { method: 'DELETE' },
   );
   if (!res.ok) {
     // 409 — проект создан не импортом, 404 — его уже нет. Текст бэкенда объясняет
     // причину точнее любого нашего.
     const body = await res.json().catch(() => null);
-    throw new Error(errorTextFromJson(res.status, body, `Не удалось удалить проект (${res.status})`));
+    throw new Error(
+      errorTextFromJson(res.status, body, `Не удалось удалить базу каналов (${res.status})`),
+    );
   }
 };
 
@@ -125,7 +137,7 @@ export const deleteImportedProjectRequest = async (site: string, project: string
 export const deleteParamRequest = async (key: string) => {
   const res = await fetch(`/api/device/param/${key}`, {
     method: 'DELETE',
-    headers: {'Content-Type': 'application/json'},
+    headers: { 'Content-Type': 'application/json' },
   });
   await parseOk(res, 'Не удалось удалить параметр');
 };
@@ -134,14 +146,18 @@ export const deleteParamRequest = async (key: string) => {
 export const deleteParamUnchecked = async (key: string) => {
   await fetch(`/api/device/param/${key}`, {
     method: 'DELETE',
-    headers: {'Content-Type': 'application/json'},
+    headers: { 'Content-Type': 'application/json' },
   });
 };
 
-export const createParamRequest = async (param: { id: number; value: string; parentKey: string }) => {
+export const createParamRequest = async (param: {
+  id: number;
+  value: string;
+  parentKey: string;
+}) => {
   const res = await fetch('/api/device/param/', {
     method: 'POST',
-    headers: {'Content-Type': 'application/json'},
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(param),
   });
   return parseOk<NodeParamType>(res, 'Не удалось добавить параметр');
@@ -151,8 +167,8 @@ export const createParamRequest = async (param: { id: number; value: string; par
 export const patchParamsRequest = async (changes: { key: string; value: string }[]) => {
   const res = await fetch('/api/device/param', {
     method: 'PATCH',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({value: changes}),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value: changes }),
   });
 
   if (!res.ok) {

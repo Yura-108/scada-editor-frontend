@@ -136,6 +136,7 @@ export function DataPage({
         help={DATA_HELP[tab]}
         className="gap-2 xl:gap-3"
         shrinkContent
+        stackOnNarrow
         actions={
           <DataHeaderActions
             onVariablesTab={onVariablesTab}

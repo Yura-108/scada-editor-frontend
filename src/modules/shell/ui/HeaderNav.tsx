@@ -37,7 +37,7 @@ function ItemContent({
       />
       <span
         className={cn(
-          'min-w-0 truncate xl:block xl:max-w-full xl:shrink-0 xl:whitespace-normal xl:wrap-anywhere xl:text-center xl:leading-tight',
+          'min-w-0 truncate xl:block xl:max-w-full xl:shrink-0 xl:overflow-visible xl:whitespace-normal xl:text-center xl:leading-tight',
           !labeled && 'hidden',
         )}
       >
@@ -72,7 +72,7 @@ export default function HeaderNav({ isAdmin = false }: { isAdmin?: boolean }) {
                 onClick={guardedClick(() => router.push(item.href))}
                 className={cn(
                   linkBase,
-                  'xl:h-14 xl:max-w-36 xl:min-w-0 xl:flex-auto xl:shrink xl:flex-col xl:gap-0.5 xl:px-1 xl:py-1 xl:text-xs xl:font-medium',
+                  'xl:h-14 xl:max-w-36 xl:min-w-min xl:flex-auto xl:shrink xl:flex-col xl:gap-0.5 xl:px-1 xl:py-1 xl:text-xs xl:font-medium',
                   isActive ? 'min-w-0 shrink px-2 py-2 text-sm font-medium' : 'p-2.5',
                   isActive ? linkActive : linkIdle,
                 )}

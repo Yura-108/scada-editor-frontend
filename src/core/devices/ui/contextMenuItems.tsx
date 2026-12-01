@@ -1,10 +1,15 @@
-import {Edit3, FileDown, Plus, Trash2} from "lucide-react";
-import {ContextMenuItem} from "../types/contextMenu.type";
+import { Edit3, FileDown, Plus, Trash2 } from 'lucide-react';
+import { ContextMenuItem } from '../types/contextMenu.type';
 
 export type DeviceAction =
-  | 'add' | 'add_site' | 'add_project' | 'delete' | 'edit'
+  | 'add'
+  | 'add_site'
+  | 'add_project'
+  | 'delete'
+  | 'edit'
   // Только для проектов, созданных импортом .cdbx (см. фильтр в ContextMenu).
-  | 'export_gateway' | 'delete_import';
+  | 'export_gateway'
+  | 'delete_import';
 
 export const nodeMenuItems: ContextMenuItem<DeviceAction>[] = [
   {
@@ -15,7 +20,7 @@ export const nodeMenuItems: ContextMenuItem<DeviceAction>[] = [
   },
   {
     key: 'add_project',
-    label: 'Добавить проект',
+    label: 'Добавить базу каналов',
     icon: <Plus className="w-4 h-4" />,
     action: 'add_project',
   },
@@ -56,7 +61,7 @@ export const nodeMenuItems: ContextMenuItem<DeviceAction>[] = [
   },
   {
     key: 'delete_import',
-    label: 'Удалить импортированный проект',
+    label: 'Удалить импортированную базу каналов',
     icon: <Trash2 className="w-4 h-4" />,
     action: 'delete_import',
     danger: true,
@@ -66,8 +71,26 @@ export const nodeMenuItems: ContextMenuItem<DeviceAction>[] = [
 export type ParamAction = 'edit' | 'add' | 'delete';
 
 export const paramMenuItems: ContextMenuItem<ParamAction>[] = [
-  { key: 'add', label: 'Добавить', icon: <Plus className="w-4 h-4" />, action: 'add', hidden: false},
-  { key: 'edit', label: 'Редактировать', icon: <Edit3 className="w-4 h-4" />, action: 'edit', hidden: false},
-  { key: 'delete', label: 'Удалить', icon: <Trash2 className="w-4 h-4" />, action: 'delete', danger: true, hidden:false},
+  {
+    key: 'add',
+    label: 'Добавить',
+    icon: <Plus className="w-4 h-4" />,
+    action: 'add',
+    hidden: false,
+  },
+  {
+    key: 'edit',
+    label: 'Редактировать',
+    icon: <Edit3 className="w-4 h-4" />,
+    action: 'edit',
+    hidden: false,
+  },
+  {
+    key: 'delete',
+    label: 'Удалить',
+    icon: <Trash2 className="w-4 h-4" />,
+    action: 'delete',
+    danger: true,
+    hidden: false,
+  },
 ];
-

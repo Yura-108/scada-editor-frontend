@@ -39,7 +39,7 @@ export function AutomationHelpIntro({ help }: { help: SectionHelp }) {
     <Banner
       layout="bar"
       tone="info"
-      title={help.title}
+      title={<span className="text-foreground">{help.title}</span>}
       actions={<IconButton icon={X} label="Свернуть справку" onClick={() => setOpen(false)} />}
     >
       {help.body}
