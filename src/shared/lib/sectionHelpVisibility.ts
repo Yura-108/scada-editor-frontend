@@ -2,17 +2,48 @@
 
 import { useSyncExternalStore } from 'react';
 
+// Известные разделы со справкой — для меню пользователя.
+export const HELP_SECTIONS = [
+  { id: 'editor', label: 'Редактор схем' },
+  { id: 'recipes', label: 'Редактор схем — Рецепты' },
+  { id: 'monitor-live', label: 'Монитор — Живые данные' },
+  { id: 'monitor-procedures', label: 'Монитор — Процедуры' },
+  { id: 'monitor-archive', label: 'Монитор — Архив' },
+  { id: 'actions', label: 'Журнал действий' },
+  { id: 'log', label: 'Логирование' },
+  { id: 'channels', label: 'База каналов' },
+  { id: 'automation-tasks', label: 'Автоматизация — Задачи' },
+  { id: 'automation-watchdog', label: 'Автоматизация — Watchdog' },
+  { id: 'automation-history', label: 'Автоматизация — История' },
+  { id: 'data-tables', label: 'Данные проекта — Таблицы' },
+  { id: 'data-variables', label: 'Данные проекта — Переменные' },
+  { id: 'data-history', label: 'Данные проекта — История таблиц' },
+  { id: 'admin-users', label: 'Администрирование — Пользователи' },
+  { id: 'admin-branches', label: 'Администрирование — Ветки каталога' },
+] as const;
+
 const KEY = 'scada.section-help.hidden';
 const CHANGE_EVENT = 'scada:section-help-visibility';
-let hiddenOverride: Set<string> | null = null;
+let hiddenOverride: string | null = null;
 
-function readHidden(): Set<string> {
+function readStoredHidden() {
+  if (hiddenOverride !== null) return hiddenOverride;
   try {
-    if (hiddenOverride) return hiddenOverride;
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return new Set();
-    const arr = JSON.parse(raw);
-    return new Set(Array.isArray(arr) ? arr : []);
+    return window.localStorage.getItem(KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function parseHidden(raw: string): Set<string> {
+  if (raw === '1' || raw === '["global"]') {
+    return new Set(HELP_SECTIONS.map(({ id }) => id));
+  }
+  if (!raw || raw === '0') return new Set();
+
+  try {
+    const ids: unknown = JSON.parse(raw);
+    return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []);
   } catch {
     return new Set();
   }
@@ -30,54 +61,37 @@ function subscribe(listener: () => void) {
   };
 }
 
-/** Проверить, скрыта ли справка для конкретного раздела. */
 export function useSectionHelpHidden(sectionId: string) {
   return useSyncExternalStore(
     subscribe,
-    () => readHidden().has(sectionId),
+    () => parseHidden(readStoredHidden()).has(sectionId),
     () => false,
   );
 }
 
-/** Проверить, скрыта ли справка вообще (для обратной совместимости). */
-export function useAnySectionHelpHidden() {
-  return useSyncExternalStore(
-    subscribe,
-    () => readHidden().size > 0,
-    () => false,
-  );
+export function useHiddenSectionHelp() {
+  return parseHidden(useSyncExternalStore(subscribe, readStoredHidden, () => ''));
 }
 
-/** Скрыть/показать справку для конкретного раздела. */
-export function setSectionHelpHidden(sectionId: string, hidden: boolean) {
+function writeHidden(raw: string) {
   try {
-    const set = readHidden();
-    if (hidden) set.add(sectionId);
-    else set.delete(sectionId);
-    window.localStorage.setItem(KEY, JSON.stringify([...set]));
+    if (raw) window.localStorage.setItem(KEY, raw);
+    else window.localStorage.removeItem(KEY);
     hiddenOverride = null;
   } catch {
     // Если хранилище недоступно, настройка действует в текущей вкладке.
-    const set = hiddenOverride ?? new Set();
-    if (hidden) set.add(sectionId);
-    else set.delete(sectionId);
-    hiddenOverride = set;
+    hiddenOverride = raw;
   }
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
-/** Скрыть/показать справку для всех разделов (для меню пользователя). */
-export function setAllSectionHelpHidden(hidden: boolean) {
-  try {
-    if (hidden) {
-      // Скрываем все известные разделы. Список может расширяться — лучше хранить явно.
-      window.localStorage.setItem(KEY, JSON.stringify(['global']));
-    } else {
-      window.localStorage.removeItem(KEY);
-    }
-    hiddenOverride = null;
-  } catch {
-    hiddenOverride = hidden ? new Set(['global']) : new Set();
-  }
-  window.dispatchEvent(new Event(CHANGE_EVENT));
+export function setSectionHelpHidden(sectionId: string, hidden: boolean) {
+  const ids = parseHidden(readStoredHidden());
+  if (hidden) ids.add(sectionId);
+  else ids.delete(sectionId);
+  writeHidden(JSON.stringify([...ids]));
+}
+
+export function showAllSectionHelp() {
+  writeHidden('');
 }

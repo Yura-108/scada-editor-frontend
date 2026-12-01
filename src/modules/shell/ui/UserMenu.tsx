@@ -5,36 +5,18 @@ import { CircleHelp, KeyRound, User, ChevronRight } from 'lucide-react';
 import LogoutButton from './LogoutButton';
 import { useModalStore } from '@/shared/ui/dialog/modalStore';
 import {
+  HELP_SECTIONS,
+  showAllSectionHelp,
   setSectionHelpHidden,
-  setAllSectionHelpHidden,
-  useAnySectionHelpHidden,
+  useHiddenSectionHelp,
 } from '@/shared/lib/sectionHelpVisibility';
 import { ChangePasswordModal } from './ChangePasswordModal';
-
-// Известные разделы со справкой — для меню пользователя.
-const HELP_SECTIONS: { id: string; label: string }[] = [
-  { id: 'editor', label: 'Редактор' },
-  { id: 'recipes', label: 'Рецепты' },
-  { id: 'monitor-live', label: 'Монитор — Живые данные' },
-  { id: 'monitor-procedures', label: 'Монитор — Процедуры' },
-  { id: 'monitor-archive', label: 'Монитор — Архив' },
-  { id: 'actions', label: 'Журнал действий' },
-  { id: 'log', label: 'Логирование' },
-  { id: 'channels', label: 'База каналов' },
-  { id: 'automation-tasks', label: 'Автоматизация — Задачи' },
-  { id: 'automation-watchdog', label: 'Автоматизация — Watchdog' },
-  { id: 'automation-history', label: 'Автоматизация — История' },
-  { id: 'data-tables', label: 'Данные — Таблицы' },
-  { id: 'data-variables', label: 'Данные — Переменные' },
-  { id: 'data-history', label: 'Данные — История' },
-  { id: 'admin-users', label: 'Администрирование — Пользователи' },
-  { id: 'admin-branches', label: 'Администрирование — Ветки' },
-];
 
 /** Меню пользователя в шапке: восстановление подсказок по разделу, смена пароля и выход. */
 export default function UserMenu({ login }: { login: string }) {
   const openModal = useModalStore((s) => s.openModal);
-  const anyHidden = useAnySectionHelpHidden();
+  const hidden = useHiddenSectionHelp();
+  const hiddenSections = HELP_SECTIONS.filter(({ id }) => hidden.has(id));
   const [open, setOpen] = useState(false);
   const [showHelpMenu, setShowHelpMenu] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -73,14 +55,14 @@ export default function UserMenu({ login }: { login: string }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full mt-2 z-dropdown w-56 rounded-xl border border-border bg-card p-1 shadow-2xl"
+          className="absolute right-0 top-full mt-2 z-dropdown w-56 max-h-[calc(100dvh-var(--app-header-h)-1rem)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-1 shadow-2xl"
         >
           {login && (
             <div className="px-4 py-2 text-xs text-muted-foreground truncate">
               Вы вошли как <b>{login}</b>
             </div>
           )}
-          {anyHidden && (
+          {hiddenSections.length > 0 && (
             <>
               <button
                 type="button"
@@ -99,8 +81,8 @@ export default function UserMenu({ login }: { login: string }) {
                 />
               </button>
               {showHelpMenu && (
-                <div className="ml-2 mt-1 border-l border-border pl-2 space-y-1">
-                  {HELP_SECTIONS.map(({ id, label }) => (
+                <div className="ml-2 mt-1 max-h-[min(50dvh,24rem)] space-y-1 overflow-y-auto overscroll-contain border-l border-border pl-2">
+                  {hiddenSections.map(({ id, label }) => (
                     <button
                       key={id}
                       type="button"
@@ -120,7 +102,7 @@ export default function UserMenu({ login }: { login: string }) {
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      setAllSectionHelpHidden(false);
+                      showAllSectionHelp();
                       setOpen(false);
                       triggerRef.current?.focus();
                     }}
