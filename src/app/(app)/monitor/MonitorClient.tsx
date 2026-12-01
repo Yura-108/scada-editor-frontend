@@ -102,6 +102,7 @@ export default function MonitorClient() {
       <PageHeader
         title="Монитор"
         help={MONITOR_HELP[showProcedures ? 'procedures' : mode]}
+        helpSectionId={`monitor-${showProcedures ? 'procedures' : mode}`}
         className="gap-2 xl:gap-3"
         shrinkContent
         actions={
@@ -118,7 +119,7 @@ export default function MonitorClient() {
         }
       >
         <ProjectSelect
-          className="min-w-24 max-w-32 xl:max-w-48"
+          className="min-w-24 max-w-32 lg:min-w-40 lg:max-w-48"
           projects={projectList}
           value={currentProject?.id}
           onChange={(id) => setCurrentProject(projectList.find((p) => p.id === id) ?? null)}

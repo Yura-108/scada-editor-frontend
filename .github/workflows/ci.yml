@@ -40,10 +40,7 @@ jobs:
       - name: Run accessibility tests
         run: npm run test:a11y
       - name: Audit production dependencies
-        run: |
-          if ! npm audit --omit=dev --audit-level=high; then
-            echo "::warning::The production dependency audit reported findings or could not complete. See the audit output."
-          fi
+        run: npm audit --omit=dev --audit-level=high
 
   secrets:
     name: Secret scan
