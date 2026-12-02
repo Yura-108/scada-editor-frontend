@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { checkContrast } from './contrast.mjs';
+import { TEST_CSP_REPORT_URL, verifyCsp } from './csp.mjs';
 import { mockWorkspace } from './fixtures.mjs';
 import { verifyIssue30 } from './issue30.mjs';
 
 const require = createRequire(import.meta.url);
-const axePath = require.resolve('axe-core/axe.min.js');
+const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const host = '127.0.0.1';
 
 async function freePort() {
@@ -48,7 +50,10 @@ const ready = {
 };
 
 async function inspect(page, label) {
-  if (!(await page.evaluate(() => Boolean(window.axe)))) await page.addScriptTag({ path: axePath });
+  if (!(await page.evaluate(() => Boolean(window.axe)))) {
+    // Исполняем библиотеку в контексте Playwright, чтобы она не была скриптом приложения.
+    await page.evaluate(axeSource);
+  }
   const { violations } = await page.evaluate(async () => {
     // Проверяем открытые меню и панели после перехода, иначе axe измеряет промежуточную прозрачность.
     await new Promise(requestAnimationFrame);
@@ -213,7 +218,13 @@ async function checkTheme(browser, origin, colorScheme) {
 const port = await freePort();
 const origin = `http://${host}:${port}`;
 const server = spawn(process.execPath, ['.next/standalone/server.js'], {
-  env: { ...process.env, PORT: String(port), HOSTNAME: host, NEXT_TELEMETRY_DISABLED: '1' },
+  env: {
+    ...process.env,
+    PORT: String(port),
+    HOSTNAME: host,
+    NEXT_TELEMETRY_DISABLED: '1',
+    CSP_REPORT_URL: TEST_CSP_REPORT_URL,
+  },
   stdio: 'inherit',
   windowsHide: true,
 });
@@ -229,6 +240,7 @@ try {
   }
   assert.deepEqual(failures, [], 'Нарушения доступности в интерфейсе');
   await verifyIssue30(browser, origin);
+  await verifyCsp(browser, origin);
   console.log('axe: восемь рабочих разделов в светлой и тёмной теме проверены.');
 } finally {
   await browser?.close();

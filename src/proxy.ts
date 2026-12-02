@@ -1,10 +1,38 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { createPagePolicy, CSP_HEADER } from '@/server/security/contentSecurityPolicy';
 import { resolveSession } from '@/server/auth/sessionRefresh';
-import { ACCESS_COOKIE, REFRESH_COOKIE, clearSessionCookies, setSessionCookies } from '@/server/auth/setTokenCookies';
+import {
+  ACCESS_COOKIE,
+  REFRESH_COOKIE,
+  clearSessionCookies,
+  setSessionCookies,
+} from '@/server/auth/setTokenCookies';
 
-const protectedRoutes = ['/channels', '/editor', '/monitor', '/automation', '/data', '/log', '/actions', '/admin'];
+const protectedRoutes = [
+  '/channels',
+  '/editor',
+  '/monitor',
+  '/automation',
+  '/data',
+  '/log',
+  '/actions',
+  '/admin',
+];
 const authRoutes = ['/login'];
+
+function renderPage(request: NextRequest) {
+  const { nonce, policy, reportUrl } = createPagePolicy(request);
+  // Next.js читает nonce из CSP запроса, next-themes получает его из x-nonce.
+  const headers = new Headers(request.headers);
+  headers.set(CSP_HEADER, policy);
+  headers.set('x-nonce', nonce);
+
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set(CSP_HEADER, policy);
+  if (reportUrl) response.headers.set('Reporting-Endpoints', `csp="${reportUrl}"`);
+  return response;
+}
 
 export async function proxy(request: NextRequest) {
   const access = request.cookies.get(ACCESS_COOKIE)?.value;
@@ -15,15 +43,17 @@ export async function proxy(request: NextRequest) {
   // Признак «вошёл» для страницы входа — любая из двух cookie: access живёт 8 часов, refresh —
   // неделю, и обновит пару уже защищённая страница, куда уводим.
   if (authRoutes.includes(pathname)) {
-    return access || refresh ? NextResponse.redirect(new URL('/channels', request.url)) : NextResponse.next();
+    return access || refresh
+      ? NextResponse.redirect(new URL('/channels', request.url))
+      : renderPage(request);
   }
 
   // Совпадение только по границе сегмента: голый startsWith('/log') поймал бы и
   // '/login', отправив страницу входа в бесконечный редирект на саму себя.
-  const isProtected = pathname === '/' || protectedRoutes.some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`),
-  );
-  if (!isProtected) return NextResponse.next();
+  const isProtected =
+    pathname === '/' ||
+    protectedRoutes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  if (!isProtected) return renderPage(request);
 
   const session = await resolveSession(access, refresh);
 
@@ -44,24 +74,14 @@ export async function proxy(request: NextRequest) {
 
   // auth не ответил (`unavailable`) — пускаем: на вход не выкидываем из‑за моргнувшего gateway,
   // запросы страницы сами получат 503 или 401.
-  const response = pathname === '/'
-    ? NextResponse.redirect(new URL('/channels', request.url))
-    : NextResponse.next({ request: { headers: request.headers } });
+  const response =
+    pathname === '/'
+      ? NextResponse.redirect(new URL('/channels', request.url))
+      : renderPage(request);
   if (session.kind === 'refreshed') setSessionCookies(response.cookies, session.pair, request);
   return response;
 }
 
 export const config = {
-  matcher: [
-    '/',
-    '/login',
-    '/editor/:path*',
-    '/channels/:path*',
-    '/monitor/:path*',
-    '/automation/:path*',
-    '/data/:path*',
-    '/log/:path*',
-    '/actions/:path*',
-    '/admin/:path*',
-  ],
+  matcher: ['/((?!api/|_next/|sandbox/|[^/]+\\.[^/]+$).*)'],
 };
