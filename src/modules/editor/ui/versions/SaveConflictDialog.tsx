@@ -13,6 +13,8 @@ import {
   SCENE_ORDER_CONFLICT_PATH,
 } from './formatVersion';
 import { conflictCirclePaths, conflictColumns, type ConflictLine } from '../../lib/conflictValues';
+import { isDeletedServerComponent } from '../../lib/saveConflict';
+import { exportSceneFile } from '../tools-panel/lib/exportSceneFile';
 
 function ConflictValue({
   label,
@@ -41,16 +43,7 @@ function ConflictValue({
 
 /**
  * Диалог расхождения версий (ответ 409 на сохранение).
- *
- * Одна реализация на два случая контракта — и это намеренно:
- *  - пока на бэкенде только проверка версии, приходит `version_mismatch` БЕЗ списка
- *    расхождений;
- *  - когда включится трёхстороннее слияние — `merge_conflict` со списком.
- * Разрешение с нашей стороны одинаковое: показать, что разошлось, дать человеку
- * решить и сохранить заново от текущей версии. Отдельного эндпоинта для этого нет.
- *
- * Чего диалог НЕ делает: не трогает холст. Правки пользователя остаются на месте и
- * помечены несохранёнными — закрытие диалога ничего не теряет.
+ * Холст с правками остаётся на месте, пока пользователь сравнивает версии.
  */
 export default function SaveConflictDialog() {
   const login = useSessionUserStore((s) => s.login);
@@ -68,6 +61,7 @@ export default function SaveConflictDialog() {
 
   const { error, base_version, current_version, conflicts } = saveConflict;
   const rows = conflicts ?? [];
+  const overwriteBlocked = rows.some(isDeletedServerComponent);
   const circlePaths = elements ? conflictCirclePaths(elements) : new Set<string>();
 
   const ownChanges = Boolean(login && rows.length && rows.every((row) => row.their_user === login));
@@ -92,7 +86,9 @@ export default function SaveConflictDialog() {
       }
       footer={
         <>
-          <Button onClick={dismissSaveConflict}>Отмена</Button>
+          <Button onClick={dismissSaveConflict}>
+            {overwriteBlocked ? 'Вернуться к правкам' : 'Отмена'}
+          </Button>
           {current_version != null && (
             <Button
               onClick={() => {
@@ -105,17 +101,30 @@ export default function SaveConflictDialog() {
               Посмотреть версию {current_version}
             </Button>
           )}
-          <Button
-            variant="primary"
-            onClick={() => {
-              void saveOverConflict();
-            }}
-          >
-            Сохранить поверх
-          </Button>
+          {overwriteBlocked ? (
+            <Button variant="primary" onClick={exportSceneFile}>
+              Скачать копию схемы
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              onClick={() => {
+                void saveOverConflict();
+              }}
+            >
+              Сохранить поверх
+            </Button>
+          )}
         </>
       }
     >
+      {overwriteBlocked && (
+        <p className="mb-3 text-sm">
+          Сохранить поверх нельзя: в новой версии удалён компонент, который вы изменили. Скачайте
+          копию схемы с вашими правками. Затем откройте актуальную схему в другой вкладке и
+          перенесите в неё нужные изменения вручную.
+        </p>
+      )}
       {rows.length ? (
         <ul className="space-y-3 text-sm">
           {rows.map((c, i) => {
@@ -123,7 +132,9 @@ export default function SaveConflictDialog() {
               c.entity === 'component_state' || c.entity === 'state'
                 ? { path: c.path, circlePaths }
                 : undefined;
-            const values = conflictColumns(c.base, c.yours, c.theirs, state);
+            const values = isDeletedServerComponent(c)
+              ? null
+              : conflictColumns(c.base, c.yours, c.theirs, state);
             const sameUser = Boolean(login && c.their_user === login);
             const entity =
               c.path === SCENE_ORDER_CONFLICT_PATH
@@ -142,7 +153,11 @@ export default function SaveConflictDialog() {
                   {entity} · {kind}
                   {c.their_user ? ` · ${c.their_user}` : ''}
                 </div>
-                {values.summary ? (
+                {values === null ? (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Компонент с вашими правками остался на холсте.
+                  </p>
+                ) : values.summary ? (
                   <p className="mt-3 text-xs text-muted-foreground">{values.summary}</p>
                 ) : (
                   <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">

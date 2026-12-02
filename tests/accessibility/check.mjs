@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { verifyAutomationAccessibility } from './automation.mjs';
 import { checkContrast } from './contrast.mjs';
 import { TEST_CSP_REPORT_URL, verifyCsp } from './csp.mjs';
 import { mockWorkspace } from './fixtures.mjs';
@@ -240,6 +241,7 @@ try {
   }
   assert.deepEqual(failures, [], 'Нарушения доступности в интерфейсе');
   await verifyIssue30(browser, origin);
+  await verifyAutomationAccessibility(browser, origin, inspect);
   await verifyCsp(browser, origin);
   console.log('axe: восемь рабочих разделов в светлой и тёмной теме проверены.');
 } finally {

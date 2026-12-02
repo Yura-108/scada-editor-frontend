@@ -7,6 +7,7 @@ import { editorSession } from '../editorSession';
 import { checkBeforeSave } from '../saveGuards';
 import { applySavedTree, withSaveLock } from '../saveFlow';
 import { requestSaveScene } from '../../api/saveScene';
+import { isDeletedServerComponent } from '../../lib/saveConflict';
 import {
   canWriteCurrentProject,
   getErrorMessage,
@@ -246,7 +247,7 @@ export const createSaveSlice = (set: EditorSet, get: () => EditorState): SaveSli
   dismissStaleBaseVersion: () => set({ staleBaseVersion: null }),
   saveOverConflict: async () => {
     const conflict = get().saveConflict;
-    if (!conflict) return false;
+    if (!conflict || conflict.conflicts?.some(isDeletedServerComponent)) return false;
 
     set({ saveConflict: null });
     // Пересохраняем от той версии, которую человек только что увидел в сравнении:
