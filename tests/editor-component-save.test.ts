@@ -267,3 +267,49 @@ describe('Сохранение компонентов в редакторе', ()
     expect(await store.getState().exportScene({ silent: true })).toBe(true);
   });
 });
+
+describe('Конфликт ручного сохранения', () => {
+  it.each([
+    { kind: 'DELETED_BY_THEM', entity: 'component', blocked: true },
+    { kind: 'BOTH_MODIFIED', entity: 'component', blocked: false },
+    { kind: 'DELETED_BY_THEM', entity: 'component_state', blocked: false },
+  ])('обрабатывает $kind для $entity', async ({ kind, entity, blocked }) => {
+    const { circle, arc } = exampleShapes();
+    createComponent([circle, arc]);
+    expect(await store.getState().exportScene({ silent: true })).toBe(true);
+    store.getState().updateElementVisual(circle.key, { radius: 34 });
+    const edits = store.getState().elements;
+    expect(store.getState().isDirty).toBe(true);
+
+    const conflict = {
+      error: 'merge_conflict',
+      base_version: 1,
+      current_version: 3,
+      conflicts: [{ kind, entity, path: 'Управление', their_user: 'tester' }],
+    };
+    gateway.fetch.mockResolvedValueOnce(Response.json(conflict, { status: 409 }));
+    expect(await store.getState().exportScene()).toBe(false);
+    expect(store.getState().saveConflict).toEqual(conflict);
+    expect(gateway.fetch).toHaveBeenCalledTimes(2);
+
+    if (blocked) {
+      expect(await store.getState().saveOverConflict()).toBe(false);
+      expect(gateway.fetch).toHaveBeenCalledTimes(2);
+      expect(store.getState().saveConflict).toEqual(conflict);
+      store.getState().dismissSaveConflict();
+      expect(store.getState().elements).toBe(edits);
+      expect(store.getState().isDirty).toBe(true);
+      expect(store.getState().sceneVersion).toBe(1);
+    } else {
+      gateway.fetch.mockImplementationOnce(async (_url, init) => {
+        const request = JSON.parse(String(init?.body));
+        expect(request.based_on_version).toBe(3);
+        return Response.json({ components: request.components, version_no: 4 });
+      });
+      expect(await store.getState().saveOverConflict()).toBe(true);
+      expect(gateway.fetch).toHaveBeenCalledTimes(3);
+      expect(store.getState().saveConflict).toBeNull();
+      expect(store.getState().sceneVersion).toBe(4);
+    }
+  });
+});
