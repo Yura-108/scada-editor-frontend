@@ -243,6 +243,7 @@ export function TaskEditor({
             vars.имя · setVar(имя, value) · state (объект, до 64 КБ) · dt · firstRun · log.info(...)
             / log.warn(...)
           </p>
+          {!readOnly && <ScriptIndentHint />}
           <div className="border border-input rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-focus-ring focus-within:border-focus-ring">
             <CodeMirror
               value={task.script}
@@ -270,5 +271,14 @@ export function TaskEditor({
         onChange={setCatalogTag}
       />
     </div>
+  );
+}
+
+function ScriptIndentHint() {
+  return (
+    <p className="mb-1 text-xs text-muted-foreground">
+      <kbd>Ctrl+]</kbd> увеличивает отступ, <kbd>Ctrl+[</kbd> уменьшает. На macOS используйте{' '}
+      <kbd>⌘</kbd> вместо <kbd>Ctrl</kbd>.
+    </p>
   );
 }

@@ -120,6 +120,14 @@ export async function verifyAutomationAccessibility(browser, origin, inspect) {
       await script.evaluate((element) => element.textContent?.includes('// a11y')),
       'Текст должен вводиться в область скрипта',
     );
+    const line = script.locator('.cm-activeLine');
+    const beforeIndent = await line.textContent();
+    await page.keyboard.press('Control+BracketRight');
+    const afterIndent = await line.textContent();
+    assert.ok(afterIndent.length > beforeIndent.length, 'Ctrl+] должен увеличить отступ');
+    await page.keyboard.press('Control+BracketLeft');
+    assert.equal(await line.textContent(), beforeIndent, 'Ctrl+[ должен вернуть исходный отступ');
+
     await page.keyboard.press('Tab');
     assert.equal(
       await script.evaluate((element) => document.activeElement === element),
