@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import CodeMirror from '@uiw/react-codemirror';
+import CodeMirror, { EditorView } from '@uiw/react-codemirror';
 import { javascript } from '@codemirror/lang-javascript';
 import { BookmarkPlus, Save, Undo2 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
@@ -50,6 +50,16 @@ const DRAFT_STATE_LABEL: Record<TaskDraftState, string> = {
   changed: 'Есть несохранённые правки',
   saved: 'Сохранена',
 };
+
+/**
+ * Подпись и явная остановка Tab — на `cm-content`: CodeMirror объявляет этот узел как `textbox`.
+ * `tabindex` оставляет область скрипта в порядке Tab и в режиме просмотра, когда содержимое
+ * не редактируется.
+ */
+const scriptEditorAttributes = EditorView.contentAttributes.of({
+  'aria-label': 'Скрипт (JavaScript)',
+  tabindex: '0',
+});
 
 /**
  * Удаление живёт в списке задач (крестик с подтверждением), а не здесь: большая красная кнопка
@@ -233,12 +243,13 @@ export function TaskEditor({
             vars.имя · setVar(имя, value) · state (объект, до 64 КБ) · dt · firstRun · log.info(...)
             / log.warn(...)
           </p>
-          <div className="border border-input rounded-xl overflow-hidden">
+          <div className="border border-input rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-focus-ring focus-within:border-focus-ring">
             <CodeMirror
               value={task.script}
               height="360px"
-              extensions={[javascript()]}
+              extensions={[javascript(), scriptEditorAttributes]}
               theme="dark"
+              indentWithTab={false}
               readOnly={readOnly}
               editable={!readOnly}
               onChange={(script) => set({ script })}
