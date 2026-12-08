@@ -2,6 +2,13 @@
 
 > Перенесено из CLAUDE.md без изменений. Держите в актуальном состоянии при правках этой области.
 
+## Контракты Rust-бэкенда
+
+Типы, константы и объявления API скриптов версии `1.15.0` находятся в `src/shared/contracts/rust/`.
+Источник — [папка `ts/` в коммите `af8c126`](https://github.com/Bidway/scada-editor-backend/tree/af8c126552463ef17e31f935e368d6c609477dd5/rust/crates/contracts/ts).
+При обновлении замените папку целиком и сверьтесь с [журналом изменений контрактов](https://github.com/Bidway/scada-editor-backend/tree/feat/rust-frontend-contracts/rust/crates/contracts/docs).
+Файлы генерируются на стороне бэкенда и копируются без форматирования.
+
 ## Backend & data flow
 
 This is a **frontend + BFF**, not a standalone app. Everything under `src/app/api/**/route.ts` is a thin proxy to a separate (Java/Spring) backend:

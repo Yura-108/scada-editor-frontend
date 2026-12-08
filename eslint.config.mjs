@@ -83,6 +83,12 @@ const eslintConfig = defineConfig([
     },
   },
 
+  // Объявления API песочницы копируются из Rust-бэкенда без правок.
+  {
+    files: ['src/shared/contracts/rust/script-*.d.ts'],
+    rules: { '@typescript-eslint/no-explicit-any': 'off' },
+  },
+
   // Границы новых слоёв
   restrict(['src/shared/**'], [UP_TO_APP, INTO_MODULES, INTO_CORE, INTO_SERVER]),
   restrict(['src/core/**'], [UP_TO_APP, INTO_MODULES, INTO_SERVER]),
