@@ -1,1 +1,4 @@
 .husky/* text eol=lf
+
+# Концевые пробелы в копии вывода генератора Rust-бэкенда.
+src/shared/contracts/rust/** whitespace=-blank-at-eol
