@@ -1,7 +1,10 @@
 import { parseSessionPair, setTokenCookie } from '@/server/auth/setTokenCookies';
 import { callAuth } from '@/server/auth/auth';
+import { rustLogin } from '@/server/auth/rustAuthRoutes';
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
 
 export async function POST(request: Request) {
+  if (rustGatewayEnabled()) return rustLogin(request);
   const body = await request.json().catch(() => undefined);
   if (body === undefined) {
     return Response.json({ message: 'Некорректный запрос' }, { status: 400 });

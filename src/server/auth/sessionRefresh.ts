@@ -20,8 +20,6 @@ const SHARED_RESULT_MS = 20_000;
 /** `null` — refresh-токен больше не годен (401): входить заново. */
 type Rotation = SessionPair | null;
 
-const rotations = new Map<string, { promise: Promise<Rotation>; expiresAt: number }>();
-
 export function needsRefresh(access: string | undefined): boolean {
   if (!access) return true;
   const exp = decodeJwtClaims(access)?.exp;
@@ -41,24 +39,34 @@ async function rotate(refreshToken: string): Promise<Rotation> {
 }
 
 /** Одна ротация на один refresh-токен: параллельные запросы с ним ждут общий промис. */
-export function refreshSession(refreshToken: string): Promise<Rotation> {
-  const now = Date.now();
-  for (const [key, entry] of rotations) {
-    if (entry.expiresAt <= now) rotations.delete(key);
-  }
+export function shareRefresh<T>(rotate: (refreshToken: string) => Promise<T>) {
+  const rotations = new Map<string, { promise: Promise<T>; expiresAt: number }>();
 
-  const shared = rotations.get(refreshToken);
-  if (shared) return shared.promise;
+  return function refreshSession(refreshToken: string): Promise<T> {
+    const now = Date.now();
+    for (const [key, entry] of rotations) {
+      if (entry.expiresAt <= now) rotations.delete(key);
+    }
 
-  const entry = { promise: rotate(refreshToken), expiresAt: Infinity };
-  rotations.set(refreshToken, entry);
-  entry.promise.then(
-    () => { entry.expiresAt = Date.now() + SHARED_RESULT_MS; },
-    // Ошибку не держим: следующий запрос попробует снова.
-    () => { rotations.delete(refreshToken); },
-  );
-  return entry.promise;
+    const shared = rotations.get(refreshToken);
+    if (shared) return shared.promise;
+
+    const entry = { promise: rotate(refreshToken), expiresAt: Infinity };
+    rotations.set(refreshToken, entry);
+    entry.promise.then(
+      () => {
+        entry.expiresAt = Date.now() + SHARED_RESULT_MS;
+      },
+      // Ошибку не держим: следующий запрос попробует снова.
+      () => {
+        rotations.delete(refreshToken);
+      },
+    );
+    return entry.promise;
+  };
 }
+
+const refreshSession = shareRefresh(rotate);
 
 export type SessionState =
   /** Текущий access-токен годен. */
@@ -70,7 +78,10 @@ export type SessionState =
   /** auth не ответил; `token` — прежний access, если он ещё есть. */
   | { kind: 'unavailable'; token?: string };
 
-export async function resolveSession(access: string | undefined, refresh: string | undefined): Promise<SessionState> {
+export async function resolveSession(
+  access: string | undefined,
+  refresh: string | undefined,
+): Promise<SessionState> {
   if (access && !needsRefresh(access)) return { kind: 'valid', token: access };
   // Старый вход без refresh-токена: доживает свой access, как раньше.
   if (!refresh) return access ? { kind: 'valid', token: access } : { kind: 'dead' };
