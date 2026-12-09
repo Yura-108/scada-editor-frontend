@@ -47,6 +47,7 @@ function ConflictValue({
  */
 export default function SaveConflictDialog() {
   const login = useSessionUserStore((s) => s.login);
+  const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
   const elements = useEditorStore((s) => (s.saveConflict ? s.elements : null));
   const { saveConflict, dismissSaveConflict, saveOverConflict, previewVersion } = useEditorStore(
     useShallow((s) => ({
@@ -61,7 +62,9 @@ export default function SaveConflictDialog() {
 
   const { error, base_version, current_version, conflicts } = saveConflict;
   const rows = conflicts ?? [];
-  const overwriteBlocked = rows.some(isDeletedServerComponent);
+  const overwriteBlocked = rows.some(
+    (row) => isDeletedServerComponent(row) || (isRustDraft && row.kind === 'DELETED_BY_THEM'),
+  );
   const circlePaths = elements ? conflictCirclePaths(elements) : new Set<string>();
 
   const ownChanges = Boolean(login && rows.length && rows.every((row) => row.their_user === login));
@@ -89,7 +92,7 @@ export default function SaveConflictDialog() {
           <Button onClick={dismissSaveConflict}>
             {overwriteBlocked ? 'Вернуться к правкам' : 'Отмена'}
           </Button>
-          {current_version != null && (
+          {!isRustDraft && current_version != null && (
             <Button
               onClick={() => {
                 // Просмотр чужой версии откладывает наши правки в сторону и вернёт их
@@ -101,24 +104,30 @@ export default function SaveConflictDialog() {
               Посмотреть версию {current_version}
             </Button>
           )}
-          {overwriteBlocked ? (
+          {overwriteBlocked && !isRustDraft && (
             <Button variant="primary" onClick={exportSceneFile}>
               Скачать копию схемы
             </Button>
-          ) : (
+          )}
+          {!overwriteBlocked && (
             <Button
               variant="primary"
               onClick={() => {
                 void saveOverConflict();
               }}
             >
-              Сохранить поверх
+              {isRustDraft ? 'Применить мои координаты' : 'Сохранить поверх'}
             </Button>
           )}
         </>
       }
     >
-      {overwriteBlocked && (
+      {overwriteBlocked && isRustDraft && (
+        <p className="mb-3 text-sm">
+          В новой версии удалена изменённая фигура. Ваши координаты остались в этой вкладке.
+        </p>
+      )}
+      {overwriteBlocked && !isRustDraft && (
         <p className="mb-3 text-sm">
           Сохранить поверх нельзя: в новой версии удалён компонент, который вы изменили. Скачайте
           копию схемы с вашими правками. Затем откройте актуальную схему в другой вкладке и
@@ -186,8 +195,9 @@ export default function SaveConflictDialog() {
         // Список расхождений появится, когда на бэкенде включится слияние. До тех
         // пор честнее сказать «мы не знаем, что именно разошлось», чем молчать.
         <p className="text-sm text-muted-foreground">
-          Список расхождений сервер не прислал. Откройте версию {current_version ?? '—'}, чтобы
-          сравнить, и решите: сохранить своё поверх или отказаться и перенести правки вручную.
+          {isRustDraft
+            ? 'Сервер не прислал список расхождений. Можно применить свои изменения координат к текущей версии.'
+            : `Список расхождений сервер не прислал. Откройте версию ${current_version ?? '—'}, чтобы сравнить, и решите: сохранить своё поверх или отказаться и перенести правки вручную.`}
         </p>
       )}
     </Modal>

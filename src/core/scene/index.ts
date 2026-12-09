@@ -68,6 +68,11 @@ export * from './serialization/buildComponentTree';
 export { default as transformElements } from './serialization/transformElements';
 export * from './serialization/transformElements';
 export { renderRustScene } from './serialization/renderRustScene';
+export {
+  applyRustPositionEdits,
+  collectRustPositionEdits,
+  RUST_MAX_COORDINATE,
+} from './serialization/rustPositionEdits';
 export * from './serialization/parseBindings';
 export * from './serialization/parseEvents';
 export * from './serialization/conturImport';

@@ -4,7 +4,12 @@ import { RUST_SCENE_FORMAT, SCENE_FORMAT_HEADER } from '@/shared/api/sceneRespon
 import type { SceneList } from '@/shared/contracts/rust/SceneList';
 import { fetchRust } from './rustGateway';
 
-export async function proxyRustScene(request: NextRequest, projectId: number, sceneId: number) {
+export async function proxyRustScene(
+  request: NextRequest,
+  projectId: number,
+  sceneId: number,
+  document?: string,
+) {
   const session = await requestWithRustSession(request, async (token) => {
     const headers = { Authorization: `Bearer ${token}` };
     // Rust читает документ по глобальному ID; принадлежность проверяем по списку проекта.
@@ -18,7 +23,10 @@ export async function proxyRustScene(request: NextRequest, projectId: number, sc
     if (!body.items.some((scene) => scene?.id === sceneId)) {
       return Response.json({ message: 'Схема не найдена в выбранном проекте' }, { status: 404 });
     }
-    return fetchRust(`/editor/scenes/${sceneId}`, { headers });
+    return fetchRust(`/editor/scenes/${sceneId}`, {
+      headers,
+      ...(document !== undefined && { method: 'PUT', body: document }),
+    });
   });
 
   const response = rustSessionResponse(request, session);

@@ -80,7 +80,12 @@ function shapeElement(
   };
 }
 
-function addDrawing(component: Component, container: GroupElement, elements: DiagramElement[]) {
+function addDrawing(
+  component: Component,
+  container: GroupElement,
+  elements: DiagramElement[],
+  editable: boolean,
+) {
   const defaults: Defaults = new Map(
     [...component.properties, ...component.internalTags].map((property) => [
       property.name,
@@ -115,6 +120,9 @@ function addDrawing(component: Component, container: GroupElement, elements: Dia
       parent ? visual(parent) : undefined,
       defaults,
     );
+    if (editable && shape.kind !== 'group') {
+      el.rustShape = { component: component.key, shape: shape.key };
+    }
     drawing.push(el);
   }
   for (const el of drawing) {
@@ -155,6 +163,7 @@ export async function renderRustScene(
     label = component.name,
     zIndex = component.zIndex,
     instance = false,
+    editable = true,
   ) {
     const group: GroupElement = {
       ...baseElement(key, parentKey),
@@ -171,13 +180,22 @@ export async function renderRustScene(
       },
     };
     elements.push(group);
-    addDrawing(component, group, elements);
+    addDrawing(component, group, elements, editable);
 
     for (const child of component.children) {
       const node = 'component' in child ? child.component : child.instance;
       const childKey = `${key}/components/${node.key}`;
       if ('component' in child) {
-        await addComponent(child.component, key, childKey);
+        await addComponent(
+          child.component,
+          key,
+          childKey,
+          undefined,
+          undefined,
+          undefined,
+          false,
+          editable,
+        );
       } else {
         const { template, place, label, zIndex } = child.instance;
         const templateKey = `${template.id}:${template.version}`;
@@ -186,7 +204,16 @@ export async function renderRustScene(
         templates.set(templateKey, doc);
         activeTemplates.add(templateKey);
         try {
-          await addComponent(doc.root, key, childKey, place, label ?? doc.name, zIndex, true);
+          await addComponent(
+            doc.root,
+            key,
+            childKey,
+            place,
+            label ?? doc.name,
+            zIndex,
+            true,
+            false,
+          );
         } finally {
           activeTemplates.delete(templateKey);
         }

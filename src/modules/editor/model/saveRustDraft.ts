@@ -1,0 +1,134 @@
+import { toast } from 'sonner';
+import { grantOf, useSessionUserStore } from '@/core/access';
+import { dropScene, fetchSceneWithVersion } from '@/core/project';
+import {
+  applyRustPositionEdits,
+  collectRustPositionEdits,
+  RUST_MAX_COORDINATE,
+} from '@/core/scene';
+import type { SaveSlice } from './slices/save.slice';
+import { editorSession } from './editorSession';
+import { editorStore } from './editorStoreRef';
+import { applyLoadedScene, getErrorMessage, markSceneSaved } from './editorStoreInternals';
+import { withSaveLock } from './saveFlow';
+import { requestSaveRustScene } from '../api/saveRustScene';
+
+export function canEditRustDraft() {
+  const { currentProject, scene, sceneSource, versionPreview, projectList } =
+    editorStore().getState();
+  if (
+    !currentProject ||
+    !scene?.rustDocument ||
+    scene.project_id !== currentProject.id ||
+    sceneSource !== 'draft' ||
+    versionPreview
+  )
+    return false;
+  const project = projectList.find(({ id }) => id === currentProject.id) ?? currentProject;
+  return grantOf(project, useSessionUserStore.getState().admin).edit;
+}
+
+export function setRustShapePosition(key: string, axis: 'x' | 'y', value: number) {
+  if (!canEditRustDraft() || !Number.isFinite(value) || Math.abs(value) > RUST_MAX_COORDINATE)
+    return;
+  const store = editorStore();
+  const { elements, isSaving } = store.getState();
+  if (isSaving || !elements.some((el) => el.key === key && el.rustShape && el[axis] !== value))
+    return;
+  store.setState({
+    elements: elements.map((el) => (el.key === key ? { ...el, [axis]: value } : el)),
+  });
+}
+
+export async function saveRustDraft(options?: Parameters<SaveSlice['exportScene']>[0]) {
+  const store = editorStore();
+  if (!canEditRustDraft() || (options?.silent && editorSession.saveInFlight)) return false;
+
+  const seq = editorSession.sceneLoadSeq;
+  return withSaveLock(async () => {
+    if (editorSession.sceneLoadSeq !== seq) return false;
+    const { scene, sceneVersion, elements, selectedIds, isDirty } = store.getState();
+    const document = scene?.rustDocument;
+    const baseline = editorSession.savedElementsSnapshot;
+    if (!canEditRustDraft() || !scene || !document || sceneVersion == null || !baseline || !isDirty)
+      return false;
+    const projectId = scene.project_id!;
+    const sceneId = scene.id;
+    const generation = editorSession.documentGeneration;
+    const isCurrent = () =>
+      editorSession.sceneLoadSeq === seq &&
+      editorSession.documentGeneration === generation &&
+      store.getState().scene === scene;
+
+    store.setState({ isSaving: true });
+    try {
+      const edits = collectRustPositionEdits(document, baseline, elements);
+      if (!edits.length) {
+        if (isCurrent()) markSceneSaved(false);
+        return true;
+      }
+
+      let base = document;
+      let basedOnVersion = sceneVersion;
+      if (options?.basedOnVersion != null && options.basedOnVersion !== sceneVersion) {
+        dropScene(projectId, sceneId);
+        const latest = await fetchSceneWithVersion(projectId, sceneId, { fresh: true });
+        if (!isCurrent()) return false;
+        const latestDocument = (latest.scene as unknown as typeof scene).rustDocument;
+        if (latest.version !== options.basedOnVersion || !latestDocument) {
+          throw new Error(
+            'Версия схемы снова изменилась. Сохраните ещё раз, чтобы увидеть актуальный конфликт.',
+          );
+        }
+        base = latestDocument;
+        basedOnVersion = latest.version;
+      }
+
+      dropScene(projectId, sceneId);
+      const result = await requestSaveRustScene(sceneId, projectId, {
+        document: applyRustPositionEdits(base, edits),
+        basedOnVersion,
+        saveKind: options?.kind === 'AUTOSAVE' ? 'autosave' : 'manual',
+      });
+      if ('conflict' in result) {
+        if (isCurrent())
+          store.setState(
+            options?.silent
+              ? { staleBaseVersion: result.conflict.current_version ?? null }
+              : { saveConflict: result.conflict },
+          );
+        return false;
+      }
+      dropScene(projectId, sceneId);
+      if (!isCurrent()) return true;
+      const { entry, merged } = result;
+
+      const temporal = store.temporal.getState();
+      temporal.pause();
+      try {
+        applyLoadedScene(entry.scene, entry.version ?? null, entry.elements);
+        const keys = new Set(entry.elements?.map(({ key }) => key));
+        store.setState({ selectedIds: selectedIds.filter((key) => keys.has(key)) });
+        if (merged) temporal.clear();
+        markSceneSaved(true);
+      } finally {
+        store.temporal.getState().resume();
+      }
+      if (!options?.silent)
+        toast.success(merged ? 'Схема сохранена с параллельными правками' : 'Схема сохранена');
+      return true;
+    } catch (error) {
+      if (!isCurrent()) return false;
+      const message = getErrorMessage(error, 'Не удалось сохранить схему');
+      if (options?.silent) {
+        if (message !== store.getState().autosaveError) toast.error(message);
+        store.setState({ autosaveError: message });
+      } else {
+        toast.error(message);
+      }
+      return false;
+    } finally {
+      store.setState({ isSaving: false });
+    }
+  });
+}
