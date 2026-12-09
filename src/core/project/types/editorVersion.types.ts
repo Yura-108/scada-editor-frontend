@@ -82,6 +82,8 @@ export type SaveConflict = {
   base_version: number | null;
   current_version: number | null;
   conflicts?: ConflictEntry[];
+  /** Список конфликтов Rust неполон либо версию для записи нельзя подтвердить. */
+  incomplete?: true;
 };
 
 /** Ошибка сохранения из-за расхождения версий. Отличается от обычной ошибки тем,

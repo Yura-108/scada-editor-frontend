@@ -247,7 +247,8 @@ export const createSaveSlice = (set: EditorSet, get: () => EditorState): SaveSli
   dismissStaleBaseVersion: () => set({ staleBaseVersion: null }),
   saveOverConflict: async () => {
     const conflict = get().saveConflict;
-    if (!conflict || conflict.conflicts?.some(isDeletedServerComponent)) return false;
+    if (!conflict || conflict.incomplete || conflict.conflicts?.some(isDeletedServerComponent))
+      return false;
 
     set({ saveConflict: null });
     // Пересохраняем от той версии, которую человек только что увидел в сравнении:

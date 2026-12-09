@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { errorTextFromBody, errorTextFromJson } from '@/core/access';
-import { requestSaveScene } from '@/modules/editor/api/saveScene';
+import { requestSaveScene, type SaveSceneRequest } from '@/modules/editor/api/saveScene';
 import { PROBLEM_JSON, PROBLEM_TYPE_PREFIX } from '@/shared/contracts/rust/constants';
 
 function problem(status: number, code: string, extra: Record<string, unknown> = {}) {
@@ -18,7 +18,12 @@ function mockSaveResponse(body: unknown, contentType = PROBLEM_JSON) {
   );
 }
 
-const saveRequest = { sceneId: 7, basedOnVersion: 4, components: [{}], kind: 'MANUAL' } as const;
+const saveRequest = {
+  sceneId: 7,
+  basedOnVersion: 4,
+  components: [{}],
+  kind: 'MANUAL',
+} satisfies SaveSceneRequest;
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -106,15 +111,80 @@ describe('ошибки Rust в редакторе', () => {
     });
   });
 
-  it('не превращает общий 409 Rust и неполный конфликт слияния в предложение перезаписи', async () => {
-    for (const body of [
-      problem(409, 'conflict', { detail: 'Документ заблокирован' }),
-      problem(409, 'merge_conflict', { baseVersion: 4, currentVersion: 5, conflicts: [] }),
-    ]) {
-      mockSaveResponse(body);
-      const result = await requestSaveScene({ ...saveRequest, components: [{}] });
-      expect(result).toEqual({ kind: 'failed', status: 409, text: JSON.stringify(body) });
-    }
+  it('показывает корректные строки Rust и отмечает неполное сравнение', async () => {
+    mockSaveResponse(
+      problem(409, 'merge_conflict', {
+        baseVersion: 4,
+        currentVersion: 5,
+        conflicts: [
+          { kind: 'unknown', path: '/root', entity: 'component' },
+          {
+            kind: 'both_modified',
+            path: '/root/drawing/0/props/x',
+            entity: 'shape',
+            label: 'Клапан',
+            base: 20,
+            yours: 40,
+            theirs: 60,
+          },
+          null,
+        ],
+      }),
+    );
+
+    expect(await requestSaveScene(saveRequest)).toEqual({
+      kind: 'conflict',
+      conflict: {
+        error: 'merge_conflict',
+        base_version: 4,
+        current_version: 5,
+        incomplete: true,
+        conflicts: [expect.objectContaining({ label: 'Клапан', yours: '40', theirs: '60' })],
+      },
+    });
+  });
+
+  it.each([[], [null], undefined])(
+    'оставляет конфликт без пригодных строк: %j',
+    async (conflicts) => {
+      mockSaveResponse(
+        problem(409, 'merge_conflict', {
+          baseVersion: 4,
+          currentVersion: 5,
+          conflicts,
+        }),
+      );
+
+      expect(await requestSaveScene(saveRequest)).toEqual({
+        kind: 'conflict',
+        conflict: {
+          error: 'merge_conflict',
+          base_version: 4,
+          current_version: 5,
+          incomplete: true,
+          conflicts: [],
+        },
+      });
+    },
+  );
+
+  it('оставляет сообщение о конфликте без достоверной серверной версии', async () => {
+    mockSaveResponse(problem(409, 'merge_conflict', { baseVersion: 4, currentVersion: '5' }));
+
+    expect(await requestSaveScene(saveRequest)).toMatchObject({
+      kind: 'conflict',
+      conflict: { error: 'merge_conflict', current_version: null, incomplete: true },
+    });
+  });
+
+  it('оставляет общий 409 Rust ошибкой сохранения', async () => {
+    const body = problem(409, 'conflict', { detail: 'Документ заблокирован' });
+    mockSaveResponse(body);
+    expect(await requestSaveScene(saveRequest)).toEqual({
+      kind: 'failed',
+      status: 409,
+      text: JSON.stringify(body),
+    });
   });
 
   it('сохраняет обработку конфликта версий Java', async () => {
