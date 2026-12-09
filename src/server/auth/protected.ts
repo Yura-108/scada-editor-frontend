@@ -38,9 +38,13 @@ export function decodeJwtUsername(token: string): string {
  * истечёт — сначала обновляет пару по `refresh_token` (`resolveSession`) и ставит обе cookie
  * на ответ: cookie, выставленные через `cookies()`, Next дописывает к ответу обработчика сам.
  */
-export function protectedRoute(handler: Handler) {
+export function protectedRoute(
+  handler: Handler,
+  rustRead?: (request: NextRequest) => Promise<NextResponse>,
+) {
   return async (request: NextRequest, { params }: { params: Promise<RouteParams> }) => {
     if (rustGatewayEnabled()) {
+      if (rustRead) return rustRead(request);
       return NextResponse.json(
         { message: 'Этот раздел ещё не подключён к Rust gateway' },
         { status: 501 },
