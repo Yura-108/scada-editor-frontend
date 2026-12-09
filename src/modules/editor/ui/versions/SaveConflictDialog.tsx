@@ -147,7 +147,7 @@ export default function SaveConflictDialog() {
             return (
               <li key={`${c.path}-${i}`} className="rounded-md border border-border p-3">
                 <div className="font-medium [overflow-wrap:anywhere]">
-                  {formatConflictPath(c.path)}
+                  {c.label ?? formatConflictPath(c.path)}
                 </div>
                 <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   {entity} · {kind}

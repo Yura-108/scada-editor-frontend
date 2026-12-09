@@ -8,6 +8,7 @@ export * from './scenes/sceneCache';
 export * from './scenes/pinnedScenes';
 export * from './versions/versionsApi';
 export * from './versions/documentComponents';
+export { readSaveConflict } from './versions/saveConflictResponse';
 export * from './versions/versionContentCache';
 export * from './releases/releasesApi';
 export * from './settings/projectSettingsApi';
