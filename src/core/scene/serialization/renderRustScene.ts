@@ -1,0 +1,200 @@
+import type { Component } from '@/shared/contracts/rust/Component';
+import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
+import type { Shape } from '@/shared/contracts/rust/Shape';
+import type { ShapeProps } from '@/shared/contracts/rust/ShapeProps';
+import type { TemplateDocument } from '@/shared/contracts/rust/TemplateDocument';
+import type { TemplateRef } from '@/shared/contracts/rust/TemplateRef';
+import type { Value } from '@/shared/contracts/rust/Value';
+import type { BaseCanvasElement, DiagramElement, GroupElement } from '../types/editorElement.type';
+import { readTrendSettings } from '../element/trendSettings';
+
+type Defaults = ReadonlyMap<string, Value | undefined>;
+type LoadTemplate = (ref: TemplateRef) => Promise<TemplateDocument>;
+
+function baseElement(key: string, parentKey: string): BaseCanvasElement {
+  return {
+    id: null,
+    key,
+    parentId: null,
+    parentKey,
+    x: 0,
+    y: 0,
+    w: 0,
+    h: 0,
+    composition: [],
+    children: [],
+    scripts: [],
+    bindings: [],
+    properties: [],
+    states: [],
+  };
+}
+
+function resolveText(text: string | undefined, defaults: Defaults) {
+  return text?.replace(/\{\{|\{([^{}]+)\}/g, (match, name: string | undefined) => {
+    if (name === undefined) return '{';
+    return String(defaults.get(name) ?? match);
+  });
+}
+
+function shapeElement(
+  shape: Shape,
+  props: ShapeProps,
+  key: string,
+  parentKey: string,
+  parentProps: ShapeProps | undefined,
+  defaults: Defaults,
+): DiagramElement {
+  const { cells, trend, source, value, text, rotation, ...visual } = props;
+  const displayValue = (source ? defaults.get(source) : undefined) ?? value;
+  return {
+    ...baseElement(key, parentKey),
+    ...visual,
+    x: (props.x ?? 0) - (parentProps?.x ?? 0),
+    y: (props.y ?? 0) - (parentProps?.y ?? 0),
+    type: shape.kind === 'progressBar' ? 'progress_bar' : shape.kind,
+    label: shape.name,
+    // Название фигуры не является её надписью в модели Rust.
+    text: resolveText(text, defaults) ?? '',
+    rotate: props.rotate ?? rotation,
+    ...(typeof displayValue === 'boolean'
+      ? { checked: displayValue, pressed: displayValue, value: Number(displayValue) }
+      : { value: displayValue }),
+    ...(cells && {
+      cells: Object.fromEntries(
+        cells.map(({ row, col, source, ...cell }) => {
+          const field = source?.field === 'value' ? defaults.get(source.property) : undefined;
+          return [
+            `${row}_${col}`,
+            { ...cell, value: field === undefined ? cell.value : String(field) },
+          ];
+        }),
+      ),
+    }),
+    ...(trend && {
+      trend: readTrendSettings({
+        ...trend,
+        pens: Object.fromEntries((trend.pens ?? []).map((pen) => [pen.property, pen])),
+      }),
+    }),
+  };
+}
+
+function addDrawing(component: Component, container: GroupElement, elements: DiagramElement[]) {
+  const defaults: Defaults = new Map(
+    [...component.properties, ...component.internalTags].map((property) => [
+      property.name,
+      property.default,
+    ]),
+  );
+  const initialFrame = component.frames.find((frame) => frame.key === component.initialFrame);
+  const overrides = new Map(initialFrame?.overrides.map((entry) => [entry.shape, entry.props]));
+  const shapes = new Map(component.drawing.map((shape) => [shape.key, shape]));
+  const visual = (shape: Shape) => ({ ...shape.props, ...overrides.get(shape.key) });
+  const children = new Map<string, string[]>();
+  const rootShapes: string[] = [];
+  const drawing: DiagramElement[] = [];
+  const shapeKey = (key: string) => `${container.key}/drawing/${key}`;
+  for (const shape of component.drawing) {
+    const parent = shape.parent === undefined ? undefined : shapes.get(shape.parent);
+    if (shape.parent !== undefined && parent?.kind !== 'group')
+      throw new Error('В рисунке Rust указана неизвестная группа');
+    const key = shapeKey(shape.key);
+    if (parent) {
+      const siblings = children.get(parent.key);
+      if (siblings) siblings.push(key);
+      else children.set(parent.key, [key]);
+    } else {
+      rootShapes.push(key);
+    }
+    const el = shapeElement(
+      shape,
+      visual(shape),
+      key,
+      parent ? shapeKey(parent.key) : container.key,
+      parent ? visual(parent) : undefined,
+      defaults,
+    );
+    drawing.push(el);
+  }
+  for (const el of drawing) {
+    if (el.type !== 'group') continue;
+    const key = el.key.slice(container.key.length + '/drawing/'.length);
+    el.children = children.get(key) ?? [];
+  }
+  elements.push(...drawing);
+  container.composition = rootShapes;
+}
+
+/** Представление документа для статического просмотра. Скрипты и реакции здесь не исполняются. */
+export async function renderRustScene(
+  document: SceneDocument,
+  sceneId: number,
+  loadTemplate: LoadTemplate,
+): Promise<DiagramElement[]> {
+  const sheet = {
+    ...baseElement(`rust:${sceneId}/sheet`, String(sceneId)),
+    type: 'rectangle' as const,
+    visible: false,
+    contur_meta: true,
+    canvas: {
+      width: document.canvas.w,
+      height: document.canvas.h,
+      background: document.canvas.background,
+    },
+  };
+  const elements: DiagramElement[] = [sheet];
+  const templates = new Map<string, TemplateDocument>();
+  const activeTemplates = new Set<string>();
+
+  async function addComponent(
+    component: Component,
+    parentKey: string,
+    key: string,
+    placement = component.place,
+    label = component.name,
+    zIndex = component.zIndex,
+    instance = false,
+  ) {
+    const group: GroupElement = {
+      ...baseElement(key, parentKey),
+      ...placement,
+      type: 'group',
+      isComponent: true,
+      label,
+      zIndex,
+      monitorMenu: component.monitorMenu,
+      groupTransform: {
+        rotation: placement.rotation,
+        scaleX: instance && component.place.w > 0 ? placement.w / component.place.w : undefined,
+        scaleY: instance && component.place.h > 0 ? placement.h / component.place.h : undefined,
+      },
+    };
+    elements.push(group);
+    addDrawing(component, group, elements);
+
+    for (const child of component.children) {
+      const node = 'component' in child ? child.component : child.instance;
+      const childKey = `${key}/components/${node.key}`;
+      if ('component' in child) {
+        await addComponent(child.component, key, childKey);
+      } else {
+        const { template, place, label, zIndex } = child.instance;
+        const templateKey = `${template.id}:${template.version}`;
+        if (activeTemplates.has(templateKey)) throw new Error('Циклическая ссылка на шаблон Rust');
+        const doc = templates.get(templateKey) ?? (await loadTemplate(template));
+        templates.set(templateKey, doc);
+        activeTemplates.add(templateKey);
+        try {
+          await addComponent(doc.root, key, childKey, place, label ?? doc.name, zIndex, true);
+        } finally {
+          activeTemplates.delete(templateKey);
+        }
+      }
+      group.children.push(childKey);
+    }
+  }
+
+  await addComponent(document.root, String(sceneId), `rust:${sceneId}/root/${document.root.key}`);
+  return elements;
+}

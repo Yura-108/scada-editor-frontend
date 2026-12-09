@@ -1,20 +1,28 @@
 # Кэш сцен и версии документа
 
-> Перенесено из CLAUDE.md без изменений. Держите в актуальном состоянии при правках этой области.
+> Перенесено из CLAUDE.md. Держите в актуальном состоянии при правках этой области.
+
+## Просмотр черновика Rust
+
+Версия приходит в одном ответе с документом. В режиме просмотра редактор показывает
+лист, фигуры с начальным кадром, вложенные компоненты и экземпляры закреплённых версий
+шаблонов. Рантайм и запись изменений подключаются отдельно. Кэш хранит элементы
+вместе с номером версии, а при повторном открытии редактор проверяет актуальность документа.
+Java по-прежнему читает версию перед документом, теперь эту пару запросов выполняет BFF.
 
 ## Scene cache (fast scene switching)
 
-`src/core/project/scenes/sceneCache.ts` keeps the **raw** `GET /api/editor/scene/{id}` response per
+For Java, `src/core/project/scenes/sceneCache.ts` keeps the original response per
 `(projectId, sceneId)` in tab memory; `loadScene` applies it through the same
 `applyLoadedScene` → `applyServerComponents` path as a network load, so editor and runtime
 behave identically either way. After `loadSceneList`, every scene of the project is prefetched
 in the background (2 at a time, pinned tabs first, stops when the project changes).
 
 - **The cached `version` is the base of that exact document** and becomes `sceneVersion` on a
-  hit. It must be fetched *before* the scene request starts (`fetchSceneWithVersion`), so the
+  hit. In Java the BFF fetches it before the scene request starts, so the
   document can only be newer than its number — the harmless direction (an extra server merge),
   never a silent overwrite. `undefined` = unknown, and such an entry is not a hit.
-- A hit is revalidated in the background with `versions?limit=1`. Different number → refetch
+- A Java cache hit is revalidated in the background with `versions?limit=1`. Different number → refetch
   and swap quietly **only if the scene is untouched** (`!isDirty`, same `documentGeneration`);
   otherwise leave it and let the normal save-conflict path handle it.
 - Whoever changes a scene on the server must update the cache: a successful save drops the

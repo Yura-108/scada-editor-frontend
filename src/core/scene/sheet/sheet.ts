@@ -1,6 +1,6 @@
-import { DiagramElement } from "../types/editorElement.type";
-import { isConturMeta } from "../serialization/conturImport";
-import { GRID } from "../geometry/grid";
+import { DiagramElement } from '../types/editorElement.type';
+import { isConturMeta } from '../serialization/conturImport';
+import { GRID } from '../geometry/grid';
 
 /**
  * Лист сцены.
@@ -17,6 +17,7 @@ import { GRID } from "../geometry/grid";
 export interface SheetSize {
   w: number;
   h: number;
+  background?: string;
 }
 
 /**
@@ -35,12 +36,12 @@ export const DEFAULT_SHEET: SheetSize = { w: 11900, h: 8400 };
  * 21520 × 15240, а не номинальные 33700 × 23840.
  */
 export const SHEET_PRESETS: { label: string; w: number; h: number }[] = [
-  { label: "A5", w: 5960, h: 4200 },
-  { label: "A4", w: 8420, h: 5960 },
-  { label: "A3", w: DEFAULT_SHEET.w, h: DEFAULT_SHEET.h },
-  { label: "A2", w: 16840, h: 11900 },
-  { label: "A1", w: 23840, h: 16840 },
-  { label: "A0", w: 33700, h: 23840 },
+  { label: 'A5', w: 5960, h: 4200 },
+  { label: 'A4', w: 8420, h: 5960 },
+  { label: 'A3', w: DEFAULT_SHEET.w, h: DEFAULT_SHEET.h },
+  { label: 'A2', w: 16840, h: 11900 },
+  { label: 'A1', w: 23840, h: 16840 },
+  { label: 'A0', w: 33700, h: 23840 },
 ];
 
 /** Минимальный лист — одна клетка; верх ограничиваем, чтобы опечатка не увела камеру. */
@@ -58,17 +59,18 @@ export const isMetaElement = (el: DiagramElement): boolean =>
   isConturMeta(el as unknown as Record<string, unknown>);
 
 const positive = (v: unknown): number | null => {
-  const n = typeof v === "number" ? v : Number(v);
+  const n = typeof v === 'number' ? v : Number(v);
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
 /** Размер из блока `canvas` одного сырого элемента, если он там есть. */
 export function readCanvasBlock(el: Record<string, unknown>): SheetSize | null {
   const canvas = el.canvas;
-  if (!canvas || typeof canvas !== "object") return null;
-  const w = positive((canvas as Record<string, unknown>).width);
-  const h = positive((canvas as Record<string, unknown>).height);
-  return w && h ? { w, h } : null;
+  if (!canvas || typeof canvas !== 'object') return null;
+  const { width, height, background } = canvas as Record<string, unknown>;
+  const w = positive(width);
+  const h = positive(height);
+  return w && h ? { w, h, ...(typeof background === 'string' && { background }) } : null;
 }
 
 /**
@@ -77,7 +79,7 @@ export function readCanvasBlock(el: Record<string, unknown>): SheetSize | null {
  */
 export function readSheetFromRaw(raw: Record<string, unknown>[]): SheetSize | null {
   for (const el of raw) {
-    if (el && typeof el === "object" && isConturMeta(el)) {
+    if (el && typeof el === 'object' && isConturMeta(el)) {
       const size = readCanvasBlock(el);
       if (size) return size;
     }
@@ -116,7 +118,10 @@ export function resolveSheet(elements: DiagramElement[]): SheetSize {
   for (const el of elements) {
     if (!isMetaElement(el)) continue;
     const size = readCanvasBlock(el as unknown as Record<string, unknown>);
-    if (size) { sheet = size; break; }
+    if (size) {
+      sheet = size;
+      break;
+    }
   }
 
   sheetCache.set(elements, sheet);
@@ -124,5 +129,4 @@ export function resolveSheet(elements: DiagramElement[]): SheetSize {
 }
 
 /** Совпадают ли размеры (чтобы не писать в стор холостую правку). */
-export const isSameSheet = (a: SheetSize, b: SheetSize): boolean =>
-  a.w === b.w && a.h === b.h;
+export const isSameSheet = (a: SheetSize, b: SheetSize): boolean => a.w === b.w && a.h === b.h;

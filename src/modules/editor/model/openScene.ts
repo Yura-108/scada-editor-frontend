@@ -1,8 +1,8 @@
-import {hasUnsavedWork} from "./editorStoreInternals";
-import {useEditorStore} from "./editorStore";
-import {loadPaletteItems} from "./palette";
-import {confirmModal} from "@/shared/ui/dialog/confirmModal";
-import type {EditorProject} from "@/core/project";
+import { hasUnsavedWork } from './editorStoreInternals';
+import { useEditorStore } from './editorStore';
+import { loadPaletteItems } from './palette';
+import { confirmModal } from '@/shared/ui/dialog/confirmModal';
+import type { EditorProject } from '@/core/project';
 
 /**
  * Загружает схему, спросив подтверждение при несохранённых правках.
@@ -14,7 +14,7 @@ import type {EditorProject} from "@/core/project";
  * @returns переключились ли на запрошенную схему.
  */
 export async function openSceneGuarded(id: number): Promise<boolean> {
-  const {scene, loadScene} = useEditorStore.getState();
+  const { scene, loadScene } = useEditorStore.getState();
 
   // Уже открыта — переключать нечего, и спрашивать не о чем.
   if (scene?.id === id) return true;
@@ -23,17 +23,17 @@ export async function openSceneGuarded(id: number): Promise<boolean> {
   // холсте, а реальные правки лежат в стеше.
   if (hasUnsavedWork()) {
     const ok = await confirmModal({
-      title: "Схема не сохранена",
-      description: "Перейти к другой схеме? Несохранённые изменения будут потеряны.",
-      confirmLabel: "Перейти",
+      title: 'Схема не сохранена',
+      description: 'Перейти к другой схеме? Несохранённые изменения будут потеряны.',
+      confirmLabel: 'Перейти',
       danger: true,
     });
     if (!ok) return false;
   }
 
   await loadScene(id);
-  // Палитра зависит от проекта и подгружается вместе со схемой.
-  await loadPaletteItems();
+  // Палитра нужна для редактирования. Документ Rust пока открывается для просмотра.
+  if (useEditorStore.getState().scene?.backend !== 'rust') await loadPaletteItems();
   return true;
 }
 
@@ -48,16 +48,16 @@ export async function openSceneGuarded(id: number): Promise<boolean> {
  */
 export async function selectProjectGuarded(
   project: EditorProject,
-  opts?: {skipSceneFetch?: boolean},
+  opts?: { skipSceneFetch?: boolean },
 ): Promise<boolean> {
-  const {currentProject, setCurrentProject, loadSceneList} = useEditorStore.getState();
+  const { currentProject, setCurrentProject, loadSceneList } = useEditorStore.getState();
   if (currentProject?.id === project.id) return true;
 
   if (hasUnsavedWork()) {
     const ok = await confirmModal({
-      title: "Схема не сохранена",
-      description: "Перейти к другому проекту? Несохранённые изменения будут потеряны.",
-      confirmLabel: "Перейти",
+      title: 'Схема не сохранена',
+      description: 'Перейти к другому проекту? Несохранённые изменения будут потеряны.',
+      confirmLabel: 'Перейти',
       danger: true,
     });
     if (!ok) return false;
@@ -79,9 +79,9 @@ export async function selectProjectGuarded(
 export async function createSceneGuarded(): Promise<void> {
   if (hasUnsavedWork()) {
     const ok = await confirmModal({
-      title: "Схема не сохранена",
-      description: "Создать новую схему? Несохранённые изменения в открытой будут потеряны.",
-      confirmLabel: "Создать",
+      title: 'Схема не сохранена',
+      description: 'Создать новую схему? Несохранённые изменения в открытой будут потеряны.',
+      confirmLabel: 'Создать',
       danger: true,
     });
     if (!ok) return;

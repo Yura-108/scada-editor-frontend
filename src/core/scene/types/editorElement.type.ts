@@ -1,5 +1,5 @@
-import {PropertyCreateDto} from "./tags.types";
-import {BindingDto, ElementEvents, TagBinding} from "./binding.types";
+import { PropertyCreateDto } from './tags.types';
+import { BindingDto, ElementEvents, TagBinding } from './binding.types';
 
 export type SceneType = {
   id: number;
@@ -10,7 +10,8 @@ export type SceneType = {
   children: string[];
   version: number;
   project_id?: number;
-}
+  backend?: 'rust';
+};
 
 // export type Overrides = {
 //   x?: number;
@@ -41,7 +42,7 @@ export type ComponentState = {
   name: string;
   overrides: Record<string, unknown>;
   isDefault?: boolean;
-}
+};
 
 export interface ElementScript {
   /**
@@ -84,7 +85,7 @@ export interface TableCellData {
   value?: string;
   backgroundColor?: string;
   textColor?: string;
-  align?: "left" | "center" | "right";
+  align?: 'left' | 'center' | 'right';
 }
 
 /**
@@ -120,7 +121,13 @@ export type ComponentCreateDto = {
    * `displayed` шлём всегда: бэкенд считает список скриптов полным, и снятая
    * галочка обязана дойти так же, как поставленная.
    */
-  scripts: { id?: number | string; name: string; script: string; displayed?: boolean; access_level?: number | null }[];
+  scripts: {
+    id?: number | string;
+    name: string;
+    script: string;
+    displayed?: boolean;
+    access_level?: number | null;
+  }[];
   bindings: BindingDto[];
   /** `id` — только у событий, пришедших с сервера. */
   events: { id?: number | string; event_type: string; script: string }[];
@@ -162,7 +169,6 @@ export interface BaseCanvasElement {
   /** Обработчики событий (onClick/onDoubleClick) — JS, исполняются в мониторе. */
   events?: ElementEvents;
 
-
   rotation?: number;
   label?: string;
   visible?: boolean;
@@ -188,28 +194,28 @@ export interface BaseCanvasElement {
 }
 
 export type ElementType =
-  | "polygon"
-  | "circle"
-  | "arc"
-  | "curve"
-  | "line"
-  | "text"
-  | "group"
-  | "custom"
-  | "rectangle"
-  | "path"
-  | "progress_bar"
-  | "checkbox"
-  | "button"
-  | "toggle"
-  | "slider"
-  | "dropdown"
-  | "input"
-  | "gauge"
-  | "table"
-  | "trend"
-  | "chart"
-  | "image"
+  | 'polygon'
+  | 'circle'
+  | 'arc'
+  | 'curve'
+  | 'line'
+  | 'text'
+  | 'group'
+  | 'custom'
+  | 'rectangle'
+  | 'path'
+  | 'progress_bar'
+  | 'checkbox'
+  | 'button'
+  | 'toggle'
+  | 'slider'
+  | 'dropdown'
+  | 'input'
+  | 'gauge'
+  | 'table'
+  | 'trend'
+  | 'chart'
+  | 'image';
 
 // Простой элемент (листовой)
 export interface LeafElement extends BaseCanvasElement {
@@ -229,15 +235,15 @@ export interface LeafElement extends BaseCanvasElement {
   angle?: number;
   /** Замкнуть радиусами — сектор («пирог»). При `innerRadius > 0` не нужен. */
   arcClosed?: boolean;
-  size?: number | "small" | "medium" | "large";
-  status?: "open" | "closed" | "error" | "on" | "off" | "warning";
+  size?: number | 'small' | 'medium' | 'large';
+  status?: 'open' | 'closed' | 'error' | 'on' | 'off' | 'warning';
   value?: number | string;
   unit?: string;
   precision?: number;
-  min?: number;                 // slider: минимум шкалы
-  max?: number;                 // slider: максимум шкалы
-  placeholder?: string;         // input: текст-подсказка
-  enabled?: boolean;            // button: активна ли кнопка
+  min?: number; // slider: минимум шкалы
+  max?: number; // slider: максимум шкалы
+  placeholder?: string; // input: текст-подсказка
+  enabled?: boolean; // button: активна ли кнопка
   level?: number;
   fluidColor?: string;
   strokeColor?: string;
@@ -251,32 +257,32 @@ export interface LeafElement extends BaseCanvasElement {
   /** Текст: true/undefined — ширина по содержимому (перенос только по Enter);
    *  false — фиксированная ширина `w` с переносом по словам (после растягивания). */
   autoWidth?: boolean;
-  rx?: number;                  // скругление углов (border-radius)
+  rx?: number; // скругление углов (border-radius)
   ry?: number;
-  orientation?: "horizontal" | "vertical";  // для progress_bar
+  orientation?: 'horizontal' | 'vertical'; // для progress_bar
 
   // Для line
   x1?: number;
   y1?: number;
-  x2?: number;                  // конечная точка X
-  y2?: number;                  // конечная точка Y
+  x2?: number; // конечная точка X
+  y2?: number; // конечная точка Y
   strokeWidth?: number;
-  strokeDasharray?: string;     // "5 5" для пунктира и т.д.
+  strokeDasharray?: string; // "5 5" для пунктира и т.д.
   arrowStart?: boolean;
   arrowEnd?: boolean;
   background?: boolean;
   align?: string;
 
-  rotate?: number;      // градусы
-  scaleX?: number;      // 1 = норм
+  rotate?: number; // градусы
+  scaleX?: number; // 1 = норм
   scaleY?: number;
   flipX?: boolean;
   flipY?: boolean;
-  opacity?: number;     // 0-1
+  opacity?: number; // 0-1
 
   fontFamily?: string;
   letterSpacing?: number;
-  pressed? : boolean;
+  pressed?: boolean;
   checked?: boolean;
   d?: string; // SVG path data
 
@@ -303,7 +309,7 @@ export interface LeafElement extends BaseCanvasElement {
   // Для chart и trend
   /** Заголовок над областью построения. */
   title?: string;
-  chartType?: "bar" | "line" | "area";
+  chartType?: 'bar' | 'line' | 'area';
   barColor?: string;
   gridColor?: string;
   /** Сетка: undefined — как true. */
@@ -324,23 +330,23 @@ export interface LeafElement extends BaseCanvasElement {
   // Для image
   /** Картинка: data-URL или адрес. */
   src?: string;
-  objectFit?: "contain" | "cover" | "fill";
+  objectFit?: 'contain' | 'cover' | 'fill';
   // ... добавляй по мере необходимости
 }
 
 // Группа / Faceplate / Container
 export interface GroupElement extends BaseCanvasElement {
-  type: "group" | "faceplate";
+  type: 'group' | 'faceplate';
+  /** Преобразование системы координат компонента Rust вместе с вложенным рисунком. */
+  groupTransform?: { rotation?: number; scaleX?: number; scaleY?: number };
   collapsed?: boolean;
-  borderStyle?: "solid" | "dashed" | "none";
+  borderStyle?: 'solid' | 'dashed' | 'none';
   borderColor?: string;
   backgroundOpacity?: number;
 }
 
-
 // Общий тип для всех элементов на холсте
 export type DiagramElement = LeafElement | GroupElement;
-
 
 // Схема всего холста
 export type CanvasSchema = {
@@ -354,40 +360,40 @@ export type CanvasSchema = {
 
 export type PropertySchema =
   | {
-  key: string;
-  label: string;
-  type: "number";
-  min?: number;
-  max?: number;
-  step?: number;
-  defaultValue?: number;
-}
+      key: string;
+      label: string;
+      type: 'number';
+      min?: number;
+      max?: number;
+      step?: number;
+      defaultValue?: number;
+    }
   | {
-  key: string;
-  label: string;
-  type: "text";
-  defaultValue?: string;
-  placeholder?: string;
-}
+      key: string;
+      label: string;
+      type: 'text';
+      defaultValue?: string;
+      placeholder?: string;
+    }
   | {
-  key: string;
-  label: string;
-  type: "boolean";
-  defaultValue?: boolean;
-}
-| {
-  key: string;
-  label: string;
-  type: "color";
-  defaultValue?: string;
-}
-| {
-  key: string;
-  label: string;
-  type: "select";
-  options: {label: string; value: string}[];
-  defaultValue?: string;
-}
+      key: string;
+      label: string;
+      type: 'boolean';
+      defaultValue?: boolean;
+    }
+  | {
+      key: string;
+      label: string;
+      type: 'color';
+      defaultValue?: string;
+    }
+  | {
+      key: string;
+      label: string;
+      type: 'select';
+      options: { label: string; value: string }[];
+      defaultValue?: string;
+    };
 
 /** Оформление одного пера тренда. Нет поля — значение по умолчанию. */
 export interface TrendPenStyle {

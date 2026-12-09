@@ -32,7 +32,7 @@ export function ScenePicker({
       deleteScene: s.deleteScene,
     })),
   );
-  const canWrite = useCurrentProjectGrant().edit;
+  const canWrite = useCurrentProjectGrant().edit && scene?.backend !== 'rust';
   // Подписка, а не getState(): иконка скрепки обязана переключаться сразу по клику.
   const pins = usePinnedScenesStore((s) => s.pins);
   const togglePin = usePinnedScenesStore((s) => s.togglePin);

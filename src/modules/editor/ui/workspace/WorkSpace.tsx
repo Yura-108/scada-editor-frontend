@@ -22,7 +22,8 @@ const EDITOR_TAB = { key: 'editor', label: 'Редактор' } as const;
 
 export function WorkSpace() {
   // Закрепления — настройка проекта: без права правки вкладки только видны.
-  const canWrite = useCurrentProjectGrant().edit;
+  const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
+  const canWrite = useCurrentProjectGrant().edit && !isRustDraft;
   const layout = usePersistedLayout();
   const {
     leftWidth,
@@ -87,7 +88,7 @@ export function WorkSpace() {
       >
         {/* Центральная область (Холст). Занимает 100% места, находится под панелями */}
         <div className="absolute inset-0 flex flex-col z-canvas">
-          {showEditorPanels && <ToolsPanel />}
+          {showEditorPanels && !isRustDraft && <ToolsPanel />}
 
           {/* Полоса вкладок — общий компонент с монитором (SceneTabs).
               Отступы обязательны: боковые панели — absolute z-panel поверх main (z-canvas), без
