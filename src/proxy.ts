@@ -46,20 +46,27 @@ function renderPage(request: NextRequest, rustUser?: SessionUser) {
 async function proxyRustPage(request: NextRequest, isProtected: boolean) {
   const { pathname } = request.nextUrl;
   const { access, refresh } = readRustCookies(request);
-  if (pathname === '/login' && (access || refresh)) {
-    return NextResponse.redirect(new URL('/channels', request.url));
-  }
-  if (!isProtected) return renderPage(request);
+  const isLoginWithSession = pathname === '/login' && Boolean(access || refresh);
+  if (!isProtected && !isLoginWithSession) return renderPage(request);
 
   const session = await requestWithRustSession(request, fetchRustUser);
+  const user =
+    session.upstream.ok && parseRustPageUser(await session.upstream.json().catch(() => null));
+
+  if (isLoginWithSession) {
+    const response = user
+      ? NextResponse.redirect(new URL('/channels', request.url))
+      : renderPage(request);
+    response.headers.set('Cache-Control', 'no-store');
+    return finishRustSession(request, response, session);
+  }
+
   if (session.upstream.status === 401) {
     const target = new URL('/login', request.url);
     if (access || refresh) target.searchParams.set('reason', 'session');
     return finishRustSession(request, NextResponse.redirect(target), session);
   }
 
-  const user =
-    session.upstream.ok && parseRustPageUser(await session.upstream.json().catch(() => null));
   if (!user) {
     const response = new NextResponse('Сервис входа временно недоступен, повторите позже', {
       status: 503,

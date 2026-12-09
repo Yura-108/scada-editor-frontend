@@ -180,6 +180,52 @@ describe('BFF авторизации Rust', () => {
     expect(fetchBackend).toHaveBeenCalledTimes(1);
   });
 
+  it('показывает форму входа без сеанса и не обращается к шлюзу', async () => {
+    const response = await proxy(request('/login'));
+
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(response.headers.has('location')).toBe(false);
+    expect(fetchBackend).not.toHaveBeenCalled();
+  });
+
+  it('перенаправляет со страницы входа после подтверждения активного сеанса', async () => {
+    fetchBackend.mockResolvedValueOnce(Response.json(user));
+    const response = await proxy(
+      request('/login', { headers: { cookie: 'rust_access_token=active' } }),
+    );
+
+    expect(response.headers.get('location')).toBe('https://rust.test/channels');
+    expect(fetchBackend).toHaveBeenCalledExactlyOnceWith(
+      `${gateway}/api/v1/auth/me`,
+      expect.objectContaining({ headers: expect.any(Headers) }),
+    );
+  });
+
+  it('показывает форму входа при недоступном шлюзе и сохраняет cookie', async () => {
+    fetchBackend.mockRejectedValue(new Error('gateway down'));
+    const headers = { cookie: 'rust_access_token=old; rust_refresh_token=refresh-login-outage' };
+    const response = await proxy(request('/login', { headers }));
+
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(response.headers.has('location')).toBe(false);
+    expect(response.headers.has('set-cookie')).toBe(false);
+    expect((await proxy(request('/channels', { headers }))).status).toBe(503);
+  });
+
+  it('показывает форму входа и удаляет cookie отозванного сеанса', async () => {
+    fetchBackend.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    const response = await proxy(
+      request('/login', { headers: { cookie: 'rust_access_token=revoked' } }),
+    );
+
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(response.headers.has('location')).toBe(false);
+    expect(response.headers.getSetCookie()).toHaveLength(3);
+    expect(response.headers.getSetCookie().every((cookie) => cookie.includes('Max-Age=0'))).toBe(
+      true,
+    );
+  });
+
   it('передаёт в рендер профиль шлюза и отбрасывает одноимённый заголовок пользователя', async () => {
     fetchBackend.mockResolvedValueOnce(Response.json(user));
     const response = await proxy(
