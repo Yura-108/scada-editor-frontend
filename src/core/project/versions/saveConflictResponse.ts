@@ -54,13 +54,17 @@ export function readSaveConflict(body: unknown): SaveConflict | null {
   if (!problem) return isSaveConflictBody(body) ? body : null;
 
   const { code, baseVersion, currentVersion } = problem;
-  if (!isVersion(baseVersion) || !isVersion(currentVersion)) return null;
-  const versions = { base_version: baseVersion, current_version: currentVersion };
-  if (code === 'version_mismatch') return { error: code, ...versions };
+  if (code !== 'version_mismatch' && code !== 'merge_conflict') return null;
+  const base = isVersion(baseVersion) ? baseVersion : null;
+  const current = isVersion(currentVersion) ? currentVersion : null;
+  const versions = { base_version: base, current_version: current };
+  if (code === 'version_mismatch') {
+    return base === null || current === null ? null : { error: code, ...versions };
+  }
 
-  const rows = problem.conflicts;
-  if (code !== 'merge_conflict' || !Array.isArray(rows) || !rows.length) return null;
-  const conflicts = rows.map(readConflict);
-  if (!conflicts.every((conflict) => conflict !== null)) return null;
-  return { error: code, ...versions, conflicts };
+  const rows: unknown[] = Array.isArray(problem.conflicts) ? problem.conflicts : [];
+  const conflicts = rows.map(readConflict).filter((row) => row !== null);
+  const incomplete =
+    base === null || current === null || !rows.length || conflicts.length !== rows.length;
+  return { error: code, ...versions, conflicts, ...(incomplete && { incomplete: true }) };
 }
