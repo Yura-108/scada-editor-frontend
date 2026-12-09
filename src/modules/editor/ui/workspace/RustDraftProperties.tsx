@@ -23,6 +23,7 @@ function CoordinateInput({
   return (
     <NumberInput
       id={field?.id}
+      className="min-w-0 w-full"
       value={value}
       min={-RUST_MAX_COORDINATE}
       max={RUST_MAX_COORDINATE}
@@ -49,7 +50,7 @@ export function RustDraftProperties() {
   const shape = elements.find((element) => element.key === selected && element.rustShape);
   return (
     <div className="space-y-3 p-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 pr-9">
         <p className="text-sm font-medium">{canEdit ? 'Положение фигуры' : 'Только просмотр'}</p>
         {canEdit && <SaveButton canSave />}
       </div>
@@ -67,7 +68,7 @@ export function RustDraftProperties() {
           {shape && (
             <fieldset disabled={isSaving} className="grid grid-cols-2 gap-2">
               {(['x', 'y'] as const).map((axis) => (
-                <Field key={axis} label={axis.toUpperCase()} size="sm">
+                <Field key={axis} label={axis.toUpperCase()} size="sm" className="min-w-0">
                   <CoordinateInput
                     key={shape.key}
                     shapeKey={shape.key}
