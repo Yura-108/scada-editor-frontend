@@ -2,10 +2,10 @@ name: Frontend CI
 
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [dev, dev-rust, main, main-rust]
     types: [opened, synchronize, reopened, edited]
   push:
-    branches: [dev, main]
+    branches: [dev, dev-rust, main, main-rust]
 
 permissions:
   contents: read
