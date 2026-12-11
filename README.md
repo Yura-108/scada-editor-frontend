@@ -191,8 +191,9 @@ npm run dev                     # http://localhost:3000
 
 ## Участие в разработке
 
-Работа идёт через ветку `dev` репозитория `savushkin-dev/scada-editor-frontend`; стабильная
-версия — `main`. Для каждой задачи создайте ветку от `upstream/dev`, выполните
-`npm run check:pr` и откройте PR в `dev`. Подробно — в [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Рабочие ветки и PR в `savushkin-dev/scada-editor-frontend` начинаются от `dev` для Java
+или `dev-rust` для Rust. Перед PR выполните `npm run check:pr`. Стабильная ветка Java — `main`.
+Выпуски Rust будут идти через `main-rust` после её создания.
+Подробно — в [CONTRIBUTING.md](CONTRIBUTING.md).
 Изменили поведение области — обновите её файл в `docs/domain/` и страницу в
 `docs/user-guide/`.

@@ -59,7 +59,7 @@ export default function SaveConflictDialog() {
 
   if (!saveConflict) return null;
 
-  const { error, base_version, current_version, conflicts } = saveConflict;
+  const { error, base_version, current_version, conflicts, incomplete } = saveConflict;
   const rows = conflicts ?? [];
   const overwriteBlocked = rows.some(isDeletedServerComponent);
   const circlePaths = elements ? conflictCirclePaths(elements) : new Set<string>();
@@ -87,7 +87,7 @@ export default function SaveConflictDialog() {
       footer={
         <>
           <Button onClick={dismissSaveConflict}>
-            {overwriteBlocked ? 'Вернуться к правкам' : 'Отмена'}
+            {overwriteBlocked || incomplete ? 'Вернуться к правкам' : 'Отмена'}
           </Button>
           {current_version != null && (
             <Button
@@ -105,7 +105,8 @@ export default function SaveConflictDialog() {
             <Button variant="primary" onClick={exportSceneFile}>
               Скачать копию схемы
             </Button>
-          ) : (
+          ) : null}
+          {!overwriteBlocked && !incomplete && (
             <Button
               variant="primary"
               onClick={() => {
@@ -123,6 +124,12 @@ export default function SaveConflictDialog() {
           Сохранить поверх нельзя: в новой версии удалён компонент, который вы изменили. Скачайте
           копию схемы с вашими правками. Затем откройте актуальную схему в другой вкладке и
           перенесите в неё нужные изменения вручную.
+        </p>
+      )}
+      {incomplete && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          Сервер вернул неполные данные о конфликте. Повторная запись поверх серверной версии
+          недоступна.
         </p>
       )}
       {rows.length ? (
@@ -147,7 +154,7 @@ export default function SaveConflictDialog() {
             return (
               <li key={`${c.path}-${i}`} className="rounded-md border border-border p-3">
                 <div className="font-medium [overflow-wrap:anywhere]">
-                  {formatConflictPath(c.path)}
+                  {c.label ?? formatConflictPath(c.path)}
                 </div>
                 <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   {entity} · {kind}
@@ -183,12 +190,14 @@ export default function SaveConflictDialog() {
           })}
         </ul>
       ) : (
-        // Список расхождений появится, когда на бэкенде включится слияние. До тех
-        // пор честнее сказать «мы не знаем, что именно разошлось», чем молчать.
-        <p className="text-sm text-muted-foreground">
-          Список расхождений сервер не прислал. Откройте версию {current_version ?? '—'}, чтобы
-          сравнить, и решите: сохранить своё поверх или отказаться и перенести правки вручную.
-        </p>
+        !incomplete && (
+          // Список расхождений появится, когда на бэкенде включится слияние. До тех
+          // пор честнее сказать «мы не знаем, что именно разошлось», чем молчать.
+          <p className="text-sm text-muted-foreground">
+            Список расхождений сервер не прислал. Откройте версию {current_version ?? '—'}, чтобы
+            сравнить, и решите: сохранить своё поверх или отказаться и перенести правки вручную.
+          </p>
+        )
       )}
     </Modal>
   );
