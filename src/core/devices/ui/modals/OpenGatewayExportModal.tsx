@@ -1,5 +1,7 @@
 'use client';
 
+import { readBackendError } from '@/core/access';
+
 import React, { useState } from 'react';
 import { Check, Copy, Download, FileDown } from 'lucide-react';
 import { toast } from 'sonner';
@@ -42,9 +44,7 @@ function GatewayExportContent({ root }: { root: string }) {
       if (!res.ok) {
         // 404 — под этим корнем нет каналов с «Именем в ПЛК»: так отвечает старая база,
         // собранная не импортом. Текст бэкенда объясняет это точнее нашего.
-        const body = await res.json().catch(() => null);
-        const message = (body as { message?: string } | null)?.message;
-        throw new Error(message || `Не удалось выгрузить теги (${res.status})`);
+        throw new Error(await readBackendError(res));
       }
 
       setYaml(await res.text());

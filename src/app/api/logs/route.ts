@@ -1,3 +1,4 @@
+import { rustChannelJournal, rustChannelUndo } from '@/server/proxy/rustChannelJournal';
 import { protectedRoute } from '@/server/auth/protected';
 import { backendErrorResponse } from '@/server/proxy/backendProxy';
 import { NextRequest, NextResponse } from 'next/server';
@@ -42,7 +43,7 @@ export const GET = protectedRoute(async (req: NextRequest, { token }) => {
       { status: 500 },
     );
   }
-});
+}, rustChannelJournal);
 
 export const POST = protectedRoute(async (req: NextRequest, { token }) => {
   try {
@@ -68,4 +69,4 @@ export const POST = protectedRoute(async (req: NextRequest, { token }) => {
       { status: 500 },
     );
   }
-});
+}, rustChannelUndo);

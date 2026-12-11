@@ -28,3 +28,4 @@ export * from './types/cdbxImport.types';
 export * from './types/channelsTypes';
 export * from './types/contextMenu.type';
 export * from './types/nodeTypes';
+export { OpenCreateSiteModal, OpenCreateProjectModal } from './ui/modals/OpenCreateContainerModal';

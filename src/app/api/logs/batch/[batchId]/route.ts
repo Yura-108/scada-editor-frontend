@@ -1,3 +1,4 @@
+import { rustChannelUndoBatch, rustChannelJournalBatch } from '@/server/proxy/rustChannelJournal';
 import { protectedRoute } from '@/server/auth/protected';
 import { backendErrorResponse } from '@/server/proxy/backendProxy';
 import { NextRequest, NextResponse } from 'next/server';
@@ -30,4 +31,10 @@ export const POST = protectedRoute(async (_req: NextRequest, { token, params }) 
     const message = error instanceof Error ? error.message : 'Internal Server Error';
     return NextResponse.json({ error: message }, { status: 500 });
   }
-});
+}, rustChannelUndoBatch);
+
+export const GET = protectedRoute(
+  async () =>
+    NextResponse.json({ message: 'Чтение операции недоступно для Java' }, { status: 501 }),
+  rustChannelJournalBatch,
+);

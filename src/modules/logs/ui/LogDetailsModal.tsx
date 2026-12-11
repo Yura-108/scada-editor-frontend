@@ -80,16 +80,22 @@ export default function LogDetailsModal({ log, trigger }: LogDetailsModalProps) 
             </tbody>
           </table>
         ) : (
-          <p className="text-sm text-muted-foreground">В записи нет данных об объекте.</p>
+          <p className="text-sm text-muted-foreground">
+            {log.backend === 'rust'
+              ? 'Rust-журнал содержит путь и вид операции. Значения до и после не передаются.'
+              : 'В записи нет данных об объекте.'}
+          </p>
         )}
 
         <details className="mt-4 text-xs">
           <summary className="cursor-pointer text-muted-foreground">Технические данные</summary>
           <div className="mt-2 space-y-1 text-muted-foreground">
             <div>
-              Запись #{log.id} · {log.commandType} · {log.entityType} №{log.entityId}
+              Запись #{log.id} · {log.commandType} · {log.entityType}
+              {log.entityId != null ? ` №${log.entityId}` : ''}
               {log.batchId ? ` · операция ${log.batchId}` : ''}
             </div>
+            {log.undoes != null && <div>Отменяет запись #{log.undoes}</div>}
           </div>
           <div className="mt-2 grid grid-cols-1 gap-3 md:grid-cols-2">
             {(

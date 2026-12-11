@@ -1,5 +1,6 @@
 import { useModalStore } from '@/shared/ui/dialog/modalStore';
 import { toast } from 'sonner';
+import { useSessionUserStore } from '@/core/access';
 import { useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { Field } from '@/shared/ui/field/Field';
@@ -93,7 +94,10 @@ export function OpenCreateDeviveModal(nodeKey: string) {
   const { openModal } = useModalStore.getState();
   const deviceTemplateList = getDeviceTemplates();
 
-  const templates = deviceTemplateList?.templates ?? [];
+  const availableTemplates = deviceTemplateList?.templates ?? [];
+  const templates = useSessionUserStore.getState().rustBackend
+    ? [...availableTemplates, { key: 0, value: 'Без шаблона' }]
+    : availableTemplates;
 
   // Раньше при пустом списке пункт «Добавить» молча ничего не делал — теперь
   // объясняем причину вместо тишины.

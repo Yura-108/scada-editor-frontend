@@ -28,6 +28,8 @@ interface DeviceTreeState {
   // Данные базы каналов устарели и требуют пере-загрузки (например, после отмены действия в логах).
   isStale: boolean;
   markStale: () => void;
+  catalogRevision: number;
+  markCatalogChanged: () => void;
   refreshIfStale: () => Promise<void>;
 
   getParams(deviceKey: string | null): DeviceParamsType[];
@@ -48,7 +50,10 @@ export const useDeviceTreeStore = create<DeviceTreeState>()(
     isStale: false,
     isLoadingNodes: false,
     nodesError: null,
-    markStale: () => set({ isStale: true }),
+    catalogRevision: 0,
+    markCatalogChanged: () => set((state) => ({ catalogRevision: state.catalogRevision + 1 })),
+    markStale: () =>
+      set((state) => ({ isStale: true, catalogRevision: state.catalogRevision + 1 })),
     refreshIfStale: async () => {
       const { isStale, loadedRootPath } = get();
       // Грузим только если данные вообще были загружены и помечены устаревшими.

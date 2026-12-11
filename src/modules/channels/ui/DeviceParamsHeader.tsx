@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { toast } from 'sonner';
 import { Save, AlertCircle, CheckCircle2, Settings, Edit3, Plus, Undo2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { loadParamTypes, openChooseParamTypeModal } from '@/core/devices';
@@ -37,8 +38,12 @@ export function DeviceParamsHeader({
   onDiscard: () => void;
 }) {
   const handleLoadParamsTypes = async () => {
-    await loadParamTypes();
-    openChooseParamTypeModal();
+    try {
+      await loadParamTypes();
+      openChooseParamTypeModal();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Не удалось загрузить типы параметров');
+    }
   };
 
   return (

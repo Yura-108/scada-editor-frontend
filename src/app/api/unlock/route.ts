@@ -1,3 +1,4 @@
+import { rustCatalogUnlock } from '@/server/proxy/rustCatalog';
 import { NextRequest, NextResponse } from 'next/server';
 import { protectedRoute } from '@/server/auth/protected';
 
@@ -20,4 +21,4 @@ export const POST = protectedRoute(async (req: NextRequest, { token }) => {
   const unlockedDevices = await response.json().catch(() => null);
 
   return NextResponse.json(unlockedDevices, { status: 201 });
-});
+}, rustCatalogUnlock);

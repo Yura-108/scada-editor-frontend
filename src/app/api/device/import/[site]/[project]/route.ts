@@ -1,3 +1,4 @@
+import { rustChannelDeleteImport } from '@/server/proxy/rustChannelTransfer';
 import { protectedRoute } from '@/server/auth/protected';
 import { backendErrorResponse } from '@/server/proxy/backendProxy';
 import { NextRequest, NextResponse } from 'next/server';
@@ -33,4 +34,4 @@ export const DELETE = protectedRoute(async (_req: NextRequest, { token, params }
   if (!response.ok) return backendErrorResponse(response);
 
   return new NextResponse(null, { status: 204 });
-});
+}, rustChannelDeleteImport);

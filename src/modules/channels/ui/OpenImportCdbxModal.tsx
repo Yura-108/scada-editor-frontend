@@ -145,7 +145,8 @@ function ImportCdbxContent() {
       // Новый проект не входит в загруженные, и сам по себе в дереве не появится —
       // подгружаем его рядом с уже открытыми, иначе инженеру пришлось бы искать его
       // через выбор проектов.
-      const { loadedRootPath, loadNodes } = useDeviceTreeStore.getState();
+      const { loadedRootPath, loadNodes, markCatalogChanged } = useDeviceTreeStore.getState();
+      markCatalogChanged();
       await loadNodes([...(loadedRootPath ?? []), report.root]).catch(() => {});
 
       openImportReportModal(report);

@@ -22,7 +22,7 @@ export function groupLogs(logs: LogEntry[]): LogItem[] {
   const placed = new Set<string>();
   for (const log of logs) {
     const batch = log.batchId != null ? byBatch.get(log.batchId) : undefined;
-    if (!batch || batch.length < 2) {
+    if (!batch || (batch.length < 2 && log.backend !== 'rust')) {
       items.push({ kind: 'single', log });
       continue;
     }

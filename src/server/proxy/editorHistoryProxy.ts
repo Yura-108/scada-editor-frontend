@@ -39,9 +39,9 @@ const MAX_SEGMENT = 512;
  * с токеном пользователя (#20 п. 3). `encodeURIComponent` сам по себе не спасает: `..` он не
  * кодирует, и `fetch` поднялся бы на уровень вверх.
  */
-export const parsePathSegment = (raw: unknown): string | null => {
+export const parsePathSegment = (raw: unknown, maxLength = MAX_SEGMENT): string | null => {
   if (typeof raw !== 'string') return null;
-  if (!raw || raw.length > MAX_SEGMENT || raw === '.' || raw === '..') return null;
+  if (!raw || raw.length > maxLength || raw === '.' || raw === '..') return null;
   if (/[/\\?#\x00-\x1f]/.test(raw)) return null;
   return encodeURIComponent(raw);
 };

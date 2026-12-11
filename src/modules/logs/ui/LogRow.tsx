@@ -33,6 +33,7 @@ export function UndoCell({
   onUndo: (log: LogEntry) => void;
   title: string;
 }) {
+  if (log.backend === 'rust' && parseLogKind(log).undo) return null;
   return log.undoneAt ? (
     <Badge title={`Отменено ${formatServerTime(log.undoneAt)}`}>отменено</Badge>
   ) : (
@@ -65,7 +66,8 @@ export function LogRow({
   const kind = parseLogKind(log);
   const what = kind.target === 'node' ? 'Устройство' : 'Параметр';
   // Путь и тип — из снимка в записи, номер — в подсказке (#14 п. 1).
-  const title = logObjectTitle(log, typeName);
+  const fallback = log.entityId == null ? what : `${what} №${log.entityId}`;
+  const title = logObjectTitle(log, typeName) ?? fallback;
 
   return (
     <tr className={cn('align-top', log.undoneAt && 'opacity-70', nested && 'bg-muted/30')}>
@@ -73,8 +75,8 @@ export function LogRow({
         {nested ? '' : formatServerTime(log.createdAt)}
       </td>
       <td className={journalTd}>{nested ? '' : log.userName || '—'}</td>
-      <td className={cn(journalTd, nested && 'pl-8')} title={`${what} №${log.entityId}`}>
-        {title ?? `${what} №${log.entityId}`}
+      <td className={cn(journalTd, nested && 'pl-8')} title={title}>
+        {title}
       </td>
       <td className={`${journalTd} whitespace-nowrap`}>
         <Badge tone={kind.action && !kind.undo ? ACTION_TONE[kind.action] : 'neutral'}>
@@ -97,6 +99,13 @@ export function LogRow({
       </td>
       <td className={`${journalTd} text-right`}>
         {!nested && <UndoCell log={log} onUndo={onUndo} title="Отменить это изменение" />}
+        {nested && log.backend === 'rust' && (
+          <UndoCell
+            log={{ ...log, batchId: undefined }}
+            onUndo={onUndo}
+            title="Отменить только эту запись"
+          />
+        )}
       </td>
     </tr>
   );

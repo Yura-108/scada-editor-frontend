@@ -1,3 +1,4 @@
+import { rustChannelExport } from '@/server/proxy/rustChannelTransfer';
 import { protectedRoute } from '@/server/auth/protected';
 import { backendErrorResponse } from '@/server/proxy/backendProxy';
 import { NextRequest, NextResponse } from 'next/server';
@@ -38,4 +39,4 @@ export const GET = protectedRoute(async (req: NextRequest, { token }) => {
   return new NextResponse(text, {
     headers: { 'Content-Type': 'text/plain; charset=utf-8' },
   });
-});
+}, rustChannelExport);

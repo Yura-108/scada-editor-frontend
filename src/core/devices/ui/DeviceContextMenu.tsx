@@ -119,7 +119,7 @@ const ContextMenu = <T extends string = string>({
   // администратору. Корень дерева и площадка всегда выше любой ветки проекта, а удаление
   // импортированной базы целиком — тоже только администратору. Остальное решает бэкенд
   // (403 PATH_NOT_ALLOWED с понятным текстом).
-  const admin = useSessionUserStore.getState().admin;
+  const { admin, rustBackend } = useSessionUserStore.getState();
 
   // Меню дерева устройств содержит пункты площадки/проекта; меню параметров — нет.
   // Логику по уровням применяем только к дереву, чтобы не сломать меню параметров.
@@ -152,13 +152,12 @@ const ContextMenu = <T extends string = string>({
           return editing;
         case 'delete':
           return editing && (admin || level >= 2);
-        // Выгрузка и удаление целиком — только на узле проекта и только у импортированной
-        // базы: собранную руками (например, BN1_MCA1) бэкенд удалять откажется, а тегов с
-        // «Именем в ПЛК» у неё нет, и выгрузка вернула бы 404.
+        // Rust экспортирует любой читаемый корень с каналами. Признак импортированной
+        // базы для удаления проверяет сам шлюз.
         case 'export_gateway':
-          return level === 2 && isImportedProject;
+          return rustBackend || (level === 2 && isImportedProject);
         case 'delete_import':
-          return admin && level === 2 && isImportedProject;
+          return admin && level === 2 && (rustBackend || isImportedProject);
         default:
           return false;
       }

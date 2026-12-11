@@ -1,3 +1,4 @@
+import { rustCatalogUpdateParams, rustCatalogCreateParam } from '@/server/proxy/rustCatalog';
 import { NextRequest, NextResponse } from 'next/server';
 import { protectedRoute } from '@/server/auth/protected';
 import { backendErrorResponse } from '@/server/proxy/backendProxy';
@@ -45,7 +46,7 @@ export const PATCH = protectedRoute(async (request: NextRequest, { token }) => {
     console.error('Proxy error:', error);
     return NextResponse.json({ message: 'Внутренняя ошибка сервера' }, { status: 500 });
   }
-});
+}, rustCatalogUpdateParams);
 
 export const POST = protectedRoute(async (req: NextRequest, { token }) => {
   const param = await req.json();
@@ -70,4 +71,4 @@ export const POST = protectedRoute(async (req: NextRequest, { token }) => {
   const newParam = await response.json().catch(() => null);
 
   return NextResponse.json(newParam, { status: 201 });
-});
+}, rustCatalogCreateParam);

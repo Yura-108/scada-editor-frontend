@@ -64,7 +64,7 @@ export type ParamTypeName = (idType: unknown) => string | null;
 export const logObjectTitle = (log: LogEntry, typeName: ParamTypeName): string | null => {
   const { before, after } = logSides(log);
   const snap = after ?? before;
-  const path = devicePath(snap?.idNode);
+  const path = devicePath(snap?.idNode ?? log.path);
   if (!path) return null;
   if (parseLogKind(log).target === 'node') return path;
   const type =

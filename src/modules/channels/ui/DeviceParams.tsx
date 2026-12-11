@@ -10,6 +10,7 @@ import {
   useEditingDevices,
 } from '@/core/devices';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { useSessionUserStore } from '@/core/access';
 import { useParamDraft } from '../model/useParamDraft';
 import { useReleaseEditingOnLeave } from '../model/useReleaseEditingOnLeave';
 import { useParamDraftGuard } from '../model/useParamDraftGuard';
@@ -34,6 +35,7 @@ const byParamKey = (a: { key: string }, b: { key: string }) => {
 const DeviceParams = () => {
   const { nodes, params } = useDeviceTreeStore();
   const selectedDevice = useDeviceSelection((s) => s.selectedDevice);
+  const rustBackend = useSessionUserStore((s) => s.rustBackend);
 
   // Реактивный признак блокировки: раньше читался через getState() прямо в
   // рендере, поэтому подпись кнопки и блокировка формы не обновлялись, пока
@@ -86,7 +88,7 @@ const DeviceParams = () => {
     );
   }
 
-  if (rawParams.length === 0) {
+  if (rawParams.length === 0 && (!rustBackend || !currentDevice)) {
     // Узел без своих параметров (площадка, проект, устройство) — карточка с путём и
     // вложенными узлами, а не пустое «Нет параметров для отображения» (#16 п. 6).
     return currentDevice ? (
@@ -128,6 +130,9 @@ const DeviceParams = () => {
       >
         {/* Форма */}
         <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-6 py-6">
+          {rawParams.length === 0 && (
+            <p className="text-sm text-muted-foreground">У узла пока нет параметров.</p>
+          )}
           <ParamGrid
             normalParams={normalParams}
             editedParams={editedParams}

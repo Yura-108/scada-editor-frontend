@@ -1,3 +1,4 @@
+import { rustCatalogDeleteNode } from '@/server/proxy/rustCatalog';
 import { protectedRoute } from '@/server/auth/protected';
 import { NextResponse } from 'next/server';
 import { badPath, parsePathSegment } from '@/server/proxy/editorHistoryProxy';
@@ -23,4 +24,4 @@ export const DELETE = protectedRoute(async (_request, { token, params }) => {
   }
 
   return new NextResponse(null, { status: 204 });
-});
+}, rustCatalogDeleteNode);

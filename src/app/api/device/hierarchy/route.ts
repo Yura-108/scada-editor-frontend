@@ -1,3 +1,4 @@
+import { rustCatalogProjects } from '@/server/proxy/rustCatalog';
 import { protectedRoute } from '@/server/auth/protected';
 import { backendErrorResponse } from '@/server/proxy/backendProxy';
 import { NextRequest, NextResponse } from 'next/server';
@@ -21,4 +22,4 @@ export const GET = protectedRoute(async (req: NextRequest, { token }) => {
   const data = await response.json().catch(() => null);
 
   return NextResponse.json(data);
-});
+}, rustCatalogProjects);
