@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import React from "react";
-import { Group, Rect } from "react-konva";
-import { LeafElement, parseDashArray } from "@/core/scene";
-import type { ShapeElementProps, ThemeColors } from "../types";
-import { ShapeInscription } from "./ShapeInscription";
+import React from 'react';
+import { Group, Rect } from 'react-konva';
+import { LeafElement, parseDashArray } from '@/core/scene';
+import type { ShapeElementProps, ThemeColors } from '../types';
+import { ShapeInscription } from './ShapeInscription';
 
 interface RectShapeElementProps extends ShapeElementProps {
   /** Вид элемента, уже посчитанный `ShapeElement` (состояние + рантайм). */
@@ -13,7 +13,14 @@ interface RectShapeElementProps extends ShapeElementProps {
 }
 
 /** Прямоугольник — фигура по умолчанию для типов без своего компонента. */
-export function RectShapeElement({ el, rendered, isSelected, onElementClick, updateElementVisual, themeColors }: RectShapeElementProps) {
+export function RectShapeElement({
+  el,
+  rendered,
+  isSelected,
+  onElementClick,
+  updateElementVisual,
+  themeColors,
+}: RectShapeElementProps) {
   return (
     <Group
       key={el.key}
@@ -36,16 +43,20 @@ export function RectShapeElement({ el, rendered, isSelected, onElementClick, upd
       <Rect
         width={rendered.w}
         height={rendered.h}
-        fill={rendered.color || rendered.bg || "rgba(200,200,200,0.5)"}
-        stroke={isSelected ? themeColors.selection : (rendered.strokeColor || themeColors.strokeDefault)}
-        strokeWidth={isSelected ? 2 : (rendered.strokeWidth || 1)}
+        fill={rendered.color || rendered.bg || 'rgba(200,200,200,0.5)'}
+        stroke={
+          isSelected ? themeColors.selection : rendered.strokeColor || themeColors.strokeDefault
+        }
+        strokeWidth={isSelected ? 2 : rendered.strokeWidth || 1}
         dash={parseDashArray(rendered.strokeDasharray)}
         cornerRadius={rendered.rx || 0}
       />
       {/* Надпись читаем из `text`, а `label` оставляем запасным: в старых схемах
           подпись прямоугольника лежит именно в нём (а `label` — ещё и имя в «Слоях»). */}
       <ShapeInscription
-        text={rendered.text || rendered.label || ""}
+        text={
+          rendered.explicitShapeText ? (rendered.text ?? '') : rendered.text || rendered.label || ''
+        }
         w={rendered.w}
         h={rendered.h}
         inset={4}

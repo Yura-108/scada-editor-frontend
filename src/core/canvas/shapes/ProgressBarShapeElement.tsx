@@ -1,12 +1,12 @@
-"use client";
+'use client';
 
-import React, { useEffect, useRef, useState } from "react";
-import { useTheme } from "next-themes";
-import { Group, Rect, Text } from "react-konva";
-import { LeafElement } from "@/core/scene";
-import { getRenderedElementWith } from "@/core/scene";
-import type { ShapeElementProps } from "../types";
-import { SelectionOutline } from "./SelectionOutline";
+import React, { useEffect, useRef, useState } from 'react';
+import { useTheme } from 'next-themes';
+import { Group, Rect, Text } from 'react-konva';
+import { LeafElement } from '@/core/scene';
+import { getRenderedElementWith } from '@/core/scene';
+import type { ShapeElementProps } from '../types';
+import { SelectionOutline } from './SelectionOutline';
 
 /** Длительность доводки заполнения до нового значения. */
 const FILL_ANIM_MS = 400;
@@ -67,15 +67,29 @@ function useAnimatedValue(target: number): number {
 
 /** Число из значения тега: с провода оно приходит строкой. */
 const toPercent = (raw: unknown): number => {
-  const n = typeof raw === "number" ? raw : Number(String(raw ?? "").trim().replace(",", "."));
+  const n =
+    typeof raw === 'number'
+      ? raw
+      : Number(
+          String(raw ?? '')
+            .trim()
+            .replace(',', '.'),
+        );
   // Значение тега берётся как проценты 0–100 и просто ограничивается по краям.
   return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
 };
 
-export function ProgressBarShapeElement({ el, isSelected, onElementClick, updateElementVisual, stateId, runtime }: ShapeElementProps) {
+export function ProgressBarShapeElement({
+  el,
+  isSelected,
+  onElementClick,
+  updateElementVisual,
+  stateId,
+  runtime,
+}: ShapeElementProps) {
   const rendered = getRenderedElementWith(el, stateId, runtime) as LeafElement;
   const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
+  const isDark = resolvedTheme === 'dark';
 
   const pad = 4;
   const w = rendered.w || 200;
@@ -87,11 +101,11 @@ export function ProgressBarShapeElement({ el, isSelected, onElementClick, update
    * см. bindingIndex.ts. В редакторе это просто поле элемента.
    */
   const value = useAnimatedValue(toPercent(rendered.value));
-  const isVertical = rendered.orientation === "vertical";
+  const isVertical = rendered.orientation === 'vertical';
 
-  const trackColor = rendered.backgroundColor || rendered.bg || (isDark ? "#3f3f46" : "#e5e7eb");
-  const fillColor = rendered.color || "#3b82f6";
-  const textCol = rendered.textColor || "#ffffff";
+  const trackColor = rendered.backgroundColor || rendered.bg || (isDark ? '#3f3f46' : '#e5e7eb');
+  const fillColor = rendered.color || '#3b82f6';
+  const textCol = rendered.textColor || '#ffffff';
   const strokeCol = rendered.strokeColor;
   const showPct = rendered.showPercentage !== false;
 
@@ -102,7 +116,9 @@ export function ProgressBarShapeElement({ el, isSelected, onElementClick, update
   const r = Math.min(4, thickness / 2);
 
   const pct = `${Math.round(value)}%`;
-  const labelText = (rendered.label ?? "").toString().trim();
+  const labelText = ((rendered.explicitShapeText ? rendered.text : rendered.label) ?? '')
+    .toString()
+    .trim();
   const displayText = showPct ? (labelText ? `${labelText} ${pct}` : pct) : labelText;
 
   // Уменьшили размер шрифта и высоту бокса текста, чтобы текст гарантированно помещался внутри бара
@@ -110,11 +126,7 @@ export function ProgressBarShapeElement({ el, isSelected, onElementClick, update
   const fontSize = Math.max(9, Math.floor(textBoxHeight * 0.78));
   const showText = !!displayText && thickness >= 12;
 
-  const fillRadius = fillFull
-    ? r
-    : isVertical
-      ? [0, 0, r, r]
-      : [r, 0, 0, r];
+  const fillRadius = fillFull ? r : isVertical ? [0, 0, r, r] : [r, 0, 0, r];
 
   return (
     <Group
@@ -124,7 +136,10 @@ export function ProgressBarShapeElement({ el, isSelected, onElementClick, update
       rotation={rendered.rotate || 0}
       draggable
       onDragEnd={(e) => updateElementVisual(el.key, { x: e.target.x(), y: e.target.y() })}
-      onClick={(e) => { e.cancelBubble = true; onElementClick(el.key, e.evt.shiftKey || e.evt.ctrlKey); }}
+      onClick={(e) => {
+        e.cancelBubble = true;
+        onElementClick(el.key, e.evt.shiftKey || e.evt.ctrlKey);
+      }}
     >
       {isSelected && (
         <SelectionOutline x={-pad} y={-pad} width={w + pad * 2} height={h + pad * 2} />
@@ -134,31 +149,45 @@ export function ProgressBarShapeElement({ el, isSelected, onElementClick, update
       <Rect x={0} y={0} width={w} height={h} fill={trackColor} cornerRadius={r} />
 
       {/* Заполнение. Вертикальный растёт снизу вверх — у него меняется и `y`. */}
-      {fillLength > 0 && (
-        isVertical ? (
-          <Rect x={0} y={h - fillLength} width={w} height={fillLength} fill={fillColor} cornerRadius={fillRadius} />
+      {fillLength > 0 &&
+        (isVertical ? (
+          <Rect
+            x={0}
+            y={h - fillLength}
+            width={w}
+            height={fillLength}
+            fill={fillColor}
+            cornerRadius={fillRadius}
+          />
         ) : (
-          <Rect x={0} y={0} width={fillLength} height={h} fill={fillColor} cornerRadius={fillRadius} />
-        )
-      )}
+          <Rect
+            x={0}
+            y={0}
+            width={fillLength}
+            height={h}
+            fill={fillColor}
+            cornerRadius={fillRadius}
+          />
+        ))}
 
       {/* Рамка */}
       {strokeCol && (
         <Rect
-          x={0} y={0} width={w} height={h}
-          fill="transparent" stroke={strokeCol} strokeWidth={rendered.strokeWidth ?? 1}
-          cornerRadius={r} listening={false}
+          x={0}
+          y={0}
+          width={w}
+          height={h}
+          fill="transparent"
+          stroke={strokeCol}
+          strokeWidth={rendered.strokeWidth ?? 1}
+          cornerRadius={r}
+          listening={false}
         />
       )}
 
       {/* Текст */}
       {showText && (
-        <Group
-          x={w / 2}
-          y={h / 2}
-          rotation={isVertical ? -90 : 0}
-          listening={false}
-        >
+        <Group x={w / 2} y={h / 2} rotation={isVertical ? -90 : 0} listening={false}>
           <Text
             x={-length / 2}
             y={-textBoxHeight / 2}

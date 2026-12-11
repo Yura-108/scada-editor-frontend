@@ -1,7 +1,7 @@
-import {Canvas} from "../canvas";
-import {PlacementHint} from "../canvas/PlacementHint";
-import {useEditorStore} from "../../model/editorStore";
-import {useSceneCameraMemory} from "../canvas/hooks/useSceneCameraMemory";
+import { Canvas } from '../canvas';
+import { PlacementHint } from '../canvas/PlacementHint';
+import { useEditorStore } from '../../model/editorStore';
+import { useSceneCameraMemory } from '../canvas/hooks/useSceneCameraMemory';
 
 /**
  * Вкладка «Редактор» — обёртка холста.
@@ -15,14 +15,15 @@ import {useSceneCameraMemory} from "../canvas/hooks/useSceneCameraMemory";
  * подвинуть, приняв её за текущую сцену.
  */
 export function EditorPanel() {
-  const isVersionPreview = useEditorStore(s => s.versionPreview !== null);
+  const isVersionPreview = useEditorStore((s) => s.versionPreview !== null);
+  const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
   // Каждая сцена помнит своё положение камеры (у монитора память своя).
-  useSceneCameraMemory("editor");
+  useSceneCameraMemory('editor');
 
   return (
     <div className="relative h-full w-full">
-      <Canvas readOnly={isVersionPreview} />
-      <PlacementHint />
+      <Canvas readOnly={isVersionPreview || isRustDraft} archive={isRustDraft} />
+      {!isRustDraft && <PlacementHint />}
     </div>
   );
 }

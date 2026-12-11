@@ -1,3 +1,4 @@
+import { revalidateCachedScene } from '../revalidateCachedScene';
 import { toast } from 'sonner';
 import type { EditorState } from '../editorStore';
 import type { SceneType } from '@/core/scene';
@@ -26,7 +27,6 @@ import {
   logSceneTiming,
   markSceneSaved,
   refuseViewOnly,
-  revalidateCachedScene,
   scheduleScenePrefetch,
 } from '../editorStoreInternals';
 
@@ -287,7 +287,7 @@ export const createScenesSlice = (set: EditorSet, get: () => EditorState): Scene
       const cached = loadOpts?.keepHistory ? null : getCachedScene(projectId, id, source);
       if (cached && cached.version !== undefined) {
         const applyAt = performance.now();
-        if (!applyLoadedScene(cached.scene, cached.version)) return;
+        if (!applyLoadedScene(cached.scene, cached.version, cached.elements)) return;
         logSceneTiming(id, 'кэш', startedAt, applyAt);
         if (isRelease) {
           if (cached.releaseVersion != null) get().setReleaseVersionNo(cached.releaseVersion);
@@ -297,19 +297,24 @@ export const createScenesSlice = (set: EditorSet, get: () => EditorState): Scene
             id,
             cached.version,
             editorSession.documentGeneration,
+            cached.elements !== undefined,
           );
         }
         return;
       }
 
-      const { scene, version, releaseVersion } = await fetchSceneWithVersion(projectId, id, {
-        fresh: loadOpts?.keepHistory,
-        source,
-      });
+      const { scene, version, releaseVersion, elements } = await fetchSceneWithVersion(
+        projectId,
+        id,
+        {
+          fresh: loadOpts?.keepHistory,
+          source,
+        },
+      );
       if (seq !== editorSession.sceneLoadSeq || get().sceneSource !== source) return;
 
       const applyAt = performance.now();
-      if (!applyLoadedScene(scene, version ?? null)) return;
+      if (!applyLoadedScene(scene, version ?? null, elements)) return;
       logSceneTiming(id, 'сеть', startedAt, applyAt);
       if (isRelease) {
         if (releaseVersion != null) get().setReleaseVersionNo(releaseVersion);

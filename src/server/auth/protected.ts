@@ -9,6 +9,7 @@ import {
 } from '@/server/auth/setTokenCookies';
 import { decodeJwtClaims } from '@/server/auth/jwtClaims';
 import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
+import { RUST_ROUTE_UNAVAILABLE } from '@/shared/api/rustRouteStatus';
 
 export { decodeJwtClaims };
 
@@ -40,13 +41,16 @@ export function decodeJwtUsername(token: string): string {
  */
 export function protectedRoute(
   handler: Handler,
-  rustRead?: (request: NextRequest) => Promise<NextResponse>,
+  rustRead?: (
+    request: NextRequest,
+    context: { params: Promise<RouteParams> },
+  ) => Promise<NextResponse>,
 ) {
   return async (request: NextRequest, { params }: { params: Promise<RouteParams> }) => {
     if (rustGatewayEnabled()) {
-      if (rustRead) return rustRead(request);
+      if (rustRead) return rustRead(request, { params });
       return NextResponse.json(
-        { message: 'Этот раздел ещё не подключён к Rust gateway' },
+        { code: RUST_ROUTE_UNAVAILABLE, message: 'Этот раздел ещё не подключён к Rust gateway' },
         { status: 501 },
       );
     }

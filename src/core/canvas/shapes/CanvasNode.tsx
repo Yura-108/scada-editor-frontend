@@ -1,14 +1,18 @@
-"use client";
+'use client';
 
-import React from "react";
-import { Group, Rect } from "react-konva";
-import Konva from "konva";
-import { resetCanvasCursor } from "../canvasCursor";
-import { GroupElement } from "@/core/scene";
-import {getRenderedElementWith, useSceneView} from "@/core/scene";
-import { EditorRenderContext, MIN_SIZE } from "../types";
-import { useElementRenderState, useMembersInteractive, useOrderedMemberKeys } from "../useElementRenderState";
-import { ShapeElement } from "./ShapeElement";
+import React from 'react';
+import { Group, Rect } from 'react-konva';
+import Konva from 'konva';
+import { resetCanvasCursor } from '../canvasCursor';
+import { GroupElement } from '@/core/scene';
+import { getRenderedElementWith, useSceneView } from '@/core/scene';
+import { EditorRenderContext, MIN_SIZE } from '../types';
+import {
+  useElementRenderState,
+  useMembersInteractive,
+  useOrderedMemberKeys,
+} from '../useElementRenderState';
+import { ShapeElement } from './ShapeElement';
 
 interface CanvasNodeProps {
   /** Ключ элемента. Сам элемент узел достаёт из стора — см. useElementRenderState. */
@@ -37,7 +41,7 @@ function CanvasNodeBase({ elementKey, ctx }: CanvasNodeProps) {
   // запасную ветку ShapeElement и рисовался прямоугольником 0×0 с подписью.
   if (el.visible === false) return null;
 
-  if (el.type === "group") {
+  if (el.type === 'group') {
     return <GroupNode group={el as GroupElement} ctx={ctx} state={state} />;
   }
 
@@ -93,6 +97,9 @@ function GroupNode({ group, ctx, state }: GroupNodeProps) {
       id={group.key}
       x={rendered.x}
       y={rendered.y}
+      rotation={group.groupTransform?.rotation}
+      scaleX={group.groupTransform?.scaleX}
+      scaleY={group.groupTransform?.scaleY}
       draggable
       onDragStart={(e) => {
         if (e.target === e.currentTarget && !isSelected) {
@@ -109,9 +116,10 @@ function GroupNode({ group, ctx, state }: GroupNodeProps) {
       }}
       onDblClick={(e) => {
         e.cancelBubble = true;
-        const clickedId = (e.target as Konva.Node).attrs.id
-          || (e.target as Konva.Node).parent?.attrs.id
-          || (e.target as Konva.Node).parent?.parent?.attrs.id;
+        const clickedId =
+          (e.target as Konva.Node).attrs.id ||
+          (e.target as Konva.Node).parent?.attrs.id ||
+          (e.target as Konva.Node).parent?.parent?.attrs.id;
         const resolved = clickedId ? resolveClickTarget(clickedId) : group.key;
         if (resolved === group.key) {
           enterGroup(group.key);
@@ -135,13 +143,13 @@ function GroupNode({ group, ctx, state }: GroupNodeProps) {
           e.cancelBubble = true;
           onElementClick(group.key, e.evt.shiftKey || e.evt.ctrlKey);
         }}
-        onMouseEnter={e => {
+        onMouseEnter={(e) => {
           if (isSelected) {
             const container = e.target.getStage()?.container();
-            if (container) container.style.cursor = "move";
+            if (container) container.style.cursor = 'move';
           }
         }}
-        onMouseLeave={e => {
+        onMouseLeave={(e) => {
           const container = e.target.getStage()?.container();
           resetCanvasCursor(container);
         }}
@@ -152,7 +160,7 @@ function GroupNode({ group, ctx, state }: GroupNodeProps) {
           Пока группа не открыта, состав вне хит-графа: клик, двойной клик,
           перетаскивание и наведение попадают в саму группу. */}
       <Group listening={membersInteractive}>
-        {memberKeys.map(childKey => (
+        {memberKeys.map((childKey) => (
           <CanvasNode key={childKey} elementKey={childKey} ctx={ctx} />
         ))}
       </Group>
@@ -200,7 +208,7 @@ interface GroupFrameProps {
  * числе того же синего. `strokeScaleEnabled={false}` держит толщину в экранных px.
  */
 function GroupFrame({ w, h, color, haloColor }: GroupFrameProps) {
-  const zoom = useSceneView(s => s.camera.zoom);
+  const zoom = useSceneView((s) => s.camera.zoom);
   // Ось линии — на половину её толщины дальше зазора: тогда между содержимым и
   // внутренним краем синей линии ровно FRAME_GAP_PX.
   const inset = (FRAME_GAP_PX + FRAME_WIDTH_PX / 2) / zoom;

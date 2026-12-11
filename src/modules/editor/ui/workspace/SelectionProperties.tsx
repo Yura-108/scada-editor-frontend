@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import {useMemo} from "react";
-import {MultiPropertiesPanel} from "../properties-panel/MultiPropertiesPanel";
-import {ScenePropertiesPanel} from "../properties-panel/ScenePropertiesPanel";
-import {useEditorStore} from "../../model/editorStore";
-import {PropertiesPanel} from "../properties-panel";
+import { useMemo } from 'react';
+import { MultiPropertiesPanel } from '../properties-panel/MultiPropertiesPanel';
+import { ScenePropertiesPanel } from '../properties-panel/ScenePropertiesPanel';
+import { useEditorStore } from '../../model/editorStore';
+import { PropertiesPanel } from '../properties-panel';
 
 /**
  * Содержимое правой панели по выделению: один элемент, несколько, ничего (свойства сцены).
@@ -15,15 +15,29 @@ import {PropertiesPanel} from "../properties-panel";
 export function SelectionProperties() {
   // Точечные селекторы вместо подписки на весь стор: иначе каждый тик пана/зума
   // ре-рендерил панель вместе с соседями.
-  const selectedIds = useEditorStore(s => s.selectedIds);
-  const selectedElement = useEditorStore(s => s.elements.find(el => el.key === s.selectedIds[0]));
-  const elements = useEditorStore(s => s.elements);
-  const isVersionPreview = useEditorStore(s => s.versionPreview !== null);
+  const selectedIds = useEditorStore((s) => s.selectedIds);
+  const selectedElement = useEditorStore((s) =>
+    s.elements.find((el) => el.key === s.selectedIds[0]),
+  );
+  const elements = useEditorStore((s) => s.elements);
+  const isVersionPreview = useEditorStore((s) => s.versionPreview !== null);
+  const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
 
   const selectedElements = useMemo(
-    () => selectedIds.map(id => elements.find(el => el.key === id)).filter((el): el is NonNullable<typeof el> => Boolean(el)),
+    () =>
+      selectedIds
+        .map((id) => elements.find((el) => el.key === id))
+        .filter((el): el is NonNullable<typeof el> => Boolean(el)),
     [selectedIds, elements],
   );
+
+  if (isRustDraft) {
+    return (
+      <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
+        Схема Rust открыта для просмотра.
+      </div>
+    );
+  }
 
   if (isVersionPreview) {
     /* Холст в режиме просмотра readOnly, но выделить элемент можно из «Слоёв»,
@@ -40,7 +54,8 @@ export function SelectionProperties() {
     );
   }
 
-  if (selectedElement && selectedIds.length === 1) return <PropertiesPanel element={selectedElement} />;
+  if (selectedElement && selectedIds.length === 1)
+    return <PropertiesPanel element={selectedElement} />;
   if (selectedElements.length > 1) return <MultiPropertiesPanel elements={selectedElements} />;
 
   // Ничего не выделено — показываем свойства самой сцены (размер листа).

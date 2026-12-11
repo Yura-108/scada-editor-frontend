@@ -15,11 +15,9 @@ import { useSessionUserStore, errorTextFromBody, grantOf } from '@/core/access';
 import {
   rootComponentsOf,
   dropScene,
-  fetchSceneWithVersion,
   prefetchScenes,
   type SceneSource,
   readPinnedTabs,
-  fetchCurrentVersion,
 } from '@/core/project';
 import { editorSession } from './editorSession';
 import { editorStore } from './editorStoreRef';
@@ -62,8 +60,8 @@ export const parseBackendErrorMessage = errorTextFromBody;
  * (ручные действия) остановиться здесь — бэкенд ответил бы 403 NO_EDIT.
  */
 export const canWriteCurrentProject = (): boolean => {
-  const { currentProject, projectList } = editorStore().getState();
-  if (!currentProject) return false;
+  const { currentProject, projectList, scene } = editorStore().getState();
+  if (!currentProject || scene?.backend === 'rust') return false;
   const fromList = projectList.find((p) => p.id === currentProject.id);
   return grantOf(fromList ?? currentProject, useSessionUserStore.getState().admin).edit;
 };
@@ -133,6 +131,11 @@ export const applyServerComponents = (
     transformElements((components ?? []) as Parameters<typeof transformElements>[0], scene),
   );
 
+  applySceneElements(elements);
+  return elements;
+};
+
+function applySceneElements(elements: DiagramElement[]) {
   editorSession.documentGeneration += 1;
 
   // Рантайм-оверрайды принадлежат ПРЕДЫДУЩЕМУ документу и обнуляются по той же причине,
@@ -157,9 +160,7 @@ export const applyServerComponents = (
     editAllStates: false,
     currentComponentStateByElementKey: {},
   });
-
-  return elements;
-};
+}
 
 /**
  * Кладёт на холст сцену, полученную целиком (из сети или из кэша сцен).
@@ -171,6 +172,7 @@ export const applyServerComponents = (
 export const applyLoadedScene = (
   scene: Record<string, unknown>,
   version: number | null,
+  elements?: DiagramElement[],
 ): boolean => {
   const { currentProject } = editorStore().getState();
   // Иерархия: сцена обязана принадлежать выбранному проекту.
@@ -188,7 +190,9 @@ export const applyLoadedScene = (
   }
 
   editorStore().setState({ scene: scene as unknown as SceneType });
-  applyServerComponents((scene?.children as unknown[]) ?? [], scene as { id?: number | string });
+  if (elements) applySceneElements(elements);
+  else
+    applyServerComponents((scene?.children as unknown[]) ?? [], scene as { id?: number | string });
   // Только что загруженная сцена не считается изменённой.
   // persisted=false: время последнего сейва загрузкой не обновляем.
   markSceneSaved(false);
@@ -202,47 +206,6 @@ export const applyLoadedScene = (
     autosaveError: null,
   });
   return true;
-};
-
-/**
- * Проверка свежести схемы, показанной из кэша.
- *
- * Номер версии совпал — показано актуальное, ничего не делаем (обычный случай: один
- * лёгкий запрос вместо сборки всего дерева). Не совпал — перечитываем схему и тихо
- * подменяем, но только если пользователь её ещё не тронул. Если тронул — не подменяем:
- * `sceneVersion` остаётся номером показанного документа, и сохранение пойдёт обычным
- * путём конфликта (ручное — диалог слияния, автосохранение — баннер). Своей логики
- * слияния здесь нет и быть не должно.
- */
-export const revalidateCachedScene = async (
-  projectId: number,
-  sceneId: number,
-  shownVersion: number | null,
-  generation: number,
-): Promise<void> => {
-  try {
-    const latest = await fetchCurrentVersion('scenes', sceneId);
-    if (latest === shownVersion) return;
-
-    const { scene, version } = await fetchSceneWithVersion(projectId, sceneId, { fresh: true });
-    const s = editorStore().getState();
-    if (
-      editorSession.documentGeneration !== generation ||
-      s.scene?.id !== sceneId ||
-      s.currentProject?.id !== projectId ||
-      s.isDirty ||
-      s.versionPreview
-    )
-      return;
-
-    applyLoadedScene(scene, version ?? null);
-    if (version === undefined) void s.refreshSceneVersion();
-    // Шагов undo у нетронутой схемы нет, но подмена документа — граница истории.
-    editorStore().temporal.getState().clear();
-  } catch (err) {
-    // Молча: показанная схема остаётся, а сохранение всё равно сверит версию.
-    console.warn('[scene-cache] не удалось проверить свежесть схемы:', err);
-  }
 };
 
 /**

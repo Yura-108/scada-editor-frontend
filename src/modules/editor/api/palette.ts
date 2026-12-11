@@ -1,5 +1,6 @@
-import {isSaveConflictBody, SaveConflictError} from "@/core/project";
-import type {PaletteItemResponseDTO} from "../types/palette.types";
+import { isSaveConflictBody, SaveConflictError } from '@/core/project';
+import type { PaletteItemResponseDTO } from '../types/palette.types';
+import { RUST_ROUTE_UNAVAILABLE } from '@/shared/api/rustRouteStatus';
 
 /**
  * Разбирает ответ и бросает ошибку с сообщением бэкенда, если статус не 2xx.
@@ -25,9 +26,13 @@ const parseOk = async <T>(res: Response, fallback: string): Promise<T> => {
 
   if (!res.ok) {
     const message =
-      (body && typeof body === "object" && typeof (body as {message?: unknown}).message === "string"
-        ? (body as {message: string}).message
-        : "") || text.slice(0, 200) || `${fallback} (${res.status})`;
+      (body &&
+      typeof body === 'object' &&
+      typeof (body as { message?: unknown }).message === 'string'
+        ? (body as { message: string }).message
+        : '') ||
+      text.slice(0, 200) ||
+      `${fallback} (${res.status})`;
     throw new Error(message);
   }
 
@@ -39,38 +44,50 @@ export interface PaletteItemWriteDTO {
   name: string;
   type: string;
   rootComponent: unknown;
-  save_kind: "MANUAL";
+  save_kind: 'MANUAL';
   based_on_version?: number;
 }
 
 export async function fetchPaletteTemplates(): Promise<PaletteItemResponseDTO[]> {
-  const res = await fetch("/api/editor/palette/");
-  return (await parseOk<PaletteItemResponseDTO[]>(res, "Ошибка загрузки списка элементов")) ?? [];
+  const res = await fetch('/api/editor/palette/');
+  if (res.status === 501) {
+    const body = await res
+      .clone()
+      .json()
+      .catch(() => null);
+    if (body?.code === RUST_ROUTE_UNAVAILABLE) return [];
+  }
+  return (await parseOk<PaletteItemResponseDTO[]>(res, 'Ошибка загрузки списка элементов')) ?? [];
 }
 
-export async function requestCreateTemplate(dto: PaletteItemWriteDTO): Promise<PaletteItemResponseDTO> {
-  const res = await fetch("/api/editor/palette/", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
+export async function requestCreateTemplate(
+  dto: PaletteItemWriteDTO,
+): Promise<PaletteItemResponseDTO> {
+  const res = await fetch('/api/editor/palette/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(dto),
   });
-  return parseOk<PaletteItemResponseDTO>(res, "Ошибка сохранения шаблона");
+  return parseOk<PaletteItemResponseDTO>(res, 'Ошибка сохранения шаблона');
 }
 
-export async function requestUpdateTemplate(id: number, dto: PaletteItemWriteDTO): Promise<PaletteItemResponseDTO> {
+export async function requestUpdateTemplate(
+  id: number,
+  dto: PaletteItemWriteDTO,
+): Promise<PaletteItemResponseDTO> {
   const res = await fetch(`/api/editor/palette/${id}`, {
-    method: "PUT",
-    headers: {"Content-Type": "application/json"},
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(dto),
   });
-  return parseOk<PaletteItemResponseDTO>(res, "Ошибка обновления шаблона");
+  return parseOk<PaletteItemResponseDTO>(res, 'Ошибка обновления шаблона');
 }
 
 /** Удаление шаблона; причина отказа — из поля `error` тела. */
 export async function requestDeleteTemplate(id: number): Promise<void> {
-  const res = await fetch(`/api/editor/palette/${id}`, {method: "DELETE"});
+  const res = await fetch(`/api/editor/palette/${id}`, { method: 'DELETE' });
   if (!res.ok) {
-    const err = await res.json().catch(() => {}) as {error?: string} | undefined;
-    throw new Error(err?.error || "Ошибка удаления");
+    const err = (await res.json().catch(() => {})) as { error?: string } | undefined;
+    throw new Error(err?.error || 'Ошибка удаления');
   }
 }
