@@ -149,6 +149,8 @@ export type ComponentCreateDto = {
 };
 // Базовый интерфейс для всех элементов на холсте (листья + группы)
 export interface BaseCanvasElement {
+  /** У фигур Rust надпись берётся только из text. */
+  explicitShapeText?: true;
   id: number | null;
   key: string;
   x: number;
