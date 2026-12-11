@@ -7,7 +7,7 @@ import {
 } from '@/server/proxy/rustGateway';
 import { parseRustPair, readRustCookies, writeRustCookies } from './rustCookies';
 import { isHttpsRequest } from './setTokenCookies';
-import { finishRustSession, requestWithRustSession } from './rustSession';
+import { finishRustSession, requestWithRustSession, rustSessionResponse } from './rustSession';
 
 function authPostAllowed(request: Request): boolean {
   const site = request.headers.get('Sec-Fetch-Site');
@@ -115,15 +115,12 @@ export async function rustAuthResponse(
       : fetchRustUser,
   );
 
-  const { upstream } = session;
-  const headers = new Headers({ 'Cache-Control': 'no-store' });
-  for (const header of ['Content-Type', 'Retry-After']) {
-    const value = upstream.headers.get(header);
-    if (value) headers.set(header, value);
+  if (endpoint === 'refresh' && session.upstream.ok) {
+    const response = new NextResponse(null, {
+      status: 204,
+      headers: { 'Cache-Control': 'no-store' },
+    });
+    return finishRustSession(request, response, session);
   }
-  const response =
-    endpoint === 'refresh' && upstream.ok
-      ? new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } })
-      : new NextResponse(upstream.body, { status: upstream.status, headers });
-  return finishRustSession(request, response, session);
+  return rustSessionResponse(request, session);
 }

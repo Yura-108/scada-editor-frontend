@@ -73,6 +73,21 @@ export async function requestWithRustSession(request: NextRequest, send: Authori
   }
 }
 
+/** Пропускаем тело и статус, включая problem+json, и записываем обновлённые cookie. */
+export function rustSessionResponse(
+  request: NextRequest,
+  session: Awaited<ReturnType<typeof requestWithRustSession>>,
+) {
+  const { upstream } = session;
+  const headers = new Headers({ 'Cache-Control': 'no-store' });
+  for (const header of ['Content-Type', 'Retry-After']) {
+    const value = upstream.headers.get(header);
+    if (value) headers.set(header, value);
+  }
+  const response = new NextResponse(upstream.body, { status: upstream.status, headers });
+  return finishRustSession(request, response, session);
+}
+
 export function finishRustSession(
   request: NextRequest,
   response: NextResponse,

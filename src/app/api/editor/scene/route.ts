@@ -1,6 +1,7 @@
-import {NextRequest, NextResponse} from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { backendErrorResponse } from '@/server/proxy/backendProxy';
-import {protectedRoute} from "@/server/auth/protected";
+import { proxyRustRead } from '@/server/proxy/rustReadProxy';
+import { protectedRoute } from '@/server/auth/protected';
 
 const BACKEND_URL = process.env.BACKEND_URL_EDITOR || 'http://localhost:8080';
 
@@ -14,47 +15,52 @@ function parseProjectId(searchParams: URLSearchParams): number | null {
   return projectId;
 }
 
-export const GET = protectedRoute(async (req: NextRequest, {token}) => {
-  const projectId = parseProjectId(req.nextUrl.searchParams);
-
-  if (projectId === null) {
-    return NextResponse.json(
-      {error: "Параметр project_id обязателен и должен быть целым числом (int64)"},
-      {status: 400}
-    );
-  }
-  const response = await fetch(
-    `${BACKEND_URL}/api/editor/components/scenes?projectId=${projectId}`,
-    {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-    }
+function invalidProjectId() {
+  return NextResponse.json(
+    { error: 'Параметр project_id обязателен и должен быть целым числом (int64)' },
+    { status: 400 },
   );
+}
 
-  if (!response.ok) return backendErrorResponse(response);
+export const GET = protectedRoute(
+  async (req: NextRequest, { token }) => {
+    const projectId = parseProjectId(req.nextUrl.searchParams);
+    if (projectId === null) return invalidProjectId();
+    const response = await fetch(
+      `${BACKEND_URL}/api/editor/components/scenes?projectId=${projectId}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      },
+    );
 
-  const data = await response.json().catch(() => null);
+    if (!response.ok) return backendErrorResponse(response);
 
-  return NextResponse.json(data);
-});
+    const data = await response.json().catch(() => null);
 
-export const POST = protectedRoute(async (req: NextRequest, {token}) => {
+    return NextResponse.json(data);
+  },
+  async (request) => {
+    const projectId = parseProjectId(request.nextUrl.searchParams);
+    if (projectId === null || projectId < 1) return invalidProjectId();
+    return proxyRustRead(request, `/editor/projects/${projectId}/scenes`);
+  },
+);
+
+export const POST = protectedRoute(async (req: NextRequest, { token }) => {
   const scenePayload = await req.json();
 
   if (!scenePayload?.name) {
-    return NextResponse.json(
-      {error: "Недопустимое название схемы"},
-      {status: 400}
-    );
+    return NextResponse.json({ error: 'Недопустимое название схемы' }, { status: 400 });
   }
 
   const projectId = scenePayload.project_id ?? scenePayload.projectId;
   const body = {
     name: scenePayload.name,
-    ...(projectId != null ? {project_id: Number(projectId)} : {}),
+    ...(projectId != null ? { project_id: Number(projectId) } : {}),
   };
 
   const response = await fetch(`${BACKEND_URL}/api/editor/components/scene`, {
@@ -73,5 +79,5 @@ export const POST = protectedRoute(async (req: NextRequest, {token}) => {
 
   const scene = await response.json().catch(() => null);
 
-  return NextResponse.json(scene, {status: 201});
+  return NextResponse.json(scene, { status: 201 });
 });
