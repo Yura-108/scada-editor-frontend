@@ -2,9 +2,6 @@ import React, { useRef } from 'react';
 import { ListOrdered } from 'lucide-react';
 import { SceneTabs } from '../scene-tabs/SceneTabs';
 import { EditorPanel } from './EditorPanel';
-import SaveConflictDialog from '../versions/SaveConflictDialog';
-import StaleVersionBanner from '../versions/StaleVersionBanner';
-import AutosaveErrorBanner from '../versions/AutosaveErrorBanner';
 import { RecipesPanel } from '../recipes/RecipesPanel';
 import { useCurrentProjectGrant } from '@/core/access';
 import { PageFrame } from '@/shared/ui/page/PageFrame';
@@ -91,16 +88,7 @@ export function WorkSpace() {
       >
         {/* Центральная область (Холст). Занимает 100% места, находится под панелями */}
         <div className="absolute inset-0 flex flex-col z-canvas">
-          {showEditorPanels &&
-            (isRustDraft ? (
-              <>
-                <StaleVersionBanner />
-                <AutosaveErrorBanner />
-                <SaveConflictDialog />
-              </>
-            ) : (
-              <ToolsPanel />
-            ))}
+          {showEditorPanels && <ToolsPanel />}
 
           {/* Полоса вкладок — общий компонент с монитором (SceneTabs).
               Отступы обязательны: боковые панели — absolute z-panel поверх main (z-canvas), без

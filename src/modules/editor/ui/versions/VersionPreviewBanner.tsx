@@ -19,7 +19,8 @@ import { formatVersionTime, VERSION_KIND_LABEL } from './formatVersion';
  */
 export default function VersionPreviewBanner() {
   // Восстановление пишет новую версию — только с правом правки проекта.
-  const canWrite = useCurrentProjectGrant().edit;
+  const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
+  const canRestore = useCurrentProjectGrant().edit && !isRustDraft;
   const { versionPreview, exitVersionPreview, restoreVersion } = useEditorStore(
     useShallow((s) => ({
       versionPreview: s.versionPreview,
@@ -65,7 +66,7 @@ export default function VersionPreviewBanner() {
             {/* Без известного номера восстанавливать нечего: `at` возвращает содержимое,
               но не говорит, какая это версия. Показывать кнопку, которая не знает, что
               восстановит, хуже, чем не показывать её вовсе. */}
-            {versionNo != null && canWrite && (
+            {versionNo != null && canRestore && (
               <Button
                 size="sm"
                 onClick={() => {

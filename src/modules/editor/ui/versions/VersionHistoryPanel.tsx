@@ -20,6 +20,8 @@ import { fieldLabelSmClass } from '@/shared/ui/field/fieldStyles';
 
 /** Кроме MANUAL показываем автосохранения и восстановления — по переключателю. */
 const ALL_KINDS: VersionKind[] = ['MANUAL', 'AUTOSAVE', 'RESTORE'];
+const RUST_KINDS: VersionKind[] = [...ALL_KINDS, 'SYSTEM'];
+const MANUAL_KINDS: VersionKind[] = ['MANUAL'];
 
 /**
  * Панель «История версий».
@@ -45,6 +47,7 @@ export default function VersionHistoryPanel({
     isVersionsLoading,
     versionsExhausted,
     sceneVersion,
+    isSaving,
     loadVersions,
     previewVersion,
     restoreVersion,
@@ -52,6 +55,7 @@ export default function VersionHistoryPanel({
   } = useEditorStore(
     useShallow((s) => ({
       scene: s.scene,
+      isSaving: s.isSaving,
       versions: s.versions,
       isVersionsLoading: s.isVersionsLoading,
       versionsExhausted: s.versionsExhausted,
@@ -66,15 +70,17 @@ export default function VersionHistoryPanel({
   const [showAll, setShowAll] = useState(false);
   const [atTime, setAtTime] = useState('');
 
-  const kinds = showAll ? ALL_KINDS : (['MANUAL'] as VersionKind[]);
+  const rustScene = scene?.backend === 'rust' ? scene : null;
+  const canRestore = canWrite && !rustScene;
+  const kinds = showAll ? (rustScene ? RUST_KINDS : ALL_KINDS) : MANUAL_KINDS;
+  const sceneId = scene?.id;
 
   // Перезагружаем при открытии и при смене фильтра. Ключом служит id сцены:
   // открытая панель после переключения схемы обязана показать её историю, а не чужую.
   useEffect(() => {
-    if (!open || !scene?.id) return;
+    if (!open || !sceneId) return;
     void loadVersions({ kinds });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, scene?.id, showAll]);
+  }, [open, sceneId, kinds, loadVersions, rustScene]);
 
   if (!open) return null;
 
@@ -83,7 +89,7 @@ export default function VersionHistoryPanel({
     if (!last) return;
     // Курсор — время последней показанной строки, а не offset: история только
     // дописывается, и сохранение во время листания не сдвигает выдачу.
-    void loadVersions({ kinds, to: last.created_at, append: true });
+    void loadVersions({ kinds, to: rustScene ? undefined : last.created_at, append: true });
   };
 
   const handleRestore = async (versionNo: number) => {
@@ -127,33 +133,35 @@ export default function VersionHistoryPanel({
           className="text-xs text-muted-foreground"
           checked={showAll}
           onChange={(e) => setShowAll(e.target.checked)}
-          label="Показывать автосохранения и восстановления"
+          label={rustScene ? 'Показывать все версии' : 'Показывать автосохранения и восстановления'}
         />
 
-        <div className="space-y-1">
-          <label htmlFor="version-at-time" className={fieldLabelSmClass}>
-            Состояние на момент времени
-          </label>
-          <div className="flex gap-2">
-            <Input
-              id="version-at-time"
-              size="sm"
-              type="datetime-local"
-              value={atTime}
-              onChange={(e) => setAtTime(e.target.value)}
-              className="min-w-0 flex-1"
-            />
-            <Button size="sm" onClick={handleAt} disabled={!atTime}>
-              <Clock size={13} />
-              Открыть
-            </Button>
-          </div>
-          {/* История — это точки сохранения, а не непрерывная запись: обещать точность
+        {!rustScene && (
+          <div className="space-y-1">
+            <label htmlFor="version-at-time" className={fieldLabelSmClass}>
+              Состояние на момент времени
+            </label>
+            <div className="flex gap-2">
+              <Input
+                id="version-at-time"
+                size="sm"
+                type="datetime-local"
+                value={atTime}
+                onChange={(e) => setAtTime(e.target.value)}
+                className="min-w-0 flex-1"
+              />
+              <Button size="sm" onClick={handleAt} disabled={!atTime}>
+                <Clock size={13} />
+                Открыть
+              </Button>
+            </div>
+            {/* История — это точки сохранения, а не непрерывная запись: обещать точность
               до минуты нельзя, и лучше сказать об этом прямо, чем удивить потом. */}
-          <p className="text-[11px] leading-tight text-muted-foreground">
-            Вернётся ближайшее сохранение не позже указанного времени.
-          </p>
-        </div>
+            <p className="text-[11px] leading-tight text-muted-foreground">
+              Вернётся ближайшее сохранение не позже указанного времени.
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -190,6 +198,7 @@ export default function VersionHistoryPanel({
               <div className="mt-1.5 flex gap-2">
                 <button
                   type="button"
+                  disabled={!!rustScene && isSaving}
                   onClick={() => {
                     void previewVersion(v.version_no);
                   }}
@@ -199,7 +208,7 @@ export default function VersionHistoryPanel({
                   <Eye size={12} />
                   Посмотреть
                 </button>
-                {canWrite && (
+                {canRestore && (
                   <button
                     type="button"
                     onClick={() => {

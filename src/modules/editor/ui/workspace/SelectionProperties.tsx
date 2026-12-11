@@ -32,8 +32,6 @@ export function SelectionProperties() {
     [selectedIds, elements],
   );
 
-  if (isRustDraft) return <RustDraftProperties />;
-
   if (isVersionPreview) {
     /* Холст в режиме просмотра readOnly, но выделить элемент можно из «Слоёв»,
        а панель свойств пишет в стор напрямую. Правки ушли бы в СТАРУЮ версию и
@@ -48,6 +46,8 @@ export function SelectionProperties() {
       </div>
     );
   }
+
+  if (isRustDraft) return <RustDraftProperties />;
 
   if (selectedElement && selectedIds.length === 1)
     return <PropertiesPanel element={selectedElement} />;

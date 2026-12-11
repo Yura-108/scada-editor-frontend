@@ -106,6 +106,8 @@ interface EditorSession {
 
   /** Номер последнего вызова `loadScene` — см. проверку устаревших ответов там. */
   sceneLoadSeq: number;
+  /** Последняя попытка открыть версию Rust. Выход из просмотра отменяет ожидающий ответ. */
+  rustVersionPreviewSeq: number;
   /** Схема, для которой первое открытие редактора начинает работу со 100%. */
   newSceneCameraId: number | null;
 }
@@ -120,5 +122,6 @@ export const editorSession: EditorSession = {
   draftStash: null,
   versionPreviewStash: null,
   sceneLoadSeq: 0,
+  rustVersionPreviewSeq: 0,
   newSceneCameraId: null,
 };

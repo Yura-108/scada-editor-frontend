@@ -312,7 +312,9 @@ export const createProjectsSlice = (set: EditorSet, get: () => EditorState): Pro
       // просмотр версии после смены проекта бессмысленны и опасны.
       sceneVersion: null,
       versions: [],
+      isVersionsLoading: false,
       versionsExhausted: false,
+      rustVersionCursor: null,
       saveConflict: null,
       staleBaseVersion: null,
       autosaveError: null,

@@ -10,11 +10,17 @@ import { TooltipBtn } from './TooltipBtn';
 interface HistoryButtonsProps {
   canEdit: boolean;
   canWrite: boolean;
+  historyOnly?: boolean;
   onToggleHistory: () => void;
 }
 
 /** Отмена и повтор, история версий, откат к сохранению и выпуски проекта. */
-export function HistoryButtons({ canEdit, canWrite, onToggleHistory }: HistoryButtonsProps) {
+export function HistoryButtons({
+  canEdit,
+  canWrite,
+  historyOnly,
+  onToggleHistory,
+}: HistoryButtonsProps) {
   const { scene, currentProject, versionPreview, sceneVersion } = useEditorStore(
     useShallow((s) => ({
       scene: s.scene,
@@ -26,6 +32,16 @@ export function HistoryButtons({ canEdit, canWrite, onToggleHistory }: HistoryBu
   // Глубина стеков undo/redo — чтобы кнопки гасли, когда отменять нечего.
   const canUndo = useStore(useEditorStore.temporal, (s) => s.pastStates.length > 0);
   const canRedo = useStore(useEditorStore.temporal, (s) => s.futureStates.length > 0);
+
+  const historyButton = (
+    <TooltipBtn
+      icon={<History size={16} />}
+      label={sceneVersion != null ? `История версий (текущая ${sceneVersion})` : 'История версий'}
+      onClick={onToggleHistory}
+      disabled={!scene}
+    />
+  );
+  if (historyOnly) return historyButton;
 
   return (
     <>
@@ -47,12 +63,7 @@ export function HistoryButtons({ canEdit, canWrite, onToggleHistory }: HistoryBu
       {/* Отмена выше — клиентская и по действиям (zundo, в памяти). Здесь другое:
           сохранённые на сервере версии схемы, с автором и временем. Обе кнопки
           доступны и в режиме просмотра версии — из него надо уметь выйти в историю. */}
-      <TooltipBtn
-        icon={<History size={16} />}
-        label={sceneVersion != null ? `История версий (текущая ${sceneVersion})` : 'История версий'}
-        onClick={onToggleHistory}
-        disabled={!scene}
-      />
+      {historyButton}
       {canWrite && (
         <TooltipBtn
           icon={<RotateCcw size={16} />}

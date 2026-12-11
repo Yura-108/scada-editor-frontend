@@ -25,6 +25,8 @@ export const emptyDocument = (): Partial<EditorState> => ({
 export const noVersions = (): Partial<EditorState> => ({
   sceneVersion: null,
   versions: [],
+  isVersionsLoading: false,
+  rustVersionCursor: null,
   versionsExhausted: false,
   saveConflict: null,
   staleBaseVersion: null,

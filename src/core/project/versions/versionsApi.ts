@@ -2,10 +2,15 @@ import type {
   RawRestoreResponse,
   RestoreSceneResponse,
   VersionDocType,
+  VersionKind,
   VersionListQuery,
   VersionSummary,
 } from '../types/editorVersion.types';
 import { rootComponentsOf } from './documentComponents';
+import { readRustScene } from '../scenes/rustScene';
+import type { VersionInfo } from '@/shared/contracts/rust/VersionInfo';
+import type { VersionKind as RustVersionKind } from '@/shared/contracts/rust/VersionKind';
+import type { VersionList } from '@/shared/contracts/rust/VersionList';
 
 /**
  * Клиент истории версий документа (сцены и шаблоны) — тонкая обёртка над нашими
@@ -23,6 +28,7 @@ const failure = async (res: Response, fallback: string): Promise<Error> => {
   try {
     const parsed = JSON.parse(text);
     if (typeof parsed?.message === 'string' && parsed.message) return new Error(parsed.message);
+    if (typeof parsed?.detail === 'string' && parsed.detail) return new Error(parsed.detail);
   } catch {
     // не JSON — покажем как есть
   }
@@ -120,3 +126,68 @@ export const fetchCurrentVersion = async (
   const list = await fetchVersions(docType, id, { limit: 1 });
   return list[0]?.version_no ?? null;
 };
+
+// Rust передаёт страницу и следующий курсор отдельно от строк истории.
+const rustKinds = {
+  manual: 'MANUAL',
+  autosave: 'AUTOSAVE',
+  restore: 'RESTORE',
+  system: 'SYSTEM',
+} as const satisfies Record<RustVersionKind, VersionKind>;
+
+function readRustVersion(version: VersionInfo | null | undefined): VersionSummary {
+  if (
+    !version ||
+    !Number.isSafeInteger(version.versionNo) ||
+    version.versionNo < 1 ||
+    !Object.hasOwn(rustKinds, version.kind) ||
+    typeof version.createdAt !== 'string'
+  ) {
+    throw new Error('Шлюз вернул некорректную запись истории Rust');
+  }
+  return {
+    version_no: version.versionNo,
+    kind: rustKinds[version.kind],
+    created_at: version.createdAt,
+    user_name: version.author ?? '',
+    restored_from: version.restoredFrom,
+    comment: version.comment,
+  };
+}
+
+export async function fetchRustSceneVersions(
+  projectId: number,
+  sceneId: number,
+  {
+    kinds,
+    limit,
+    beforeVersion,
+  }: Pick<VersionListQuery, 'kinds' | 'limit'> & { beforeVersion?: number },
+) {
+  const params = new URLSearchParams({ project_id: String(projectId) });
+  if (limit != null) params.set('limit', String(limit));
+  if (beforeVersion != null) params.set('beforeVersion', String(beforeVersion));
+  for (const kind of kinds ?? []) params.append('kind', kind.toLowerCase());
+
+  const response = await fetch(`${base('scenes', sceneId)}/versions?${params}`);
+  if (!response.ok) throw await failure(response, 'Не удалось загрузить историю версий');
+  const data: VersionList | null = await response.json().catch(() => null);
+  if (!Array.isArray(data?.items)) throw new Error('Шлюз вернул некорректный список версий Rust');
+  const versions = data.items.map(readRustVersion);
+  const cursor = data.nextBeforeVersion;
+  if (cursor !== undefined && (cursor <= 1 || cursor !== versions.at(-1)?.version_no)) {
+    throw new Error('Шлюз вернул некорректный курсор истории Rust');
+  }
+  return { versions, nextBeforeVersion: cursor ?? null };
+}
+
+export async function fetchRustSceneVersion(projectId: number, sceneId: number, versionNo: number) {
+  const params = new URLSearchParams({ project_id: String(projectId) });
+  const response = await fetch(`${base('scenes', sceneId)}/versions/${versionNo}?${params}`);
+  if (!response.ok) throw await failure(response, 'Не удалось загрузить версию');
+  const data: { version?: VersionInfo } | null = await response.json().catch(() => null);
+  const summary = readRustVersion(data?.version);
+  if (summary.version_no !== versionNo) throw new Error('Шлюз вернул другую версию сцены');
+  const { elements } = await readRustScene(data, projectId, sceneId);
+  return { elements, summary };
+}

@@ -7,6 +7,7 @@ export const VERSION_KIND_LABEL: Record<VersionKind, string> = {
   MANUAL: 'Сохранение',
   AUTOSAVE: 'Автосохранение',
   RESTORE: 'Восстановление',
+  SYSTEM: 'Системная версия',
 };
 
 /** Тон значка вида версии: ручное сохранение — успех, восстановление — предупреждение. */
@@ -14,6 +15,7 @@ export const VERSION_KIND_TONE: Record<VersionKind, Tone> = {
   MANUAL: 'success',
   AUTOSAVE: 'neutral',
   RESTORE: 'warning',
+  SYSTEM: 'neutral',
 };
 
 export const CONFLICT_KIND_LABEL: Record<ConflictKind, string> = {

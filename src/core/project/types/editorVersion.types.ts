@@ -12,7 +12,7 @@
 export type SaveKind = 'MANUAL' | 'AUTOSAVE';
 
 /** Виды версий в истории: сохранения плюс восстановление (оно дописывает историю, а не отматывает). */
-export type VersionKind = SaveKind | 'RESTORE';
+export type VersionKind = SaveKind | 'RESTORE' | 'SYSTEM';
 
 /** Вид документа в пути новых эндпоинтов. Наш BFF ходит по /api/editor/history/{docType}/… */
 export type VersionDocType =
