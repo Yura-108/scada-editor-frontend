@@ -9,13 +9,19 @@
 
 /** Ручное сохранение или автоматическое по таймеру.
  *  Различать обязательно: автосейв раз в 10 минут не должен попадать в «отменить последнее». */
-export type SaveKind = "MANUAL" | "AUTOSAVE";
+export type SaveKind = 'MANUAL' | 'AUTOSAVE';
 
 /** Виды версий в истории: сохранения плюс восстановление (оно дописывает историю, а не отматывает). */
-export type VersionKind = SaveKind | "RESTORE";
+export type VersionKind = SaveKind | 'RESTORE';
 
 /** Вид документа в пути новых эндпоинтов. Наш BFF ходит по /api/editor/history/{docType}/… */
-export type VersionDocType = "scenes" | "templates" | "automation" | "data" | "projects" | "recipes";
+export type VersionDocType =
+  | 'scenes'
+  | 'templates'
+  | 'automation'
+  | 'data'
+  | 'projects'
+  | 'recipes';
 
 /** Строка списка версий. `restored_from` есть только у kind === "RESTORE". */
 export type VersionSummary = {
@@ -47,12 +53,14 @@ export type MergeReport = {
   changes: MergeChange[];
 };
 
-export type ConflictKind = "BOTH_MODIFIED" | "DELETED_BY_THEM" | "DELETED_BY_YOU" | "BOTH_ADDED";
+export type ConflictKind = 'BOTH_MODIFIED' | 'DELETED_BY_THEM' | 'DELETED_BY_YOU' | 'BOTH_ADDED';
 
 export type ConflictEntry = {
   kind: ConflictKind;
   entity: string;
   path: string;
+  /** Подпись сущности в Rust. `path` в этом случае — указатель JSON. */
+  label?: string;
   base?: string;
   yours?: string;
   theirs?: string;
@@ -70,10 +78,12 @@ export type ConflictEntry = {
  * `conflicts` — не особый случай, а «расхождений не перечислено».
  */
 export type SaveConflict = {
-  error: "version_mismatch" | "merge_conflict" | string;
+  error: 'version_mismatch' | 'merge_conflict' | string;
   base_version: number | null;
   current_version: number | null;
   conflicts?: ConflictEntry[];
+  /** Список конфликтов Rust неполон либо версию для записи нельзя подтвердить. */
+  incomplete?: true;
 };
 
 /** Ошибка сохранения из-за расхождения версий. Отличается от обычной ошибки тем,
@@ -82,17 +92,15 @@ export class SaveConflictError extends Error {
   readonly conflict: SaveConflict;
 
   constructor(conflict: SaveConflict) {
-    super("Документ изменён другим пользователем");
-    this.name = "SaveConflictError";
+    super('Документ изменён другим пользователем');
+    this.name = 'SaveConflictError';
     this.conflict = conflict;
   }
 }
 
 /** `true`, если тело ответа похоже на 409-конверт версий. */
 export const isSaveConflictBody = (body: unknown): body is SaveConflict =>
-  typeof body === "object" &&
-  body !== null &&
-  ("current_version" in body || "conflicts" in body);
+  typeof body === 'object' && body !== null && ('current_version' in body || 'conflicts' in body);
 
 /**
  * Ответ сохранения сцены. `version_no` надо запомнить и прислать в `based_on_version`
