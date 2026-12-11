@@ -1,4 +1,5 @@
 import type { SceneType } from '@/core/scene';
+import type { SceneList } from '@/shared/contracts/rust/SceneList';
 // переедут в core/scene вместе с остальным lib (шаг 8)
 import { releaseVersionOf, type SceneSource } from '@/core/project';
 
@@ -11,6 +12,17 @@ export type SceneListResult =
   | { kind: 'list'; list: SceneListItem[]; releaseVersion: number | null }
   /** 409 у выпуска: показ схем сейчас недоступен. */
   | { kind: 'releaseUnavailable' };
+
+function rustDraftScenes(body: unknown): SceneListItem[] {
+  const items = (body as Partial<SceneList> | null)?.items;
+  if (!Array.isArray(items)) return [];
+
+  return items.flatMap((scene) =>
+    scene && Number.isSafeInteger(scene.id) && scene.id > 0 && typeof scene.name === 'string'
+      ? [{ id: scene.id, name: scene.name }]
+      : [],
+  );
+}
 
 /**
  * Список сцен проекта. Монитор (`release`) берёт схемы prod-выпуска, редактор (`draft`) —
@@ -36,7 +48,7 @@ export async function requestSceneList(
   const json = await res.json();
   return {
     kind: 'list',
-    list: Array.isArray(json) ? json : [],
+    list: Array.isArray(json) ? json : source === 'draft' ? rustDraftScenes(json) : [],
     releaseVersion: source === 'release' ? releaseVersionOf(res) : null,
   };
 }

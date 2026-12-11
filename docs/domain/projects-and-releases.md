@@ -2,6 +2,12 @@
 
 > Перенесено из CLAUDE.md без изменений. Держите в актуальном состоянии при правках этой области.
 
+## Списки проектов и черновиков Rust
+
+Rust API возвращает проекты и черновики сцен в контейнере `{items}`. Клиентская нормализация
+списка проектов сохраняет права `view`, `operate`, `edit` и `level` из каждого проекта. Из списка
+черновиков для выбора схемы берутся `id` и `name`. Включение Rust-маршрутов в BFF выполняется отдельно.
+
 ## Project releases: the monitor shows prod, the editor edits the draft
 
 Contract: `docs/contract/2026-09-29-project-release-contract.md` (backend: `ProjectReleaseController`,
