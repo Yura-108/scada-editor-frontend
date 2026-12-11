@@ -9,7 +9,7 @@ import { parseRustPair, readRustCookies, writeRustCookies } from './rustCookies'
 import { isHttpsRequest } from './setTokenCookies';
 import { finishRustSession, requestWithRustSession, rustSessionResponse } from './rustSession';
 
-function authPostAllowed(request: Request): boolean {
+export function rustMutationAllowed(request: Request): boolean {
   const site = request.headers.get('Sec-Fetch-Site');
   if (site === 'cross-site' || site === 'same-site') return false;
   const origin = request.headers.get('Origin');
@@ -26,7 +26,7 @@ const crossOrigin = () =>
   );
 
 export async function rustLogin(request: Request): Promise<Response> {
-  if (!authPostAllowed(request)) return crossOrigin();
+  if (!rustMutationAllowed(request)) return crossOrigin();
   const contentType = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
   if (contentType !== 'application/json') {
     return Response.json({ message: 'Для входа нужен запрос JSON' }, { status: 415 });
@@ -75,7 +75,7 @@ export async function rustLogin(request: Request): Promise<Response> {
 }
 
 export async function rustLogout(request: NextRequest): Promise<Response> {
-  if (!authPostAllowed(request)) return crossOrigin();
+  if (!rustMutationAllowed(request)) return crossOrigin();
   const { refresh } = readRustCookies(request);
   if (refresh) {
     await fetchRust('/auth/logout', {
@@ -103,7 +103,7 @@ export async function rustAuthResponse(
   endpoint: 'me' | 'ws-ticket' | 'refresh',
 ): Promise<Response> {
   if (!rustGatewayEnabled()) return new NextResponse(null, { status: 404 });
-  if (request.method === 'POST' && !authPostAllowed(request)) return crossOrigin();
+  if (request.method === 'POST' && !rustMutationAllowed(request)) return crossOrigin();
   const session = await requestWithRustSession(
     request,
     endpoint === 'ws-ticket'

@@ -5,6 +5,7 @@ import { MultiPropertiesPanel } from '../properties-panel/MultiPropertiesPanel';
 import { ScenePropertiesPanel } from '../properties-panel/ScenePropertiesPanel';
 import { useEditorStore } from '../../model/editorStore';
 import { PropertiesPanel } from '../properties-panel';
+import { RustDraftProperties } from './RustDraftProperties';
 
 /**
  * Содержимое правой панели по выделению: один элемент, несколько, ничего (свойства сцены).
@@ -31,13 +32,7 @@ export function SelectionProperties() {
     [selectedIds, elements],
   );
 
-  if (isRustDraft) {
-    return (
-      <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
-        Схема Rust открыта для просмотра.
-      </div>
-    );
-  }
+  if (isRustDraft) return <RustDraftProperties />;
 
   if (isVersionPreview) {
     /* Холст в режиме просмотра readOnly, но выделить элемент можно из «Слоёв»,

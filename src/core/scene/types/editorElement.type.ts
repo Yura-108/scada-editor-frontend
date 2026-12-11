@@ -1,6 +1,8 @@
 import { PropertyCreateDto } from './tags.types';
 import { BindingDto, ElementEvents, TagBinding } from './binding.types';
 
+import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
+
 export type SceneType = {
   id: number;
   name: string;
@@ -11,6 +13,7 @@ export type SceneType = {
   version: number;
   project_id?: number;
   backend?: 'rust';
+  rustDocument?: SceneDocument;
 };
 
 // export type Overrides = {
@@ -149,6 +152,8 @@ export type ComponentCreateDto = {
 };
 // Базовый интерфейс для всех элементов на холсте (листья + группы)
 export interface BaseCanvasElement {
+  /** Ключи редактируемой фигуры в исходном документе Rust. */
+  rustShape?: { component: string; shape: string };
   /** У фигур Rust надпись берётся только из text. */
   explicitShapeText?: true;
   id: number | null;

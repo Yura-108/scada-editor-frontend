@@ -61,6 +61,7 @@ export async function readRustScene(
       name: document.name,
       version: version.versionNo,
       backend: 'rust',
+      rustDocument: document,
       type: 'scene',
       parent_key: null,
       image: null,

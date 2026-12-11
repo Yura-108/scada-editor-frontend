@@ -1,5 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { protectedRoute } from '@/server/auth/protected';
+import { rustMutationAllowed } from '@/server/auth/rustAuthRoutes';
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
+import { readRustSaveBody } from '@/server/proxy/rustSaveBody';
 import { backendErrorResponse } from '@/server/proxy/backendProxy';
 import { badPath, parseId } from '@/server/proxy/editorHistoryProxy';
 import { proxyRustScene } from '@/server/proxy/rustSceneProxy';
@@ -66,3 +69,21 @@ export const GET = protectedRoute(
     return proxyRustScene(request, projectId, id);
   },
 );
+
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<Response> {
+  if (!rustGatewayEnabled()) return new NextResponse(null, { status: 405 });
+  if (!rustMutationAllowed(request)) {
+    return NextResponse.json({ message: 'Запрос с другого сайта запрещён' }, { status: 403 });
+  }
+
+  const id = parseId((await params).id);
+  if (id === null || id < 1) return badPath('Неверный id схемы');
+  const projectId = parseProjectId(request.nextUrl.searchParams);
+  if (projectId === null || projectId < 1) return invalidProjectId();
+
+  const body = await readRustSaveBody(request);
+  return typeof body === 'string' ? proxyRustScene(request, projectId, id, body) : body;
+}

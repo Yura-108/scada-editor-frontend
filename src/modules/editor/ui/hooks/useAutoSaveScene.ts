@@ -1,8 +1,15 @@
-import { useEffect } from "react";
-import { useEditorStore } from "../../model/editorStore";
-import { canWriteCurrentProject, hasUnsavedWork } from "../../model/editorStoreInternals";
+import { useEffect } from 'react';
+import { useEditorStore } from '../../model/editorStore';
+import { canEditRustDraft } from '../../model/saveRustDraft';
+import { canWriteCurrentProject, hasUnsavedWork } from '../../model/editorStoreInternals';
 
 const AUTOSAVE_INTERVAL_MS = 10 * 60_000;
+
+function canSaveDraft() {
+  return useEditorStore.getState().scene?.backend === 'rust'
+    ? canEditRustDraft()
+    : canWriteCurrentProject();
+}
 
 /**
  * Автосохранение сцены редактора **раз в 10 минут** (см. AUTOSAVE_INTERVAL_MS).
@@ -26,7 +33,7 @@ export function useAutoSaveScene(intervalMs: number = AUTOSAVE_INTERVAL_MS) {
       if (!isDirty || isSaving) return;
       if (!scene || !currentProject) return;
       // Только просмотр: писать некуда, правки остаются локальными.
-      if (!canWriteCurrentProject()) return;
+      if (!canSaveDraft()) return;
       // В режиме просмотра на холсте лежит СТАРАЯ версия. Автосейв сработал бы без
       // участия человека и записал бы её поверх текущей сцены — молча потеряв работу.
       // В exportScene стоит такая же проверка; здесь она экономит лишний вызов.
@@ -35,7 +42,7 @@ export function useAutoSaveScene(intervalMs: number = AUTOSAVE_INTERVAL_MS) {
       const belongsToProject = scene.project_id == null || scene.project_id === currentProject.id;
       if (!belongsToProject) return;
 
-      void state.exportScene({ silent: true, keepView: true, kind: "AUTOSAVE" });
+      void state.exportScene({ silent: true, keepView: true, kind: 'AUTOSAVE' });
     }, intervalMs);
 
     return () => clearInterval(timer);
@@ -56,14 +63,14 @@ export function useWarnOnUnsavedChanges() {
     const handler = (e: BeforeUnloadEvent) => {
       if (!hasUnsavedWork()) return;
       // В режиме просмотра правки и не могли сохраниться — предупреждать не о чем.
-      if (!canWriteCurrentProject()) return;
+      if (!canSaveDraft()) return;
       // Современные браузеры показывают собственный текст; важен сам факт
       // preventDefault + установки returnValue.
       e.preventDefault();
-      e.returnValue = "";
+      e.returnValue = '';
     };
 
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
   }, []);
 }

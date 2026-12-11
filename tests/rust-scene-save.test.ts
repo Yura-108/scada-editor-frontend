@@ -1,0 +1,175 @@
+import { NextRequest } from 'next/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PUT } from '@/app/api/editor/scene/[id]/route';
+import { applyRustPositionEdits, collectRustPositionEdits, renderRustScene } from '@/core/scene';
+import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
+import { requestSaveRustScene } from '@/modules/editor/api/saveRustScene';
+
+const scene: SceneDocument = {
+  v: 1,
+  name: 'Линия',
+  params: [],
+  canvas: { w: 800, h: 600, background: '#ff00bb' },
+  root: {
+    key: 'root',
+    name: 'Корень',
+    place: { x: 0, y: 0, w: 800, h: 600 },
+    children: [],
+    links: [],
+    properties: [],
+    internalTags: [],
+    reactions: [],
+    gestures: [],
+    bindings: [],
+    actions: [{ key: 'action', name: 'Стоп', script: 'return', level: 2, inMenu: true, args: [] }],
+    initialFrame: 'frame',
+    frames: [{ key: 'frame', name: 'Стоп', overrides: [{ shape: 'target', props: { x: 40 } }] }],
+    drawing: [
+      { key: 'group', kind: 'group', props: { x: 10, y: 20 } },
+      {
+        key: 'target',
+        kind: 'rectangle',
+        parent: 'group',
+        props: { x: 25, y: 50, color: '#222211' },
+      },
+    ],
+  },
+};
+
+const version = { versionNo: 7, kind: 'manual', createdAt: '2026-12-08T10:00:00Z' };
+const doc = { document: scene, basedOnVersion: 6, saveKind: 'manual' } as const;
+
+async function editsFromDocument() {
+  const elements = await renderRustScene(scene, 70, () => {
+    throw new Error('Шаблон не ожидался');
+  });
+  const next = elements.map((el) =>
+    el.rustShape?.shape === 'target' ? { ...el, x: 33, y: 38 } : el,
+  );
+  return collectRustPositionEdits(scene, elements, next);
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('координаты черновика Rust', () => {
+  it.each(['insert', 'remove', 'style'] as const)(
+    'отклоняет неподдерживаемую правку %s вместе с координатами',
+    async (kind) => {
+      const source = await renderRustScene(scene, 70, () => {
+        throw new Error('Шаблон не ожидался');
+      });
+      const target = source.find((el) => el.rustShape?.shape === 'target')!;
+      const changed = source.map((el) => (el === target ? { ...el, x: el.x + 10 } : el));
+      if (kind === 'insert') changed.push({ ...target, key: 'other' });
+      if (kind === 'remove') changed.splice(source.indexOf(target), 1);
+      if (kind === 'style')
+        changed[source.indexOf(target)] = { ...changed[source.indexOf(target)], bg: '#fff' };
+      expect(() => collectRustPositionEdits(scene, source, changed)).toThrow(
+        'Локальные правки остались на холсте',
+      );
+    },
+  );
+  it('пишет X начального кадра и базовый Y, сохраняя исходные данные', async () => {
+    const edits = await editsFromDocument();
+    const next = applyRustPositionEdits(scene, edits);
+    const expected = structuredClone(scene);
+    expected.root.frames[0].overrides[0].props.x = 43;
+    expected.root.drawing[1].props.y = 58;
+    expect(next).toEqual(expected);
+    expect(scene.root.drawing[1].props.y).toBe(50);
+  });
+
+  it('оставляет параллельные правки и не воскрешает удалённую фигуру', async () => {
+    const edits = await editsFromDocument();
+    const latest = structuredClone(scene);
+    latest.root.drawing[1].props.color = '#aaddff';
+    expect(applyRustPositionEdits(latest, edits).root.drawing[1].props.color).toBe('#aaddff');
+    latest.root.drawing.pop();
+    expect(() => applyRustPositionEdits(latest, edits)).toThrow('нет изменённой фигуры');
+  });
+});
+
+describe('сохранение через BFF', () => {
+  const mockGateway = () => {
+    vi.stubEnv('RUST_GATEWAY_URL', 'https://rust.test');
+    const fetchGateway = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetchGateway);
+    return fetchGateway;
+  };
+  const save = (extra: Record<string, string> = {}) =>
+    PUT(
+      new NextRequest('https://frontend.test/api/editor/scene/70?project_id=7', {
+        method: 'PUT',
+        body: JSON.stringify(doc),
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: 'rust_access_token=opaque',
+          ...extra,
+        },
+      }),
+      { params: Promise.resolve({ id: '70' }) },
+    );
+
+  it('передаёт конверт и версию в PUT Rust gateway и возвращает его документ', async () => {
+    const fetchGateway = mockGateway();
+    const saved = { document: scene, version, unchanged: false };
+    fetchGateway
+      .mockResolvedValueOnce(Response.json({ items: [{ id: 70 }] }))
+      .mockResolvedValueOnce(Response.json(saved));
+    const response = await save();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(saved);
+    expect(fetchGateway.mock.calls[1]).toEqual([
+      'https://rust.test/api/v1/editor/scenes/70',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify(doc) }),
+    ]);
+  });
+
+  it('не передаёт неизвестный проект, запрос другого origin и слишком большое тело', async () => {
+    const fetchGateway = mockGateway();
+    expect((await save({ Origin: 'https://elsewhere.test' })).status).toBe(403);
+    expect((await save({ 'Content-Length': '16777217' })).status).toBe(413);
+    expect(fetchGateway).not.toHaveBeenCalled();
+    fetchGateway.mockResolvedValueOnce(Response.json({ items: [] }));
+    expect((await save()).status).toBe(404);
+    expect(fetchGateway).toHaveBeenCalledTimes(1);
+  });
+
+  it('сохраняет отказ Rust gateway с конфликтом версий', async () => {
+    const fetchGateway = mockGateway();
+    const conflict = { code: 'version_mismatch', baseVersion: 6, currentVersion: 7 };
+    fetchGateway
+      .mockResolvedValueOnce(Response.json({ items: [{ id: 70 }] }))
+      .mockResolvedValueOnce(
+        Response.json(conflict, {
+          status: 409,
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      );
+    const response = await save();
+    expect(response.status).toBe(409);
+    expect(response.headers.get('Content-Type')).toBe('application/problem+json');
+    expect(await response.json()).toEqual(conflict);
+  });
+});
+
+it('разбирает успешное слияние Rust и использует версию из ответа', async () => {
+  const fetchApi = vi.fn().mockResolvedValueOnce(
+    Response.json({
+      document: scene,
+      version,
+      unchanged: false,
+      merge: { baseVersion: 6, mergedWithVersion: 7, changes: [] },
+    }),
+  );
+  vi.stubGlobal('fetch', fetchApi);
+  const result = await requestSaveRustScene(70, 7, doc);
+  expect(result).toMatchObject({
+    entry: { version: 7, scene: { rustDocument: scene } },
+    merged: true,
+  });
+});

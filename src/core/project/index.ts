@@ -5,6 +5,7 @@ export * from './projects';
 export * from './openScene';
 export * from './projectMemory';
 export * from './scenes/sceneCache';
+export { readRustScene } from './scenes/rustScene';
 export * from './scenes/pinnedScenes';
 export * from './versions/versionsApi';
 export * from './versions/documentComponents';

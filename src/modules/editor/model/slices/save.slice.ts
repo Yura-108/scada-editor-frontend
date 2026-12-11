@@ -5,6 +5,7 @@ import { dropScene } from '@/core/project';
 import { buildSceneSaveComponents } from '../buildSceneSaveComponents';
 import { editorSession } from '../editorSession';
 import { checkBeforeSave } from '../saveGuards';
+import { saveRustDraft } from '../saveRustDraft';
 import { applySavedTree, withSaveLock } from '../saveFlow';
 import { requestSaveScene } from '../../api/saveScene';
 import { isDeletedServerComponent } from '../../lib/saveConflict';
@@ -87,6 +88,7 @@ export const createSaveSlice = (set: EditorSet, get: () => EditorState): SaveSli
   autosaveError: null,
 
   exportScene: async (opts) => {
+    if (get().scene?.backend === 'rust') return saveRustDraft(opts);
     // Без права правки на сервер не пишем: автосейв просто пропускает тик.
     if (!canWriteCurrentProject()) return opts?.silent ? false : refuseViewOnly();
     // Сериализуем все сохранения через общий замок (см. `saveInFlight`),
