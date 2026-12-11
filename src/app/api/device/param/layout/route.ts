@@ -1,10 +1,10 @@
-import {NextRequest, NextResponse} from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { backendErrorResponse } from '@/server/proxy/backendProxy';
-import {protectedRoute} from "@/server/auth/protected";
+import { protectedRoute } from '@/server/auth/protected';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
 
-export const GET = protectedRoute(async (req: NextRequest, {token}) => {
+export const GET = protectedRoute(async (req: NextRequest, { token }) => {
   const response = await fetch(`${BACKEND_URL}/api/channel/param/description`, {
     method: 'GET',
     headers: {

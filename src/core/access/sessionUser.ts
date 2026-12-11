@@ -1,4 +1,4 @@
-import {create} from "zustand";
+import { create } from 'zustand';
 
 /**
  * Кто вошёл: логин и флаг администратора из JWT (claim `admin`).
@@ -11,11 +11,11 @@ import {create} from "zustand";
 interface SessionUserState {
   login: string;
   admin: boolean;
-  setUser: (user: {login: string; admin: boolean}) => void;
+  setUser: (user: { login: string; admin: boolean }) => void;
 }
 
-export const useSessionUserStore = create<SessionUserState>(set => ({
-  login: "",
+export const useSessionUserStore = create<SessionUserState>((set) => ({
+  login: '',
   admin: false,
-  setUser: user => set(user),
+  setUser: (user) => set(user),
 }));

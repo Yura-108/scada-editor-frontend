@@ -1,7 +1,7 @@
-import { protectedRoute } from "@/server/auth/protected";
-import { backendErrorResponse } from "@/server/proxy/backendProxy";
-import { NextRequest, NextResponse } from "next/server";
-import {badPath, parsePathSegment} from "@/server/proxy/editorHistoryProxy";
+import { protectedRoute } from '@/server/auth/protected';
+import { backendErrorResponse } from '@/server/proxy/backendProxy';
+import { NextRequest, NextResponse } from 'next/server';
+import { badPath, parsePathSegment } from '@/server/proxy/editorHistoryProxy';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
 
@@ -15,7 +15,7 @@ export const POST = protectedRoute(async (_req: NextRequest, { token, params }) 
     const response = await fetch(`${BACKEND_URL}/api/channel/undo/batch/${batchId}`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${token}`,
+        Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
     });
@@ -25,13 +25,9 @@ export const POST = protectedRoute(async (_req: NextRequest, { token, params }) 
 
     const data = await response.json().catch(() => ({}));
     return NextResponse.json(data);
-
   } catch (error) {
     console.error('Route Error:', error);
     const message = error instanceof Error ? error.message : 'Internal Server Error';
-    return NextResponse.json(
-      { error: message },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 });
