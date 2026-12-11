@@ -1,4 +1,4 @@
-import type {EditorState} from "./editorStore";
+import type { EditorState } from './editorStore';
 
 /**
  * Повторяющиеся сбросы при смене документа. Функции, а не константы: каждый вызов даёт

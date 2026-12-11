@@ -1,17 +1,17 @@
-import React, {useState} from "react";
-import {useSceneFileImport} from "./hooks/useSceneFileImport";
-import {useToolbarAccess} from "./hooks/useToolbarAccess";
-import {ArrangeButtons} from "./ArrangeButtons";
-import {HistoryButtons} from "./HistoryButtons";
-import {SaveButton} from "./SaveButton";
-import {SceneButtons} from "./SceneButtons";
-import {ToolbarDivider} from "./TooltipBtn";
-import VersionHistoryPanel from "../versions/VersionHistoryPanel";
-import SaveConflictDialog from "../versions/SaveConflictDialog";
-import VersionPreviewBanner from "../versions/VersionPreviewBanner";
-import StaleVersionBanner from "../versions/StaleVersionBanner";
-import SceneChangedBanner from "../versions/SceneChangedBanner";
-import AutosaveErrorBanner from "../versions/AutosaveErrorBanner";
+import React, { useState } from 'react';
+import { useSceneFileImport } from './hooks/useSceneFileImport';
+import { useToolbarAccess } from './hooks/useToolbarAccess';
+import { ArrangeButtons } from './ArrangeButtons';
+import { HistoryButtons } from './HistoryButtons';
+import { SaveButton } from './SaveButton';
+import { SceneButtons } from './SceneButtons';
+import { ToolbarDivider } from './TooltipBtn';
+import VersionHistoryPanel from '../versions/VersionHistoryPanel';
+import SaveConflictDialog from '../versions/SaveConflictDialog';
+import VersionPreviewBanner from '../versions/VersionPreviewBanner';
+import StaleVersionBanner from '../versions/StaleVersionBanner';
+import SceneChangedBanner from '../versions/SceneChangedBanner';
+import AutosaveErrorBanner from '../versions/AutosaveErrorBanner';
 
 /**
  * Отступы тулбара от боковых панелей приходят CSS-переменными от WorkSpace
@@ -30,33 +30,40 @@ import AutosaveErrorBanner from "../versions/AutosaveErrorBanner";
  * Плашки над холстом стоят выше, на полосе вкладок, вторая строка их не задевает.
  */
 /** Группа кнопок переносится целиком; разделитель — в конце группы, а не в начале строки. */
-const group = "flex gap-1.5";
+const group = 'flex gap-1.5';
 
 export function ToolsPanel() {
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  const {sceneBelongsToProject, canEdit, canWrite, canSave} = useToolbarAccess();
-  const {importInputRef, handleImport, handleImportFile} = useSceneFileImport(sceneBelongsToProject);
+  const { sceneBelongsToProject, canEdit, canWrite, canSave } = useToolbarAccess();
+  const { importInputRef, handleImport, handleImportFile } =
+    useSceneFileImport(sceneBelongsToProject);
 
   return (
     <nav
       style={{
-        left: "var(--ws-left-m, 0px)",
-        right: "var(--ws-right-m, 0px)",
+        left: 'var(--ws-left-m, 0px)',
+        right: 'var(--ws-right-m, 0px)',
       }}
       className="fixed top-[calc(var(--app-header-h)+var(--page-header-h)+2.5rem)] z-toolbar flex justify-center px-4 py-2
                  transition-all duration-300 ease-in-out pointer-events-none"
     >
       {/* Сама панель (не обёртка во всю ширину) лежит поверх холста — «вписать» её обходит. */}
-      <div data-canvas-overlay="top" className="flex min-w-0 max-w-full flex-wrap justify-center gap-x-1.5 gap-y-1 p-1.5 bg-card dark:bg-card/50 backdrop-blur-xl border border-border rounded-2xl shadow-2xl pointer-events-auto">
-
+      <div
+        data-canvas-overlay="top"
+        className="flex min-w-0 max-w-full flex-wrap justify-center gap-x-1.5 gap-y-1 p-1.5 bg-card dark:bg-card/50 backdrop-blur-xl border border-border rounded-2xl shadow-2xl pointer-events-auto"
+      >
         <div className={group}>
           <SceneButtons canEdit={canEdit} onImport={handleImport} />
           <ToolbarDivider />
         </div>
 
         <div className={group}>
-          <HistoryButtons canEdit={canEdit} canWrite={canWrite} onToggleHistory={() => setHistoryOpen(v => !v)} />
+          <HistoryButtons
+            canEdit={canEdit}
+            canWrite={canWrite}
+            onToggleHistory={() => setHistoryOpen((v) => !v)}
+          />
           <ToolbarDivider />
         </div>
 
