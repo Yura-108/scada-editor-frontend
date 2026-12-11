@@ -161,7 +161,8 @@ export const createElementsSlice = (set: EditorSet, get: () => EditorState): Ele
     }));
   },
   addElementAt: (screenX, screenY, type, extraProps) => {
-    const { scene, currentProject } = get();
+    const { scene, currentProject, versionPreview } = get();
+    if (versionPreview || scene?.backend === 'rust') return;
     const rect = get().canvasRect;
     if (!rect) return;
 

@@ -46,7 +46,7 @@ over the canvas must carry the attribute too.
 - Canvas rendering is **Konva** (`react-konva`). `src/modules/editor/ui/canvas/Canvas.tsx` is a thin orchestrator (Stage + layers in `layers/`, click and menu logic in `hooks/`, monitor clicks in `hooks/useMonitorClicks.ts`); the actual rendering lives in `src/core/canvas/` (shared with the monitor) — `shapes/ShapeElement.tsx` (leaf shapes) and `GroupNode` in `shapes/CanvasNode.tsx` (recursive group/component, renders `[...composition, ...children]`), wired via an `EditorRenderContext` object (`core/canvas/types.ts`). Shapes read the scene through `useSceneView` (`core/scene/sceneView.ts`, the editor store binds itself), never `useEditorStore` directly. Stage interaction/pan/zoom/marquee is `src/modules/editor/ui/canvas/hooks/useStageInteractions.ts`; pure geometry helpers are in `src/core/scene/`.
 
 В документах Rust имя фигуры используется в списке слоёв. Надпись на холсте задаётся через `props.text`.
-В режиме просмотра холст блокирует вставку перетаскиванием.
+В черновике Rust и при просмотре сохранённой версии Java холст блокирует вставку из палитры по клику и перетаскиванием.
 
 ## Snapping (grid = 20)
 
