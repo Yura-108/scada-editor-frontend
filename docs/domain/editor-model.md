@@ -45,6 +45,9 @@ over the canvas must carry the attribute too.
 - Each element has `states` (`ComponentState[]`, e.g. "Нормальное"/"Авария"). State changes propagate across a component's subtree **by state name**. `currentComponentStateByElementKey` tracks the active state per element.
 - Canvas rendering is **Konva** (`react-konva`). `src/modules/editor/ui/canvas/Canvas.tsx` is a thin orchestrator (Stage + layers in `layers/`, click and menu logic in `hooks/`, monitor clicks in `hooks/useMonitorClicks.ts`); the actual rendering lives in `src/core/canvas/` (shared with the monitor) — `shapes/ShapeElement.tsx` (leaf shapes) and `GroupNode` in `shapes/CanvasNode.tsx` (recursive group/component, renders `[...composition, ...children]`), wired via an `EditorRenderContext` object (`core/canvas/types.ts`). Shapes read the scene through `useSceneView` (`core/scene/sceneView.ts`, the editor store binds itself), never `useEditorStore` directly. Stage interaction/pan/zoom/marquee is `src/modules/editor/ui/canvas/hooks/useStageInteractions.ts`; pure geometry helpers are in `src/core/scene/`.
 
+В документах Rust имя фигуры используется в списке слоёв. Надпись на холсте задаётся через `props.text`.
+В режиме просмотра холст блокирует вставку перетаскиванием.
+
 ## Snapping (grid = 20)
 
 `snap(v) = round(v/GRID)*GRID`, `GRID=20` (`src/core/scene/geometry/grid.ts`). **Snapping must happen in world coordinates.** Konva's `e.target.x()` is already parent-local/world (independent of camera pan/zoom), so `snap(e.target.x())` on drag is correct. Drops convert screen→world *before* snapping in `EditorClient.tsx` (`(localX - camera.x)/camera.zoom`). All group paddings are multiples of `GRID`, so grouping/move preserve alignment. When adding a new interaction that sets position/size, snap it.

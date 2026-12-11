@@ -54,6 +54,7 @@ function shapeElement(
     y: (props.y ?? 0) - (parentProps?.y ?? 0),
     type: shape.kind === 'progressBar' ? 'progress_bar' : shape.kind,
     label: shape.name,
+    explicitShapeText: true,
     // Название фигуры не является её надписью в модели Rust.
     text: resolveText(text, defaults) ?? '',
     rotate: props.rotate ?? rotation,

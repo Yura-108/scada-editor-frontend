@@ -154,6 +154,8 @@ export type ComponentCreateDto = {
 export interface BaseCanvasElement {
   /** Ключи редактируемой фигуры в исходном документе Rust. */
   rustShape?: { component: string; shape: string };
+  /** У фигур Rust надпись берётся только из text. */
+  explicitShapeText?: true;
   id: number | null;
   key: string;
   x: number;
