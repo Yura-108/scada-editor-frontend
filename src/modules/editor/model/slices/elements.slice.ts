@@ -1,16 +1,22 @@
-import {snap, GRID, isMetaElement, isSameSheet, resolveSheet, SHEET_MAX, SHEET_MIN} from "@/core/scene";
-import type {MonitorView} from "@/core/scene";
-import {DiagramElement, ElementType} from "@/core/scene";
-import {toast} from "sonner";
-import type {EditorState} from "../editorStore";
 import {
-  sceneBelongsToCurrentProject,
-} from "../editorStoreInternals";
-import {buildNewElement} from "../newElement";
-import {placeNewElement} from "../placeNewElement";
-import {applyVisualPatch} from "../visualPatch";
-import {removeElementsCascade} from "../removeElements";
-import {newMetaElement} from "../metaElement";
+  snap,
+  GRID,
+  isMetaElement,
+  isSameSheet,
+  resolveSheet,
+  SHEET_MAX,
+  SHEET_MIN,
+} from '@/core/scene';
+import type { MonitorView } from '@/core/scene';
+import { DiagramElement, ElementType } from '@/core/scene';
+import { toast } from 'sonner';
+import type { EditorState } from '../editorStore';
+import { sceneBelongsToCurrentProject } from '../editorStoreInternals';
+import { buildNewElement } from '../newElement';
+import { placeNewElement } from '../placeNewElement';
+import { applyVisualPatch } from '../visualPatch';
+import { removeElementsCascade } from '../removeElements';
+import { newMetaElement } from '../metaElement';
 
 /**
  * Зона «Элементы» документа стора редактора: сам массив `elements`, правка элемента и его
@@ -43,7 +49,12 @@ export interface ElementsSlice {
   updateElementVisual: (id: string, data: Partial<DiagramElement>) => void;
   /** Мульти-версия updateElementVisual: один шаг undo для всех ключей. */
   updateElementsVisual: (keys: string[], data: Partial<DiagramElement>) => void;
-  addElementAt: (x: number, y: number, type: ElementType, extraProps?: Record<string, unknown>) => void;
+  addElementAt: (
+    x: number,
+    y: number,
+    type: ElementType,
+    extraProps?: Record<string, unknown>,
+  ) => void;
   deleteSelectedElement: () => void;
 }
 
@@ -56,26 +67,28 @@ export const createElementsSlice = (set: EditorSet, get: () => EditorState): Ele
   connecting: null,
 
   setMonitorView: (view) => {
-    const {scene, currentProject, versionPreview} = get();
+    const { scene, currentProject, versionPreview } = get();
     // Просмотр версии — только для чтения; сцена чужого проекта — не наша.
     if (versionPreview || !sceneBelongsToCurrentProject(scene, currentProject)) return;
 
-    set(state => {
+    set((state) => {
       const meta = state.elements.find(isMetaElement);
       if (meta) {
-        const {monitorView: _old, ...rest} = meta as unknown as Record<string, unknown>;
+        const { monitorView: _old, ...rest } = meta as unknown as Record<string, unknown>;
         void _old;
-        const next = view ? {...rest, monitorView: view} : rest;
+        const next = view ? { ...rest, monitorView: view } : rest;
         return {
-          elements: state.elements.map(el => el.key === meta.key ? next as unknown as DiagramElement : el),
+          elements: state.elements.map((el) =>
+            el.key === meta.key ? (next as unknown as DiagramElement) : el,
+          ),
         };
       }
       if (!view) return {};
 
       // Служебного элемента ещё нет (лист по умолчанию) — заводим его тем же видом, что
       // и setSheet, но без блока `canvas`: лист остаётся по умолчанию.
-      const created = newMetaElement(scene?.id, {monitorView: view});
-      return {elements: [...state.elements, created]};
+      const created = newMetaElement(scene?.id, { monitorView: view });
+      return { elements: [...state.elements, created] };
     });
   },
 
@@ -88,70 +101,73 @@ export const createElementsSlice = (set: EditorSet, get: () => EditorState): Ele
    * round-trip. Приём не наш — так уже устроен `contur_meta` у CONTUR.
    */
   setSheet: (w, h) => {
-    const {scene, currentProject} = get();
+    const { scene, currentProject } = get();
     if (!sceneBelongsToCurrentProject(scene, currentProject)) return;
 
     const clamp = (v: number) => Math.min(SHEET_MAX, Math.max(SHEET_MIN, snap(v)));
-    const next = {w: clamp(w), h: clamp(h)};
+    const next = { w: clamp(w), h: clamp(h) };
     if (isSameSheet(resolveSheet(get().elements), next)) return;
 
-    set(state => {
+    set((state) => {
       const meta = state.elements.find(isMetaElement);
 
       if (meta) {
         return {
-          elements: state.elements.map(el => el.key === meta.key
-            ? {
-              ...el,
-              canvas: {
-                // Остальные поля блока (units/grid/scale/origin) — данные CONTUR,
-                // сохраняем как есть.
-                ...((el as unknown as Record<string, unknown>).canvas as object ?? {}),
-                width: next.w,
-                height: next.h,
-              },
-            } as unknown as DiagramElement
-            : el),
+          elements: state.elements.map((el) =>
+            el.key === meta.key
+              ? ({
+                  ...el,
+                  canvas: {
+                    // Остальные поля блока (units/grid/scale/origin) — данные CONTUR,
+                    // сохраняем как есть.
+                    ...(((el as unknown as Record<string, unknown>).canvas as object) ?? {}),
+                    width: next.w,
+                    height: next.h,
+                  },
+                } as unknown as DiagramElement)
+              : el,
+          ),
         };
       }
 
-      const created = newMetaElement(scene?.id, {canvas: {width: next.w, height: next.h, units: "px", grid: GRID}});
+      const created = newMetaElement(scene?.id, {
+        canvas: { width: next.w, height: next.h, units: 'px', grid: GRID },
+      });
 
-      return {elements: [...state.elements, created]};
+      return { elements: [...state.elements, created] };
     });
   },
   updateElementVisual: (key, updates) => get().updateElementsVisual([key], updates),
   // Мульти-версия: один set() (= один шаг undo) для всех ключей.
   updateElementsVisual: (keys, updates) => {
     if (!keys.length) return;
-    const {currentComponentStateByElementKey, editAllStates} = get();
+    const { currentComponentStateByElementKey, editAllStates } = get();
 
-    set(state => {
+    set((state) => {
       const next = applyVisualPatch(state.elements, keys, updates, {
         stateByKey: currentComponentStateByElementKey,
         editAllStates,
         sceneId: state.scene?.id,
       });
       // Ни один элемент не изменился — массив не трогаем (см. applyVisualPatch).
-      return next ? {elements: next} : {};
+      return next ? { elements: next } : {};
     });
   },
   updateElement: (key, updates) => {
-    set(state => ({
-      elements: state.elements.map(el =>
-        el.key === key
-          ? { ...el, ...updates } as DiagramElement
-          : el
-      )
+    set((state) => ({
+      elements: state.elements.map((el) =>
+        el.key === key ? ({ ...el, ...updates } as DiagramElement) : el,
+      ),
     }));
   },
   addElementAt: (screenX, screenY, type, extraProps) => {
-    const {scene, currentProject} = get();
+    const { scene, currentProject, versionPreview } = get();
+    if (versionPreview || scene?.backend === 'rust') return;
     const rect = get().canvasRect;
     if (!rect) return;
 
     if (!sceneBelongsToCurrentProject(scene, currentProject)) {
-      toast.error("Нельзя добавить элемент: схема не принадлежит выбранному проекту");
+      toast.error('Нельзя добавить элемент: схема не принадлежит выбранному проекту');
       return;
     }
 
@@ -160,15 +176,19 @@ export const createElementsSlice = (set: EditorSet, get: () => EditorState): Ele
 
     // Элемент строится в мировых координатах в корне сцены; в открытый контейнер его
     // переносит placeNewElement.
-    const {activeGroupKey, elements} = get();
+    const { activeGroupKey, elements } = get();
     const element = buildNewElement(type, x, y, scene?.id, extraProps, elements);
-    set({elements: placeNewElement(elements, element, activeGroupKey, scene?.id)});
+    set({ elements: placeNewElement(elements, element, activeGroupKey, scene?.id) });
   },
   deleteSelectedElement: async () => {
     const { selectedIds, elements, activeGroupKey, scene } = get();
     if (!selectedIds.length) return;
 
-    const {elements: nextElements, deletedKeys: idsToDelete} = removeElementsCascade(elements, selectedIds, scene?.id);
+    const { elements: nextElements, deletedKeys: idsToDelete } = removeElementsCascade(
+      elements,
+      selectedIds,
+      scene?.id,
+    );
 
     // Удаление живёт только локально и уезжает ближайшим сохранением: тело `PUT`
     // описывает состав сцены целиком, и компонента, которого в нём нет, сервер
@@ -181,11 +201,11 @@ export const createElementsSlice = (set: EditorSet, get: () => EditorState): Ele
       selectedTableCell: null,
       currentComponentStateByElementKey: Object.fromEntries(
         Object.entries(get().currentComponentStateByElementKey).filter(
-          ([elementKey]) => !idsToDelete.has(elementKey)
-        )
+          ([elementKey]) => !idsToDelete.has(elementKey),
+        ),
       ),
       // Если удалили группу, внутри которой находились — выходим из неё.
-      ...(activeGroupKey && idsToDelete.has(activeGroupKey) ? {activeGroupKey: null} : {}),
+      ...(activeGroupKey && idsToDelete.has(activeGroupKey) ? { activeGroupKey: null } : {}),
     });
   },
 });

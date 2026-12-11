@@ -9,6 +9,11 @@ interface PendingPlacementDeps {
   pendingPlacement: ReturnType<typeof useEditorStore.getState>['pendingPlacement'];
 }
 
+function getAllowedPlacement() {
+  const { pendingPlacement, scene, versionPreview } = useEditorStore.getState();
+  return versionPreview || scene?.backend === 'rust' ? null : pendingPlacement;
+}
+
 /**
  * Постановка «вооружённого» элемента палитры по клику на холст + курсор-«прицел»,
  * пока инструмент вооружён.
@@ -23,7 +28,7 @@ export function usePendingPlacement({ stageRef, pendingPlacement }: PendingPlace
   // Постановка «вооружённого» элемента палитры по клику на холст. click в Konva
   // всплывает от фигуры к Stage, поэтому срабатывает и по пустому месту, и по фигуре.
   const handleStagePlacementClick = useCallback(() => {
-    const pending = useEditorStore.getState().pendingPlacement;
+    const pending = getAllowedPlacement();
     if (!pending) return;
     const stage = stageRef.current;
     const pos = stage?.getPointerPosition();
@@ -68,14 +73,12 @@ export function usePendingPlacement({ stageRef, pendingPlacement }: PendingPlace
   const placementDropProps = useMemo(
     () => ({
       onDragOver: (e: DragEvent<HTMLElement>) => {
-        const { pendingPlacement, scene } = useEditorStore.getState();
-        if (!pendingPlacement || scene?.backend === 'rust') return;
+        if (!getAllowedPlacement()) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
       },
       onDrop: (e: DragEvent<HTMLElement>) => {
-        const { pendingPlacement, scene } = useEditorStore.getState();
-        if (!pendingPlacement || scene?.backend === 'rust') return;
+        if (!getAllowedPlacement()) return;
         e.preventDefault();
         stageRef.current?.setPointersPositions(e.nativeEvent);
         handleStagePlacementClick();
