@@ -1,3 +1,4 @@
+import isEqual from 'lodash/isEqual';
 import type { Component } from '@/shared/contracts/rust/Component';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
 import type { Shape } from '@/shared/contracts/rust/Shape';
@@ -47,12 +48,19 @@ export function collectRustPositionEdits(
   elements: DiagramElement[],
 ): RustPositionEdit[] {
   const components = componentsOf(source.root);
-  const byKey = new Map(baseline.map((element) => [element.key, element]));
+  const unsupported = () =>
+    new Error(
+      'В Rust пока сохраняются только координаты существующих фигур. Локальные правки остались на холсте.',
+    );
+  if (elements.length !== baseline.length) throw unsupported();
   const edits: RustPositionEdit[] = [];
-  for (const element of elements) {
-    const original = byKey.get(element.key);
-    const ref = original?.rustShape;
-    if (!original || !ref) continue;
+  for (const [index, element] of elements.entries()) {
+    const original = baseline[index];
+    if (element === original) continue;
+    const ref = original.rustShape;
+    const comparable = ref ? { ...element, x: original.x, y: original.y } : element;
+    if (element.key !== original.key || !isEqual(comparable, original)) throw unsupported();
+    if (!ref) continue;
     if (element.x === original.x && element.y === original.y) continue;
     const { shape, frame, override } = drawingOf(components, ref.component, ref.shape);
     for (const axis of axes) {

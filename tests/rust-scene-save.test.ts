@@ -55,6 +55,23 @@ afterEach(() => {
 });
 
 describe('координаты черновика Rust', () => {
+  it.each(['insert', 'remove', 'style'] as const)(
+    'отклоняет неподдерживаемую правку %s вместе с координатами',
+    async (kind) => {
+      const source = await renderRustScene(scene, 70, () => {
+        throw new Error('Шаблон не ожидался');
+      });
+      const target = source.find((el) => el.rustShape?.shape === 'target')!;
+      const changed = source.map((el) => (el === target ? { ...el, x: el.x + 10 } : el));
+      if (kind === 'insert') changed.push({ ...target, key: 'other' });
+      if (kind === 'remove') changed.splice(source.indexOf(target), 1);
+      if (kind === 'style')
+        changed[source.indexOf(target)] = { ...changed[source.indexOf(target)], bg: '#fff' };
+      expect(() => collectRustPositionEdits(scene, source, changed)).toThrow(
+        'Локальные правки остались на холсте',
+      );
+    },
+  );
   it('пишет X начального кадра и базовый Y, сохраняя исходные данные', async () => {
     const edits = await editsFromDocument();
     const next = applyRustPositionEdits(scene, edits);
