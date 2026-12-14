@@ -10,34 +10,9 @@ import { Input } from '@/shared/ui/field/Input';
 import { DialogBody, DialogHeader, DialogFooter } from '@/shared/ui/dialog/DialogParts';
 import { useCloseModal } from '@/shared/ui/dialog/useCloseModal';
 import { formatServerTime } from '@/shared/lib/serverTime';
-import { releaseDetails, RejectedRelease, type Issues } from '../../api/rustReleases';
+import { ReleaseReport } from './ReleaseReport';
+import { releaseDetails, RejectedRelease } from '../../api/rustReleases';
 import { useRustReleases } from './useRustReleases';
-
-function Report({ items }: { items: Issues }) {
-  return (
-    <ul className="space-y-2 break-words text-sm">
-      {items.map((item, i) => (
-        <li key={i}>
-          <Badge tone={item.severity === 'error' ? 'destructive' : 'warning'}>
-            {item.severity === 'error' ? 'Ошибка' : 'Предупреждение'}
-          </Badge>{' '}
-          {item.detail}
-          <div className="text-xs text-muted-foreground">
-            {[
-              item.code,
-              item.scene && 'Схема ' + item.scene,
-              item.component && 'Компонент ' + item.component,
-              item.field,
-              item.path,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 function Details({ id, no }: { id: number; no: number }) {
   const { data, error } = useQuery({
@@ -54,7 +29,7 @@ function Details({ id, no }: { id: number; no: number }) {
         <br />
         SHA-256 {data.release.digest}
       </div>
-      {data.issues.length ? <Report items={data.issues} /> : 'Замечаний нет'}
+      {data.issues.length ? <ReleaseReport projectId={id} items={data.issues} /> : 'Замечаний нет'}
     </div>
   );
 }
@@ -110,7 +85,8 @@ export function RustReleases({
             {editable && (
               <Button
                 size="sm"
-                className="ml-auto"
+                className="ml-auto disabled:bg-muted disabled:text-muted-foreground"
+                aria-describedby={!prod && !active ? 'prod-hint' : undefined}
                 disabled={busy || state.isFetching || (!prod && !active)}
                 onClick={() => update.mutate(undefined)}
               >
@@ -118,6 +94,11 @@ export function RustReleases({
               </Button>
             )}
           </div>
+        )}
+        {editable && runtime && !active && !prod && (
+          <p id="prod-hint" className="text-sm text-muted-foreground">
+            Для ввода в эксплуатацию сначала назначьте prod-выпуск.
+          </p>
         )}
         {update.error && <Banner tone="destructive">{update.error.message}</Banner>}
         {editable && (
@@ -141,14 +122,27 @@ export function RustReleases({
               disabled={busy}
               onChange={(e) => setComment(e.target.value)}
             />
-            <Button type="submit" variant="primary" disabled={!canSubmit}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!canSubmit}
+              className="disabled:opacity-60"
+              aria-describedby={!comment.trim() ? 'comment-hint' : undefined}
+            >
               Выпустить
             </Button>
           </form>
         )}
+        {editable && !comment.trim() && (
+          <p id="comment-hint" className="text-sm text-muted-foreground">
+            Чтобы выпустить проект, заполните комментарий.
+          </p>
+        )}
         {create.error && (
           <Banner tone="destructive" title={create.error.message}>
-            {create.error instanceof RejectedRelease && <Report items={create.error.issues} />}
+            {create.error instanceof RejectedRelease && (
+              <ReleaseReport projectId={projectId} items={create.error.issues} />
+            )}
           </Banner>
         )}
         {create.data && (
@@ -160,7 +154,7 @@ export function RustReleases({
                 : `Создан выпуск №${create.data.release.releaseNo}`
             }
           >
-            <Report items={create.data.warnings} />
+            <ReleaseReport projectId={projectId} items={create.data.warnings} />
           </Banner>
         )}
         {(list.isPending || state.isPending || busy) && <Spinner label="Обновление данных…" />}
