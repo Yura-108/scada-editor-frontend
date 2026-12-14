@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui/Button';
 import { confirmModal } from '@/shared/ui/dialog/confirmModal';
 import { Field } from '@/shared/ui/field/Field';
 import { Input } from '@/shared/ui/field/Input';
-import { formatServerTime } from '@/shared/lib/serverTime';
+import { formatVersionTime } from '../versions/formatVersion';
 import { RustTemplateUpgradeDialog } from './RustProjectTemplateDialogs';
 import { RustTemplateDocumentDialog } from './RustTemplateDocumentDialog';
 import {
@@ -225,7 +225,7 @@ function TemplateVersions({
           .map((row) => (
             <li key={row.versionNo} className="flex items-center justify-between gap-2 text-sm">
               <span>
-                № {row.versionNo} · {formatServerTime(row.createdAt)}
+                № {row.versionNo} · {formatVersionTime(row.createdAt)}
                 {row.author ? ` · ${row.author}` : ''}
                 {row.restoredFrom != null ? ` · из версии ${row.restoredFrom}` : ''}
               </span>
