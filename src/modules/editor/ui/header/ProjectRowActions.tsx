@@ -32,9 +32,9 @@ export function ProjectRowActions({
   inOperation: boolean;
   onClose: () => void;
 }) {
-  const rust = useRustLibraryAccess();
   const deleteProject = useEditorStore((s) => s.deleteProject);
   const setProjectInOperation = useEditorStore((s) => s.setProjectInOperation);
+  const rust = useRustLibraryAccess();
 
   const toggleOperation = async () => {
     onClose();
