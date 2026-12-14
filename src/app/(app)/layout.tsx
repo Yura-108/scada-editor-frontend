@@ -1,5 +1,6 @@
 import React from 'react';
 import { Cpu } from 'lucide-react';
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
 import { getUser } from '@/server/auth/getUser';
 import {
   DocumentTitle,
@@ -65,7 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {user && (
               <>
                 <div className="h-8 w-px bg-muted" />
-                <UserMenu login={user.login} />
+                <UserMenu login={user.login} rust={rustGatewayEnabled()} />
               </>
             )}
           </div>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
 export interface ConfirmModalOptions {
   title: string;
@@ -44,4 +44,6 @@ export interface PromptModalOptions {
   confirmLabel?: string;
   /** Пустая строка запрещена по умолчанию. */
   allowEmpty?: boolean;
+  /** Маскировать пароль и не обрезать пробелы. */
+  password?: boolean;
 }

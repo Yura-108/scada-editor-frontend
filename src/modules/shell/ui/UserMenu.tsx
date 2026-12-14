@@ -13,7 +13,7 @@ import {
 import { ChangePasswordModal } from './ChangePasswordModal';
 
 /** Меню пользователя в шапке: восстановление подсказок по разделу, смена пароля и выход. */
-export default function UserMenu({ login }: { login: string }) {
+export default function UserMenu({ login, rust = false }: { login: string; rust?: boolean }) {
   const openModal = useModalStore((s) => s.openModal);
   const hidden = useHiddenSectionHelp();
   const hiddenSections = HELP_SECTIONS.filter(({ id }) => hidden.has(id));
@@ -120,7 +120,7 @@ export default function UserMenu({ login }: { login: string }) {
             role="menuitem"
             onClick={() => {
               setOpen(false);
-              openModal(<ChangePasswordModal />, { size: 'sm', closeOnOverlay: false });
+              openModal(<ChangePasswordModal rust={rust} />, { size: 'sm', closeOnOverlay: false });
             }}
             className="flex items-center gap-3 w-full px-4 py-3 text-left text-muted-foreground hover:bg-accent/60 rounded-xl"
           >
