@@ -4,9 +4,9 @@
 
 ## Контракты Rust-бэкенда
 
-Типы, константы и объявления API скриптов версии `1.15.0` находятся в `src/shared/contracts/rust/`.
-Источник — [папка `ts/` в коммите `af8c126`](https://github.com/Bidway/scada-editor-backend/tree/af8c126552463ef17e31f935e368d6c609477dd5/rust/crates/contracts/ts).
-При обновлении замените папку целиком и сверьтесь с [журналом изменений контрактов](https://github.com/Bidway/scada-editor-backend/tree/feat/rust-frontend-contracts/rust/crates/contracts/docs).
+Типы, константы и объявления API скриптов версии `1.18.0` находятся в `src/shared/contracts/rust/`.
+Источник — [папка `ts/` в коммите `120249d`](https://github.com/Bidway/scada-editor-backend/tree/120249d236289c952faa89c3dc1f49f15e950456/rust/crates/contracts/ts).
+При обновлении замените папку целиком и сверьтесь с [журналом изменений контрактов](https://github.com/Bidway/scada-editor-backend/tree/rust-main/rust/crates/contracts/docs).
 Файлы генерируются на стороне бэкенда и копируются без форматирования.
 
 ### Авторизация на Rust-стенде

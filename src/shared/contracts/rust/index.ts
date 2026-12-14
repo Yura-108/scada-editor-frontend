@@ -1,6 +1,6 @@
-// Контракт SCADA v1.15.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
+// Контракт SCADA v1.18.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
 
-export const CONTRACT_VERSION = "1.15.0";
+export const CONTRACT_VERSION = "1.18.0";
 
 export * from "./ErrorCode";
 export * from "./FieldError";
@@ -156,6 +156,28 @@ export * from "./UpgradeRequest";
 export * from "./UpgradedScene";
 export * from "./DroppedArg";
 export * from "./UpgradeReport";
+export * from "./DataValueType";
+export * from "./DataColumn";
+export * from "./DataRow";
+export * from "./DataTableDocument";
+export * from "./DataTableId";
+export * from "./DataTableSummary";
+export * from "./DataTableList";
+export * from "./ArchiveValue";
+export * from "./ArchivePoint";
+export * from "./ArchiveSeries";
+export * from "./ArchiveValues";
+export * from "./ArchiveValuesQuery";
+export * from "./ReplayRequest";
+export * from "./ReplayChange";
+export * from "./ReplayPage";
+export * from "./ArchiveStatus";
+export * from "./ActionLogKind";
+export * from "./ActionLogOutcome";
+export * from "./ActionLogValue";
+export * from "./ActionLogEntry";
+export * from "./ActionLogQuery";
+export * from "./ActionLogPage";
 export * from "./AutobindRequest";
 export * from "./AutobindItem";
 export * from "./ChangedScene";
