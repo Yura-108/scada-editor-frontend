@@ -1,3 +1,6 @@
+import { GET as atRoute } from '@/app/api/editor/history/[docType]/[id]/at/route';
+import { POST as restoreRoute } from '@/app/api/editor/history/[docType]/[id]/restore/[versionNo]/route';
+import { confirmModal } from '@/shared/ui/dialog/confirmModal';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as listRoute } from '@/app/api/editor/history/[docType]/[id]/versions/route';
@@ -9,6 +12,8 @@ import { useEditorStore } from '@/modules/editor/model/editorStore';
 import { saveRustDraft, setRustShapePosition } from '@/modules/editor/model/saveRustDraft';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
 import type { VersionInfo } from '@/shared/contracts/rust/VersionInfo';
+
+vi.mock('@/shared/ui/dialog/confirmModal', () => ({ confirmModal: vi.fn() }));
 
 const gateway = 'https://rust-gateway.test';
 const path = '/api/editor/history/scenes/70/versions';
@@ -81,6 +86,7 @@ async function openDraft() {
 beforeEach(() => {
   vi.stubEnv('RUST_GATEWAY_URL', gateway);
   fetchMock.mockReset();
+  vi.mocked(confirmModal).mockReset();
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -175,7 +181,10 @@ describe('История в редакторе', () => {
       .mockResolvedValueOnce(Response.json(documentAt(2, 20)));
 
     await store.previewVersion(3);
-    await store.previewVersion(2);
+    await store.previewVersionAt('2026-12-11T12:30:00Z');
+    expect(
+      new URL(String(fetchMock.mock.calls[1][0]), 'https://frontend.test').searchParams.get('time'),
+    ).toBe('2026-12-11T12:30:00Z');
     const preview = useEditorStore.getState();
     expect(preview.versionPreview).toMatchObject({ versionNo: 2, userName: 'Инженер' });
     expect(preview.sceneVersion).toBe(7);
@@ -216,5 +225,71 @@ describe('История в редакторе', () => {
     onPreviousScene.resolve(Response.json(documentAt(2, 20)));
     await pendingOnPreviousScene;
     expect(useEditorStore.getState().versionPreview).toBeNull();
+  });
+});
+
+describe('просмотр на дату и восстановление Rust', () => {
+  it('проксирует дату с поясом и сохраняет 404 до первой версии', async () => {
+    const endpoint = '/api/editor/history/scenes/70/at?project_id=7&time=';
+    expect((await atRoute(at(endpoint + '2026-12-10T12:00:00'), context())).status).toBe(400);
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ items: [{ id: 70 }] }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    const time = '2026-12-10T12:00:00+03:00';
+    expect((await atRoute(at(endpoint + encodeURIComponent(time)), context())).status).toBe(404);
+    const url = new URL(String(fetchMock.mock.calls[1][0]));
+    expect(url.pathname).toBe('/api/v1/editor/scenes/70/at');
+    expect(url.searchParams.get('time')).toBe(time);
+  });
+  it('принимает восстановление только с того же сайта и проверяет принадлежность сцены', async () => {
+    const url = 'https://frontend.test/api/editor/history/scenes/70/restore/3?project_id=7';
+    const request = (origin: string) =>
+      new NextRequest(url, {
+        method: 'POST',
+        headers: { origin, cookie: 'rust_access_token=test-access' },
+      });
+    expect((await restoreRoute(request('https://another.test'), context('3'))).status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ items: [{ id: 70 }] }))
+      .mockResolvedValueOnce(Response.json(documentAt(8, 30)));
+    expect((await restoreRoute(request('https://frontend.test'), context('3'))).status).toBe(200);
+    expect(fetchMock.mock.calls[1]).toEqual([
+      `${gateway}/api/v1/editor/scenes/70/versions/3/restore`,
+      expect.objectContaining({ method: 'POST', body: undefined }),
+    ]);
+  });
+  it('после отказа сохраняет правки в просмотре, после восстановления открывает новую версию', async () => {
+    const saved = await openDraft();
+    const live = saved.map((el) => (el.rustShape ? { ...el, x: 72 } : el));
+    useEditorStore.setState({
+      elements: live,
+      currentProject: {
+        id: 7,
+        name: 'Проект',
+        access: { edit: true, view: true, operate: false, level: 1 },
+      },
+    });
+    const store = useEditorStore.getState();
+    fetchMock.mockResolvedValueOnce(Response.json(documentAt(3, 30)));
+    await store.previewVersion(3);
+    vi.mocked(confirmModal).mockResolvedValue(true);
+    fetchMock.mockResolvedValueOnce(Response.json({ message: 'Нет доступа' }, { status: 403 }));
+    expect(await store.restoreVersion(3)).toBe(false);
+    expect(useEditorStore.getState().versionPreview?.versionNo).toBe(3);
+    expect(hasUnsavedWork()).toBe(true);
+    const version = { ...info(8, 'restore'), restoredFrom: 3 };
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ ...documentAt(8, 30), version }))
+      .mockResolvedValueOnce(Response.json({ items: [version] }));
+    expect(await store.restoreVersion(3)).toBe(true);
+    const restored = useEditorStore.getState();
+    expect(restored.versionPreview).toBeNull();
+    expect(restored.sceneVersion).toBe(8);
+    expect(restored.elements.find((el) => el.rustShape)?.x).toBe(30);
+    expect(hasUnsavedWork()).toBe(false);
+    expect(editorSession.versionPreviewStash).toBeNull();
+    expect(useEditorStore.temporal.getState().pastStates).toHaveLength(0);
+    await vi.waitFor(() => expect(useEditorStore.getState().versions[0]?.restored_from).toBe(3));
   });
 });

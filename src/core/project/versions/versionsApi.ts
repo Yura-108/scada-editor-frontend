@@ -191,3 +191,44 @@ export async function fetchRustSceneVersion(projectId: number, sceneId: number, 
   const { elements } = await readRustScene(data, projectId, sceneId);
   return { elements, summary };
 }
+
+export async function fetchRustSceneAt(projectId: number, sceneId: number, time: string) {
+  const query = new URLSearchParams({ project_id: String(projectId), time });
+  const response = await fetch(`${base('scenes', sceneId)}/at?${query}`);
+  if (response.status === 404)
+    throw new Error('На этот момент сохранённая версия схемы недоступна');
+  if (!response.ok)
+    throw await failure(response, 'Не удалось загрузить состояние на момент времени');
+  const data: { version?: VersionInfo } = await response.json();
+  const summary = readRustVersion(data?.version);
+  const { elements } = await readRustScene(data, projectId, sceneId);
+  return { elements, summary };
+}
+
+export async function restoreRustSceneVersion(
+  projectId: number,
+  sceneId: number,
+  versionNo: number,
+) {
+  const query = new URLSearchParams({ project_id: String(projectId) });
+  const response = await fetch(`${base('scenes', sceneId)}/restore/${versionNo}?${query}`, {
+    method: 'POST',
+  });
+  if (!response.ok) throw await failure(response, 'Не удалось восстановить версию');
+  try {
+    const data: { version?: VersionInfo } = await response.json();
+    const summary = readRustVersion(data?.version);
+    if (
+      summary.kind !== 'RESTORE' ||
+      summary.restored_from !== versionNo ||
+      summary.version_no <= versionNo
+    )
+      throw new Error('Некорректная запись восстановления');
+    return await readRustScene(data, projectId, sceneId);
+  } catch (error) {
+    throw new Error(
+      'Шлюз подтвердил восстановление. Откройте свежий черновик, чтобы увидеть результат.',
+      { cause: error },
+    );
+  }
+}

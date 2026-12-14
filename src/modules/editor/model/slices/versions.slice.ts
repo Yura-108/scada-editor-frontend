@@ -19,7 +19,12 @@ import {
 } from '@/core/project';
 import { editorSession } from '../editorSession';
 import { editorStore } from '../editorStoreRef';
-import { loadRustVersionHistory, previewRustVersion } from '../rustVersionHistory';
+import {
+  loadRustVersionHistory,
+  previewRustVersion,
+  previewRustVersionAt,
+  restoreRustVersion,
+} from '../rustVersionHistory';
 import { replaceCanvasFromServer, withSaveLock } from '../saveFlow';
 import {
   loadPreviousVersion,
@@ -212,7 +217,7 @@ export const createVersionsSlice = (set: EditorSet, get: () => EditorState): Ver
     }
   },
   previewVersionAt: async (time) => {
-    if (get().scene?.backend === 'rust') return;
+    if (get().scene?.backend === 'rust') return previewRustVersionAt(time);
     const { scene } = get();
     if (!scene?.id) return;
 
@@ -275,7 +280,7 @@ export const createVersionsSlice = (set: EditorSet, get: () => EditorState): Ver
     editorStore().temporal.getState().resume();
   },
   restoreVersion: async (versionNo, expectedServerVersion) => {
-    if (get().scene?.backend === 'rust') return false;
+    if (get().scene?.backend === 'rust') return restoreRustVersion(versionNo);
     const { scene, currentProject, sceneVersion } = get();
     if (!scene?.id) return false;
     if (!canWriteCurrentProject()) return refuseViewOnly();

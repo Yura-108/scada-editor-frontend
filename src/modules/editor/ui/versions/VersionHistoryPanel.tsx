@@ -71,7 +71,7 @@ export default function VersionHistoryPanel({
   const [atTime, setAtTime] = useState('');
 
   const rustScene = scene?.backend === 'rust' ? scene : null;
-  const canRestore = canWrite && !rustScene;
+  const canRestore = canWrite;
   const kinds = showAll ? (rustScene ? RUST_KINDS : ALL_KINDS) : MANUAL_KINDS;
   const sceneId = scene?.id;
 
@@ -93,6 +93,10 @@ export default function VersionHistoryPanel({
   };
 
   const handleRestore = async (versionNo: number) => {
+    if (rustScene) {
+      await restoreVersion(versionNo);
+      return;
+    }
     const ok = await confirmModal({
       title: `Восстановить версию ${versionNo}?`,
       description:
@@ -109,7 +113,9 @@ export default function VersionHistoryPanel({
     // LocalDateTime и сравнивает с `created_at`, который у него в UTC (тоже без пояса).
     // Поэтому переводим в UTC и шлём без пояса; прежнее «как есть» открывало версию на
     // величину смещения пояса раньше нужной. Подробно — shared/lib/serverTime.
-    void previewVersionAt(toServerTime(new Date(atTime)));
+    const date = new Date(atTime);
+    if (!Number.isFinite(date.getTime())) return;
+    void previewVersionAt(rustScene ? date.toISOString() : toServerTime(date));
   };
 
   // Портал в `body`: панель монтируется из тулбара, а он внутри холста — отдельного слоя
@@ -136,32 +142,30 @@ export default function VersionHistoryPanel({
           label={rustScene ? 'Показывать все версии' : 'Показывать автосохранения и восстановления'}
         />
 
-        {!rustScene && (
-          <div className="space-y-1">
-            <label htmlFor="version-at-time" className={fieldLabelSmClass}>
-              Состояние на момент времени
-            </label>
-            <div className="flex gap-2">
-              <Input
-                id="version-at-time"
-                size="sm"
-                type="datetime-local"
-                value={atTime}
-                onChange={(e) => setAtTime(e.target.value)}
-                className="min-w-0 flex-1"
-              />
-              <Button size="sm" onClick={handleAt} disabled={!atTime}>
-                <Clock size={13} />
-                Открыть
-              </Button>
-            </div>
-            {/* История — это точки сохранения, а не непрерывная запись: обещать точность
-              до минуты нельзя, и лучше сказать об этом прямо, чем удивить потом. */}
-            <p className="text-[11px] leading-tight text-muted-foreground">
-              Вернётся ближайшее сохранение не позже указанного времени.
-            </p>
+        <div className="space-y-1">
+          <label htmlFor="version-at-time" className={fieldLabelSmClass}>
+            Состояние на момент времени
+          </label>
+          <div className="flex gap-2">
+            <Input
+              id="version-at-time"
+              size="sm"
+              type="datetime-local"
+              value={atTime}
+              onChange={(e) => setAtTime(e.target.value)}
+              className="min-w-0 flex-1"
+            />
+            <Button size="sm" onClick={handleAt} disabled={!atTime || (!!rustScene && isSaving)}>
+              <Clock size={13} />
+              Открыть
+            </Button>
           </div>
-        )}
+          {/* История — это точки сохранения, а не непрерывная запись: обещать точность
+              до минуты нельзя, и лучше сказать об этом прямо, чем удивить потом. */}
+          <p className="text-[11px] leading-tight text-muted-foreground">
+            Вернётся ближайшее сохранение не позже указанного времени.
+          </p>
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -211,6 +215,7 @@ export default function VersionHistoryPanel({
                 {canRestore && (
                   <button
                     type="button"
+                    disabled={!!rustScene && isSaving}
                     onClick={() => {
                       void handleRestore(v.version_no);
                     }}
