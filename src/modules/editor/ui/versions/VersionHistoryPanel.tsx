@@ -195,6 +195,9 @@ export default function VersionHistoryPanel({
                 {v.restored_from != null ? ` · из версии ${v.restored_from}` : ''}
               </div>
 
+              {rustScene && v.kind === 'SYSTEM' && v.comment?.trim() && (
+                <p className="mt-1 break-words">Источник версии — {v.comment.trim()}</p>
+              )}
               <div className="mt-1.5 flex gap-2">
                 <button
                   type="button"

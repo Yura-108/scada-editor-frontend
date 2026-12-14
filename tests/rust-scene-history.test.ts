@@ -146,7 +146,7 @@ describe('История в редакторе', () => {
     fetchMock
       .mockResolvedValueOnce(
         Response.json({
-          items: [info(5, 'system'), info(4, 'autosave')],
+          items: [{ ...info(5, 'system'), comment: 'Автопривязка' }, info(4, 'autosave')],
           nextBeforeVersion: 4,
         }),
       )
@@ -156,6 +156,7 @@ describe('История в редакторе', () => {
     await store.loadVersions({ append: true, limit: 2 });
     expect(String(fetchMock.mock.calls[1][0])).toContain('beforeVersion=4');
     expect(String(fetchMock.mock.calls[1][0])).toContain('kind=system');
+    expect(useEditorStore.getState().versions[0].comment).toBe('Автопривязка');
     expect(useEditorStore.getState().versions.map((v) => v.kind)).toEqual([
       'SYSTEM',
       'AUTOSAVE',
