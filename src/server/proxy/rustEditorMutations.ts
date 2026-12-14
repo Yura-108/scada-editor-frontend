@@ -38,7 +38,8 @@ export async function mutateEditor(
   id?: number,
 ) {
   if (!rustGatewayEnabled()) return new NextResponse(null, { status: 405 });
-  if (!rustMutationAllowed(request)) return new NextResponse(null, { status: 403 });
+  if (!rustMutationAllowed(request))
+    return NextResponse.json({ message: 'Запрос с другого сайта запрещён' }, { status: 403 });
   const method = request.method;
   let path: `/editor/${string}` = `/editor/${resource}`;
   let body: string | undefined;

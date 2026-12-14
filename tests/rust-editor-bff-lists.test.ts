@@ -212,7 +212,9 @@ describe('Изменения проектов и схем Rust', () => {
   it('отклоняет запрос другого сайта', async () => {
     const req = mutation('DELETE');
     req.headers.set('Origin', 'https://other.test');
-    expect((await removeProject(req, context)).status).toBe(403);
+    const response = await removeProject(req, context);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ message: 'Запрос с другого сайта запрещён' });
     expect(fetchGateway).not.toHaveBeenCalled();
   });
 });
