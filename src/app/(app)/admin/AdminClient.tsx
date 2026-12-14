@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useState } from 'react';
 import { GitBranch, RefreshCw, ShieldCheck, Users } from 'lucide-react';
 import { toast } from 'sonner';
@@ -61,7 +62,7 @@ const ADMIN_HELP = {
  * Администрирование (только админ): пользователи, их права в проектах, ветки каталога
  * проектов и перепубликация прав. Регистрации нет — пользователей заводит администратор.
  */
-export default function AdminClient() {
+export default function AdminClient({ rust }: { rust: boolean }) {
   const [tab, setTab] = useState<Tab>('users');
   const [resyncing, setResyncing] = useState(false);
 
@@ -86,15 +87,25 @@ export default function AdminClient() {
         icon={ShieldCheck}
         alwaysShowTitle
         actions={
-          <Button
-            size="sm"
-            onClick={() => void handleResync()}
-            disabled={resyncing}
-            title="Перепубликовать права из базы auth на все сервисы — если права где-то не применились"
-          >
-            {resyncing ? <Spinner /> : <RefreshCw size={14} />}
-            Обновить права на сервисах
-          </Button>
+          <>
+            {rust && (
+              <Link
+                href="/admin/runtime"
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                Экземпляры runtime
+              </Link>
+            )}
+            <Button
+              size="sm"
+              onClick={() => void handleResync()}
+              disabled={resyncing}
+              title="Перепубликовать права из базы auth на все сервисы — если права где-то не применились"
+            >
+              {resyncing ? <Spinner /> : <RefreshCw size={14} />}
+              Обновить права на сервисах
+            </Button>
+          </>
         }
       >
         <Tabs
