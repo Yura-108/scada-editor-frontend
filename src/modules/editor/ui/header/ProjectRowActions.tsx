@@ -1,6 +1,8 @@
 'use client';
 
 import React from 'react';
+import { useRustLibraryAccess } from '../project/useRustLibraryAccess';
+import { openRustAutobind } from '../project/RustProjectTemplateDialogs';
 import { Button } from '@/shared/ui/Button';
 import { confirmModal } from '@/shared/ui/dialog/confirmModal';
 import { openAutobindModal } from '../project/OpenAutobindModal';
@@ -30,6 +32,7 @@ export function ProjectRowActions({
   inOperation: boolean;
   onClose: () => void;
 }) {
+  const rust = useRustLibraryAccess();
   const deleteProject = useEditorStore((s) => s.deleteProject);
   const setProjectInOperation = useEditorStore((s) => s.setProjectInOperation);
 
@@ -102,7 +105,8 @@ export function ProjectRowActions({
             className="w-full justify-start"
             onClick={() => {
               onClose();
-              openAutobindModal(project.id, project.name);
+              if (rust) openRustAutobind(project.id, project.name);
+              else openAutobindModal(project.id, project.name);
             }}
           >
             Автопривязка к базе каналов
