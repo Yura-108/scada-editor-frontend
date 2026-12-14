@@ -7,14 +7,22 @@ import {
   openMonitorSession,
   monitorTicket,
   closeMonitorSession,
+  MonitorFailure,
 } from '@/modules/monitor/api/rustMonitor';
 
-vi.mock('@/shared/lib/gatewayOrigin', () => ({ gatewayWsOrigin: () => 'wss://gateway.test' }));
+const wsOrigin = 'wss://gateway.test:8443';
 vi.mock('@/modules/monitor/api/rustMonitor', () => ({
   openMonitorSession: vi.fn(),
   closeMonitorSession: vi.fn(),
   monitorTicket: vi.fn(),
-  MonitorFailure: class extends Error {},
+  MonitorFailure: class extends Error {
+    constructor(
+      readonly status: number,
+      message: string,
+    ) {
+      super(message);
+    }
+  },
 }));
 const sockets: Socket[] = [];
 class Socket {
@@ -49,12 +57,12 @@ afterEach(() => {
 });
 it('применяет последний кадр, очищает старый выпуск и возобновляет подписку', async () => {
   let state: ConnectionState = {};
-  const connection = connectMonitor(1, (s) => {
+  const connection = connectMonitor(1, wsOrigin, (s) => {
     state = s;
   });
   await vi.advanceTimersByTimeAsync(0);
   const socket = sockets[0];
-  expect(socket.url).toBe('wss://gateway.test/ws/runtime/a?ticket=a%2Bb');
+  expect(socket.url).toBe('wss://gateway.test:8443/ws/runtime/a?ticket=a%2Bb');
   socket.frame({ type: 'snapshot', releaseNo: 4, tags: [tag] });
   socket.frame({ type: 'update', tags: [{ ...tag, value: 2 }] });
   await vi.advanceTimersByTimeAsync(2);
@@ -84,7 +92,7 @@ it('применяет последний кадр, очищает старый 
 });
 it('при обрыве получает новый сеанс и билет, игнорирует запоздалый кадр', async () => {
   const notify = vi.fn();
-  const connection = connectMonitor(1, notify);
+  const connection = connectMonitor(1, wsOrigin, notify);
   await vi.advanceTimersByTimeAsync(0);
   sockets[0].onclose?.({ code: 1001, reason: 'idle' });
   await vi.advanceTimersByTimeAsync(1100);
@@ -100,7 +108,7 @@ it.each([
   [4403, 'no_project_access'],
 ] as const)('не повторяет подключение после %s', async (code, reason) => {
   const notify = vi.fn();
-  const connection = connectMonitor(1, notify);
+  const connection = connectMonitor(1, wsOrigin, notify);
   await vi.advanceTimersByTimeAsync(0);
   sockets[0].onclose?.({ code, reason });
   await vi.advanceTimersByTimeAsync(60000);
@@ -108,8 +116,20 @@ it.each([
   expect(openMonitorSession).toHaveBeenCalledTimes(1);
   connection.close();
 });
+it('показывает причину конфликта без повторов и запроса билета', async () => {
+  const message = 'Проект 27 не назначен ни одному экземпляру runtime';
+  vi.mocked(openMonitorSession).mockRejectedValueOnce(new MonitorFailure(409, message, 0));
+  const notify = vi.fn();
+  const connection = connectMonitor(27, wsOrigin, notify);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(notify).toHaveBeenCalledWith({ stopped: true, message });
+  expect(openMonitorSession).toHaveBeenCalledTimes(1);
+  expect(monitorTicket).not.toHaveBeenCalled();
+  connection.close();
+});
+
 it('закрывает сеанс, созданный после ухода с экрана', async () => {
-  const connection = connectMonitor(1, vi.fn());
+  const connection = connectMonitor(1, wsOrigin, vi.fn());
   connection.close();
   await vi.advanceTimersByTimeAsync(0);
   expect(closeMonitorSession).toHaveBeenCalledWith('a');

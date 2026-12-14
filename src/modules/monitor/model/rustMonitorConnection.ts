@@ -8,7 +8,6 @@ import {
   WS_CLOSE_SESSION_ENDED,
   WS_TICKET_PARAM,
 } from '@/shared/contracts/rust/constants';
-import { gatewayWsOrigin } from '@/shared/lib/gatewayOrigin';
 import {
   openMonitorSession,
   closeMonitorSession,
@@ -33,7 +32,11 @@ function validTag(t: TagFrame) {
 }
 
 /** Один владелец сеанса. Старые сокеты и незавершённые HTTP-запросы не обновляют новый проект. */
-export function connectMonitor(projectId: number, notify: (state: ConnectionState) => void) {
+export function connectMonitor(
+  projectId: number,
+  wsOrigin: string,
+  notify: (state: ConnectionState) => void,
+) {
   let disposed = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let attempts = 0;
@@ -129,7 +132,7 @@ export function connectMonitor(projectId: number, notify: (state: ConnectionStat
       release = session.releaseNo;
       const ticket = await monitorTicket();
       if (closed) return;
-      const url = new URL(session.wsPath, gatewayWsOrigin());
+      const url = new URL(session.wsPath, wsOrigin);
       url.searchParams.set(WS_TICKET_PARAM, ticket);
       socket = new WebSocket(url.toString());
       last = Date.now();
@@ -204,10 +207,7 @@ export function connectMonitor(projectId: number, notify: (state: ConnectionStat
         if ([401, 403, 404, 409].includes(error.status)) {
           notify({
             stopped: true,
-            message:
-              error.status === 409
-                ? 'Проект недоступен. Проверьте prod-выпуск и эксплуатацию.'
-                : error.message,
+            message: error.message,
           });
           return;
         }

@@ -73,6 +73,17 @@ it('не смешивает выпуск и схему другого экзем
   await expect(monitorScenes(8, 5)).rejects.toThrow('Выпуск изменился');
   await expect(monitorScene(8, 4, id)).rejects.toThrow('Некорректная схема');
 });
+it('сохраняет причину 409 от runtime через BFF', async () => {
+  const detail = 'Проект 8 не назначен ни одному экземпляру runtime';
+  http.mockResolvedValueOnce(
+    Response.json(
+      { code: 'conflict', type: 'urn:scada:problem:conflict', detail },
+      { status: 409, headers: { 'content-type': 'application/problem+json' } },
+    ),
+  );
+  http.mockResolvedValueOnce(await open(request('POST'), ctx));
+  await expect(openMonitorSession(8)).rejects.toMatchObject({ status: 409, message: detail });
+});
 it('проверяет путь перед получением билета', async () => {
   http.mockResolvedValueOnce(Response.json({ sessionId, wsPath: '//other.test/ws', releaseNo: 4 }));
   await expect(openMonitorSession(8)).rejects.toThrow('Некорректный сеанс');

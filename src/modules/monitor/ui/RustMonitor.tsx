@@ -112,18 +112,18 @@ function Release({
   );
 }
 
-function LiveProject({ project }: { project: number }) {
+function LiveProject({ project, wsOrigin }: { project: number; wsOrigin: string }) {
   const [state, setState] = useState<ConnectionState>({});
   const [attempt, retry] = useState(0);
   const ref = useRef<ReturnType<typeof connectMonitor> | null>(null);
   useEffect(() => {
-    const connection = connectMonitor(project, setState);
+    const connection = connectMonitor(project, wsOrigin, setState);
     ref.current = connection;
     return () => {
       connection.close();
       ref.current = null;
     };
-  }, [project, attempt]);
+  }, [project, wsOrigin, attempt]);
   const select = useCallback((id: string, paths?: string[]) => ref.current?.select(id, paths), []);
   if (state.feed)
     return (
@@ -157,7 +157,7 @@ function LiveProject({ project }: { project: number }) {
   return <Spinner label="Подключение к проекту…" />;
 }
 
-export function RustMonitor() {
+export function RustMonitor({ wsOrigin }: { wsOrigin: string }) {
   const projects = useQuery({
     queryKey: ['rust-monitor-projects'],
     queryFn: monitorProjects,
@@ -193,7 +193,7 @@ export function RustMonitor() {
       ) : projects.isPending ? (
         <Spinner label="Загрузка проектов…" />
       ) : project ? (
-        <LiveProject key={project.id} project={project.id} />
+        <LiveProject key={project.id} project={project.id} wsOrigin={wsOrigin} />
       ) : (
         <EmptyState title={items.length ? 'Выберите проект' : 'Нет доступных проектов'} />
       )}
