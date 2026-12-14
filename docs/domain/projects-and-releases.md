@@ -8,6 +8,18 @@ Rust API возвращает проекты и черновики сцен в �
 списка проектов сохраняет права `view`, `operate`, `edit` и `level` из каждого проекта. Из списка
 черновиков для выбора схемы берутся `id` и `name`. Включение Rust-маршрутов в BFF выполняется отдельно.
 
+## Выпуски Rust
+
+Сервер передаёт флаг Rust в SessionUserBootstrap. Редактор читает список и подробности через
+`/api/editor/projects/{id}/releases[/{releaseNo}]`. Создание использует POST с комментарием после
+сохранения открытого черновика под общей блокировкой. При 422 показываются все issues, при 200
+с unchanged и 201 показываются warnings. История доступна с view или edit.
+
+GET и PUT `/runtime` и PUT `/runtime/prod` возвращают inOperation и необязательный prodReleaseNo.
+Перед записью редактор повторно читает состояние после подтверждения. При расхождении отменяет
+действие. Проверка не атомарна, контракт не содержит условной записи. Изменения требуют edit.
+BFF проверяет источник запроса и передаёт releaseNo для Rust. В Java остаётся versionNo.
+
 ## Project releases: the monitor shows prod, the editor edits the draft
 
 Contract: `docs/contract/2026-09-29-project-release-contract.md` (backend: `ProjectReleaseController`,
