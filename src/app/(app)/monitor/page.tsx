@@ -1,11 +1,6 @@
-"use client";
-
-import dynamic from "next/dynamic";
-
-const Monitor = dynamic(() => import("./MonitorClient"), {
-  ssr: false,
-});
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
+import MonitorEntry from './MonitorEntry';
 
 export default function Page() {
-  return <Monitor />;
+  return <MonitorEntry rust={rustGatewayEnabled()} />;
 }
