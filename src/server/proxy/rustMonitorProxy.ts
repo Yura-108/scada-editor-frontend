@@ -6,7 +6,7 @@ import { monitorSessionId } from '@/shared/api/rustMonitorSession';
 import { badPath } from './editorHistoryProxy';
 import { fetchRust, rustGatewayEnabled } from './rustGateway';
 
-type Target = 'scenes' | 'scene' | 'sessions' | 'close';
+type Target = 'scenes' | 'scene' | 'sessions' | 'close' | 'objects' | 'component-values' | 'values';
 type Context = { params: Promise<Record<string, string>> };
 export function rustMonitorRoute(target: Target) {
   return async (request: NextRequest, { params }: Context) => {
@@ -20,6 +20,12 @@ export function rustMonitorRoute(target: Target) {
       if (!/^[1-9]\d*$/.test(projectId) || !Number.isSafeInteger(Number(projectId)))
         return badPath('Некорректный проект');
       path = `/runtime/projects/${projectId}/${target}`;
+      if (target === 'component-values') {
+        const ids = request.nextUrl.searchParams.getAll('componentId');
+        if (ids.length !== 1 || !ids[0].trim())
+          return badPath('Укажите один идентификатор компонента');
+        path = `${path}?${new URLSearchParams({ componentId: ids[0] })}`;
+      }
       if (target === 'scene') {
         const ids = request.nextUrl.searchParams.getAll('sceneId');
         if (ids.length !== 1 || !ids[0]) return badPath('Не указан экземпляр схемы');
