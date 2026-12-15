@@ -63,6 +63,7 @@ function validateComponent(node: MonitorComponent) {
   if (
     !node?.place ||
     ![
+      node.actions,
       node.drawing,
       node.frames,
       node.children,

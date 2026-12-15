@@ -1,5 +1,10 @@
 'use client';
 import { useMemo, useCallback, useEffect, useRef, useState } from 'react';
+import { OperatorContext, type Operator } from './OperatorDialog';
+import { useSceneActions } from './RustOperatorControls';
+import { operateLevelOf, grantOf } from '@/core/access';
+import { actionResults } from '../model/rustOperator';
+import { writeValues } from '../api/rustWrite';
 import { RustInspector } from './RustInspector';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useQuery } from '@tanstack/react-query';
@@ -51,6 +56,7 @@ function Release({
     gcTime: 0,
     retry: 2,
   });
+  const { gesture, controls } = useSceneActions(scene.data);
   const tags = useMemo(() => (scene.data ? describeTags(scene.data.root) : null), [scene.data]);
   useEffect(() => {
     if (id) select(id, tags?.paths);
@@ -101,10 +107,11 @@ function Release({
           }))}
         />
         <Badge>prod №{release}</Badge>
+        {controls}
       </div>
       {scene.data && tags ? (
         <div className="flex min-h-0 flex-1 max-md:flex-col">
-          <RustMonitorCanvas scene={scene.data} values={values} />
+          <RustMonitorCanvas gesture={gesture} scene={scene.data} values={values} />
           <RustTagPanel {...tags} values={values} />
         </div>
       ) : (
@@ -114,7 +121,15 @@ function Release({
   );
 }
 
-function LiveProject({ project, wsOrigin }: { project: number; wsOrigin: string }) {
+function LiveProject({
+  project,
+  wsOrigin,
+  level,
+}: {
+  project: number;
+  wsOrigin: string;
+  level: number;
+}) {
   const [state, setState] = useState<ConnectionState>({});
   const [mode, setMode] = useState<'scene' | 'objects' | 'values'>('scene');
   const [attempt, retry] = useState(0);
@@ -128,9 +143,33 @@ function LiveProject({ project, wsOrigin }: { project: number; wsOrigin: string 
     };
   }, [project, wsOrigin, attempt]);
   const select = useCallback((id: string, paths?: string[]) => ref.current?.select(id, paths), []);
+  const release = state.feed?.release,
+    generation = state.feed?.generation;
+  const operator = useMemo<Operator | null>(
+    () =>
+      !level || !generation || !release
+        ? null
+        : {
+            project,
+            level,
+            release,
+            async submit(id, args) {
+              const connection = ref.current;
+              if (!connection?.active(generation))
+                throw new Error('Выпуск изменился. Команда не отправлена.');
+              if (id !== null) return actionResults(await connection.action(generation, id, args));
+              return writeValues(
+                project,
+                release,
+                args.map(({ name, value }) => ({ path: name, value })),
+              );
+            },
+          },
+    [level, generation, project, release],
+  );
   if (state.feed)
     return (
-      <>
+      <OperatorContext.Provider value={operator}>
         <div className="flex items-center gap-3 border-b bg-card px-4 py-1">
           <Tabs
             aria-label="Вид монитора"
@@ -159,7 +198,7 @@ function LiveProject({ project, wsOrigin }: { project: number; wsOrigin: string 
             select={select}
           />
         )}
-      </>
+      </OperatorContext.Provider>
     );
   if (state.message)
     return (
@@ -193,9 +232,13 @@ export function RustMonitor({ wsOrigin }: { wsOrigin: string }) {
   const [choice, setChoice] = useState(lastProjectId);
   const items = projects.data ?? [];
   const project = items.find((p) => p.id === choice) ?? (items.length === 1 ? items[0] : undefined);
+  const level = operateLevelOf(grantOf(project, false));
   return (
     <PageFrame>
-      <PageHeader title="Монитор" actions={<Badge>Только чтение</Badge>}>
+      <PageHeader
+        title="Монитор"
+        actions={<Badge>{level ? 'Управление · уровень ' + level : 'Только чтение'}</Badge>}
+      >
         <Select
           aria-label="Проект"
           placeholder="Выберите проект"
@@ -220,7 +263,7 @@ export function RustMonitor({ wsOrigin }: { wsOrigin: string }) {
       ) : projects.isPending ? (
         <Spinner label="Загрузка проектов…" />
       ) : project ? (
-        <LiveProject key={project.id} project={project.id} wsOrigin={wsOrigin} />
+        <LiveProject level={level} key={project.id} project={project.id} wsOrigin={wsOrigin} />
       ) : (
         <EmptyState title={items.length ? 'Выберите проект' : 'Нет доступных проектов'} />
       )}

@@ -135,3 +135,38 @@ it('закрывает сеанс, созданный после ухода с �
   expect(closeMonitorSession).toHaveBeenCalledWith('a');
   expect(monitorTicket).not.toHaveBeenCalled();
 });
+it('сопоставляет actionResult только со своим requestId, не повторяет при смене выпуска', async () => {
+  const connection = connectMonitor(1, wsOrigin, () => {});
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = sockets[0];
+  socket.frame({ type: 'snapshot', releaseNo: 4, tags: [] });
+  const request = connection.action(1, '8/tank#act', [{ name: 'v', value: 0 }]);
+  const sent = JSON.parse(socket.send.mock.calls[0][0]);
+  expect(sent).toMatchObject({
+    type: 'action',
+    actionId: '8/tank#act',
+    args: [{ name: 'v', value: 0 }],
+  });
+  expect(sent.requestId.length).toBeLessThanOrEqual(64);
+  socket.frame({ type: 'actionResult', requestId: 'other', status: 'failed' });
+  await expect(connection.action(1, 'another', [])).rejects.toThrow('Дождитесь');
+  socket.frame({ type: 'actionResult', requestId: sent.requestId, status: 'ok', results: [] });
+  await expect(request).resolves.toMatchObject({ status: 'ok' });
+  const waiting = connection.action(1, '8/tank#act', []);
+  socket.frame({ type: 'releaseChanged', releaseNo: 5 });
+  await expect(waiting).rejects.toThrow('могла выполниться');
+  socket.frame({ type: 'snapshot', releaseNo: 5, tags: [] });
+  await expect(connection.action(1, '8/tank#act', [])).rejects.toThrow('не отправлена');
+  expect(socket.send).toHaveBeenCalledTimes(2);
+  connection.close();
+});
+it('обрыв соединения оставляет исход неизвестным', async () => {
+  const connection = connectMonitor(1, wsOrigin, () => {});
+  await vi.advanceTimersByTimeAsync(0);
+  const socket = sockets[0];
+  socket.frame({ type: 'snapshot', releaseNo: 4, tags: [] });
+  const waiting = connection.action(1, 'act', []);
+  socket.onclose?.({ code: 1006, reason: '' });
+  await expect(waiting).rejects.toThrow('не подтверждён');
+  connection.close();
+});

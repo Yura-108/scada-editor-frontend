@@ -66,7 +66,60 @@ const MemoDrawing = memo(Drawing, (before, after) => {
   );
 });
 
-export function RustMonitorCanvas({ scene, values }: { scene: MonitorScene; values: Values }) {
+type GestureHandler = (node: MonitorComponent, kind: 'click' | 'doubleClick') => void;
+function Targets({ node, gesture }: { node: MonitorComponent; gesture: GestureHandler }) {
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), [node, gesture]);
+  const kinds = (node.gestures ?? [])
+    .filter((g) => g.run.kind === 'action' || g.run.kind === 'menu')
+    .map((g) => g.on);
+  function click() {
+    if (!kinds.includes('click')) return;
+    clearTimeout(timer.current);
+    if (kinds.includes('doubleClick'))
+      timer.current = setTimeout(() => gesture(node, 'click'), 400);
+    else gesture(node, 'click');
+  }
+  function twice() {
+    clearTimeout(timer.current);
+    if (kinds.includes('doubleClick')) gesture(node, 'doubleClick');
+  }
+  const { x, y, w, h, rotation } = node.place;
+  return (
+    <Group x={x} y={y} rotation={rotation}>
+      {kinds.length > 0 && (
+        <Rect
+          width={w}
+          height={h}
+          fill="transparent"
+          onClick={(e) => {
+            if (e.evt.button === 0) click();
+          }}
+          onTap={click}
+          onDblClick={(e) => {
+            if (e.evt.button === 0) twice();
+          }}
+          onDblTap={twice}
+        />
+      )}
+      {[...node.children]
+        .sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
+        .map((child) => (
+          <Targets key={child.id} node={child} gesture={gesture} />
+        ))}
+    </Group>
+  );
+}
+const ActionTargets = memo(Targets);
+export function RustMonitorCanvas({
+  scene,
+  values,
+  gesture,
+}: {
+  scene: MonitorScene;
+  values: Values;
+  gesture?: GestureHandler;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
   const { themeColors } = useThemeColors();
@@ -100,7 +153,7 @@ export function RustMonitorCanvas({ scene, values }: { scene: MonitorScene; valu
       role="img"
       aria-label={scene.name}
     >
-      <Stage {...size} listening={false}>
+      <Stage {...size} listening={!!gesture}>
         <Layer listening={false}>
           <Group
             scaleX={scale}
@@ -114,6 +167,20 @@ export function RustMonitorCanvas({ scene, values }: { scene: MonitorScene; valu
             <MemoDrawing node={scene.root} values={values} ctx={ctx} />
           </Group>
         </Layer>
+        {gesture && (
+          <Layer>
+            <Group
+              scaleX={scale}
+              scaleY={scale}
+              x={(size.width - w * scale) / 2}
+              y={(size.height - h * scale) / 2}
+              clipWidth={w}
+              clipHeight={h}
+            >
+              <ActionTargets node={scene.root} gesture={gesture} />
+            </Group>
+          </Layer>
+        )}
       </Stage>
     </div>
   );

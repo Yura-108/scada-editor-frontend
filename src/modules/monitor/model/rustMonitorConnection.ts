@@ -1,3 +1,5 @@
+import { actionChannel } from './rustActionChannel';
+import type { ActionArg } from '@/shared/contracts/rust/ActionArg';
 import { logoutToLogin } from '@/core/access';
 import type { TagFrame } from '@/shared/contracts/rust/TagFrame';
 import type { ServerFrame } from '@/shared/contracts/rust/ServerFrame';
@@ -31,6 +33,32 @@ function validTag(t: TagFrame) {
   );
 }
 
+function handleClose(
+  code: number,
+  reason: string,
+  notify: (state: ConnectionState) => void,
+  pause: (message: string, minimum?: number) => void,
+) {
+  if (code === WS_CLOSE_SESSION_ENDED) {
+    void logoutToLogin();
+    notify({ stopped: true, message: 'Сеанс завершён' });
+    return;
+  }
+  if (code === WS_CLOSE_ACCESS_REVOKED || code === 1000 || reason === 'project_stopped') {
+    notify({
+      stopped: true,
+      message:
+        code === WS_CLOSE_ACCESS_REVOKED
+          ? 'Доступ к проекту отозван'
+          : reason === 'project_stopped'
+            ? 'Проект остановлен'
+            : 'Сеанс монитора закрыт',
+    });
+    return;
+  }
+  pause('Связь прервана. Переподключение…', code === 1013 ? 5000 : 0);
+}
+
 /** Один владелец сеанса. Старые сокеты и незавершённые HTTP-запросы не обновляют новый проект. */
 export function connectMonitor(
   projectId: number,
@@ -41,6 +69,10 @@ export function connectMonitor(
   let retry: ReturnType<typeof setTimeout> | undefined;
   let attempts = 0;
   let generation = 0;
+  let active: (expected: number) => boolean = () => false;
+  let execute: ReturnType<typeof actionChannel>['execute'] = async () => {
+    throw new Error('Нет подключения');
+  };
   let disconnect = () => {};
   let select: (id: string, paths?: string[]) => void = (id) => {
     sceneId = id;
@@ -67,6 +99,7 @@ export function connectMonitor(
     function stop() {
       if (closed) return;
       closed = true;
+      channel.cancel();
       clearInterval(timer);
       cancelAnimationFrame(animation);
       if (socket && socket.readyState < 2) socket.close();
@@ -78,6 +111,10 @@ export function connectMonitor(
     const send = (frame: ClientFrame) => {
       if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(frame));
     };
+    const channel = actionChannel(send);
+    active = (expected) =>
+      !closed && ready && expected === generation && socket?.readyState === WebSocket.OPEN;
+    execute = channel.execute;
     function flush() {
       animation = 0;
       if (closed || !ready) return;
@@ -86,6 +123,7 @@ export function connectMonitor(
       notify({ feed: { release, generation, values: new Map(values) } });
     }
     function reset() {
+      channel.cancel();
       ready = false;
       interest = undefined;
       values.clear();
@@ -156,6 +194,10 @@ export function connectMonitor(
         } catch {
           return invalid();
         }
+        if (frame?.type === 'actionResult') {
+          channel.receive(frame);
+          return;
+        }
         if (frame?.type === 'releaseChanged' || frame?.type === 'snapshot') {
           if (!Number.isSafeInteger(frame.releaseNo) || frame.releaseNo < 1) return invalid();
           reset();
@@ -181,24 +223,7 @@ export function connectMonitor(
       socket.onclose = ({ code, reason }) => {
         if (closed) return;
         stop();
-        if (code === WS_CLOSE_SESSION_ENDED) {
-          void logoutToLogin();
-          notify({ stopped: true, message: 'Сеанс завершён' });
-          return;
-        }
-        if (code === WS_CLOSE_ACCESS_REVOKED || code === 1000 || reason === 'project_stopped') {
-          notify({
-            stopped: true,
-            message:
-              code === WS_CLOSE_ACCESS_REVOKED
-                ? 'Доступ к проекту отозван'
-                : reason === 'project_stopped'
-                  ? 'Проект остановлен'
-                  : 'Сеанс монитора закрыт',
-          });
-          return;
-        }
-        pause('Связь прервана. Переподключение…', code === 1013 ? 5000 : 0);
+        handleClose(code, reason, notify, pause);
       };
     } catch (error) {
       if (closed) return;
@@ -219,6 +244,12 @@ export function connectMonitor(
   }
   void start();
   return {
+    active: (expected: number) => active(expected),
+    async action(expected: number, id: string, args: ActionArg[]) {
+      if (!active(expected))
+        throw new Error('Выпуск или подключение изменились. Команда не отправлена.');
+      return execute(id, args);
+    },
     select: (id: string, paths?: string[]) => select(id, paths),
     close() {
       disposed = true;
