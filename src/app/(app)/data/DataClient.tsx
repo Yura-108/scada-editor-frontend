@@ -1,21 +1,17 @@
-"use client";
-
-import React from "react";
-import {useEditorStore, useEditableProject} from "@/modules/editor";
-import {DataPage} from "@/modules/data";
-
-/**
- * Страница «Данные проекта»: сам раздел — `DataPage` из `@/modules/data`, здесь только проект.
- * Проект живёт в сторе редактора, а модуль данных редактор не импортирует.
- */
-export default function DataClient() {
-  // Страница читает черновик проекта — нужен «просмотр» или «правка». Проект, выбранный в
-  // мониторе только с «управлением», сюда не попадает: его данных раздел не показывает.
-  const {projectList, project, unavailable, listLoaded} = useEditableProject();
-  const setCurrentProject = useEditorStore(s => s.setCurrentProject);
-
+'use client';
+import dynamic from 'next/dynamic';
+import { useEditorStore, useEditableProject } from '@/modules/editor';
+const JavaPage = dynamic(() => import('@/modules/data').then((m) => m.DataPage), { ssr: false });
+const RustPage = dynamic(() => import('@/modules/data').then((m) => m.RustDataPage), {
+  ssr: false,
+});
+export default function DataClient({ rust }: { rust: boolean }) {
+  const { projectList, project, unavailable, listLoaded } = useEditableProject();
+  const setCurrentProject = useEditorStore((s) => s.setCurrentProject);
+  const Page = rust ? RustPage : JavaPage;
   return (
-    <DataPage
+    <Page
+      key={rust ? project?.id : undefined}
       projectList={projectList}
       project={project}
       unavailable={unavailable}
