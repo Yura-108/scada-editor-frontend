@@ -1,11 +1,6 @@
-"use client";
-
-import dynamic from "next/dynamic";
-
-const Actions = dynamic(() => import("./ActionsClient"), {
-  ssr: false,
-});
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
+import ActionsLoader from './ActionsLoader';
 
 export default function Page() {
-  return <Actions />;
+  return <ActionsLoader rust={rustGatewayEnabled()} />;
 }
