@@ -2,8 +2,8 @@
 import { useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import Modal from '@/shared/ui/dialog/Modal';
-import { Field } from '@/shared/ui/field/Field';
-import { Textarea } from '@/shared/ui/field/Textarea';
+import { RustDocumentFields, useRustDocument } from '../header/RustDocumentFields';
+
 import { confirmModal } from '@/shared/ui/dialog/confirmModal';
 import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
 import type { TemplateDocument } from '@/shared/contracts/rust/TemplateDocument';
@@ -40,7 +40,7 @@ export function RustTemplateDocumentDialog({
   close: () => void;
 }) {
   const initial = JSON.stringify(document, null, 2);
-  const [text, setText] = useState(initial);
+  const draft = useRustDocument(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit() {
@@ -48,7 +48,7 @@ export function RustTemplateDocumentDialog({
     setError('');
     let value: unknown;
     try {
-      value = JSON.parse(text);
+      value = JSON.parse(draft.text());
     } catch {
       setError('Исправьте синтаксис JSON.');
       return;
@@ -75,7 +75,7 @@ export function RustTemplateDocumentDialog({
   async function dismiss() {
     if (busy) return;
     if (
-      text !== initial &&
+      draft.dirty &&
       !(await confirmModal({
         title: 'Закрыть без сохранения?',
         confirmLabel: 'Закрыть',
@@ -105,15 +105,7 @@ export function RustTemplateDocumentDialog({
         </>
       }
     >
-      <Field label="Документ шаблона JSON">
-        <Textarea
-          value={text}
-          readOnly={!save || busy}
-          spellCheck={false}
-          className="h-[50vh] font-mono"
-          onChange={(event) => setText(event.target.value)}
-        />
-      </Field>
+      <RustDocumentFields draft={draft} label="Документ шаблона JSON" readOnly={!save || busy} />
       {error && (
         <p role="alert" className="mt-2 text-sm text-destructive">
           {error}

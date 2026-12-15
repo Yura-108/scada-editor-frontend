@@ -5,6 +5,23 @@
 
 The editor state lives in `useEditorStore` — assembled in `src/modules/editor/model/editorStore.ts` from the zone slices in `model/slices/`, imported from `@/modules/editor` (Zustand wrapped in **zundo** `temporal` for undo/redo; only `elements` is persisted to history via `partialize`). Understanding these cross-cutting concepts requires reading several files together.
 
+## Скрипты документов Rust
+
+В редакторе документа схемы, настроек проекта и шаблона вкладка «Скрипты» использует
+`readScripts` из `modules/editor/lib/rustScripts.ts`. Обход идёт по собственным компонентам
+и вычисляемым тегам. Ссылки на экземпляры остаются в документе без раскрытия.
+Правки привязаны к позиции в неизменённом снимке JSON. При возврате в JSON или сохранении
+`applyScriptChanges` записывает только изменённые строки в новую копию документа.
+Диалоги сохраняют документ через штатные маршруты с контролем версии и прав.
+
+Локальная проверка использует Acorn и eslint-scope без исполнения кода. Наборы имён
+для пяти видов проверяются тестом по `script-*.d.ts` из контрактов Rust.
+Области видимости из DOM и Web Worker не добавляются. Неизвестное имя в привязке даёт
+предупреждение. Синтаксис проверяет и сервер при сохранении. Диагностика в редакторе
+не блокирует сохранение черновика и не заменяет проверку выпуска, включая разрешение
+путей, существование таблиц и права на запись. Воспроизведение скриптов в мониторе
+относится к отдельному сценарию.
+
 ## Flat element array + two kinds of membership
 
 `elements: DiagramElement[]` is a **flat** array. Hierarchy is expressed by keys, not nesting:
