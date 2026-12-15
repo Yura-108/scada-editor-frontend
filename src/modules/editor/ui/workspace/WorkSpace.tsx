@@ -23,7 +23,7 @@ import { useEditorStore } from '../../model/editorStore';
 const RECIPES_TAB = { key: 'recipes', label: 'Рецепты', icon: ListOrdered } as const;
 const EDITOR_TAB = { key: 'editor', label: 'Редактор' } as const;
 
-export function WorkSpace() {
+export function WorkSpace({ rust = false }: { rust?: boolean }) {
   // Закрепления — настройка проекта: без права правки вкладки только видны.
   const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
   const canWrite = useCurrentProjectGrant().edit && !isRustDraft;
@@ -70,6 +70,7 @@ export function WorkSpace() {
     // область. Сама область не прокручивается — внешний скролл заблокирован.
     <PageFrame>
       <EditorHeader
+        rust={rust}
         help={showEditorPanels ? EDITOR_HELP : RECIPES_HELP}
         helpSectionId={showEditorPanels ? 'editor' : 'recipes'}
       />
