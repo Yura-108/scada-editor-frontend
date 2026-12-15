@@ -159,6 +159,31 @@ export function renderMonitorDrawing(
   const elements: DiagramElement[] = [];
   const group: GroupElement = { ...baseElement(component.id, ''), type: 'group' };
   addDrawing({ ...component, drawing }, group, elements, false, values);
+  const fields = new Map(
+    [...component.properties, ...component.internalTags].map((p) => [p.name, p]),
+  );
+  drawing.forEach((shape, index) => {
+    if (shape.kind !== 'trend') return;
+    elements[index].properties = (shape.props.trend?.pens ?? []).flatMap(({ property }) => {
+      const tag = fields.get(property);
+      if (!tag) return [];
+      return [
+        {
+          name: property,
+          label: 'label' in tag ? tag.label : property,
+          tag_id: tag.path,
+          component_id: null,
+          property_type: 'Тег',
+          value_type: tag.valueType,
+          default_value: '',
+          logging: false,
+          onChange: '',
+          OnCanChange: '',
+          access_level: 1,
+        },
+      ];
+    });
+  });
   return elements;
 }
 

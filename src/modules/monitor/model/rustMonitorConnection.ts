@@ -1,6 +1,7 @@
 import { logoutToLogin } from '@/core/access';
 import type { TagFrame } from '@/shared/contracts/rust/TagFrame';
 import type { ServerFrame } from '@/shared/contracts/rust/ServerFrame';
+import { publishTrends } from './rustTrendFeed';
 import type { ClientFrame } from '@/shared/contracts/rust/ClientFrame';
 import {
   KEEPALIVE_MS,
@@ -173,6 +174,7 @@ export function connectMonitor(
         if (!ready || (frame?.type !== 'snapshot' && frame?.type !== 'update')) return;
         if (!Array.isArray(frame.tags) || !frame.tags.every(validTag)) return invalid();
         last = Date.now();
+        publishTrends(projectId, frame.tags);
         for (const tag of frame.tags)
           if (!interest || interest.has(tag.path)) pending.set(tag.path, tag);
         if (frame.type === 'update' && !pending.size) return;
