@@ -22,10 +22,12 @@ export function describeTags(root: MonitorComponent) {
   return { paths: Array.from(paths).sort(), scripts };
 }
 export function RustTagPanel({
+  archive = false,
   paths,
   scripts,
   values,
 }: {
+  archive?: boolean;
   paths: string[];
   scripts: boolean;
   values: ReadonlyMap<string, TagFrame>;
@@ -42,7 +44,7 @@ export function RustTagPanel({
     >
       <div className="flex items-center justify-between">
         <strong>Теги схемы</strong>
-        <Badge tone="success">На связи</Badge>
+        {archive ? <Badge tone="warning">Архив</Badge> : <Badge tone="success">На связи</Badge>}
       </div>
       {scripts && (
         <Banner tone="warning">
@@ -76,7 +78,9 @@ export function RustTagPanel({
                     className="ml-auto text-xs text-muted-foreground"
                     title={new Date(tag.ts).toLocaleString('ru-RU')}
                   >
-                    {new Date(tag.ts).toLocaleTimeString('ru-RU')}
+                    {archive
+                      ? new Date(tag.ts).toLocaleString('ru-RU')
+                      : new Date(tag.ts).toLocaleTimeString('ru-RU')}
                   </time>
                 )}
               </div>

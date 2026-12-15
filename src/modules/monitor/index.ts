@@ -26,6 +26,7 @@ export { useMonitorMode } from './model/useMonitorMode';
 export { useMonitorWindows } from './model/useMonitorWindows';
 
 // UI
+export { RustReplay } from './ui/RustReplay';
 export { RustMonitor } from './ui/RustMonitor';
 export { ArchivePlayerBar } from './ui/ArchivePlayerBar';
 export { AutomationTaskPanel, countTaskProblems } from './ui/AutomationTaskPanel';

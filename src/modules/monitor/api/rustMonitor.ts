@@ -50,6 +50,13 @@ function checkRelease(response: Response, release: number) {
   if (response.headers.get(RELEASE_VERSION_HEADER) !== String(release))
     throw new Error('Выпуск изменился. Ожидание синхронизации.');
 }
+export async function replayScenes(projectId: number, signal: AbortSignal) {
+  const response = await request(project(projectId) + '/scenes', 'GET', signal);
+  const data = list.safeParse(await response.json());
+  if (!data.success) throw new Error('Неверный список схем выпуска');
+  checkRelease(response, data.data.releaseNo);
+  return data.data;
+}
 export async function monitorScenes(projectId: number, release: number, signal?: AbortSignal) {
   const response = await request(project(projectId) + '/scenes', 'GET', signal);
   checkRelease(response, release);
