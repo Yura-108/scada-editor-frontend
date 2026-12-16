@@ -42,6 +42,16 @@
 принадлежность схемы проекту и передаёт запрос в соответствующий `/api/v1/editor/scenes/{id}/versions`.
 Каналы, администрирование и монитор подключаются отдельно.
 
+### Таблицы данных Rust
+
+На странице /data сервер выбирает вариант раздела по RUST_GATEWAY_URL.
+GET и POST /api/editor/rust/data/{projectId} работают с /api/v1/editor/projects/{projectId}/data-tables.
+Для GET, PUT и DELETE по /api/editor/rust/data/{projectId}/{tableId} BFF проверяет принадлежность
+таблицы проекту и обращается к /api/v1/editor/data-tables/{tableId} с Rust-сессией.
+POST принимает сам документ и возвращает Location в адресах BFF. PUT передаёт SaveRequest
+с saveKind manual. DELETE требует basedOnVersion в строке запроса. При конфликте повторной записи нет.
+Для таблиц действуют контракты 2 (§11) и 6 (§4а) версии 1.18.0.
+
 ## Backend & data flow
 
 This is a **frontend + BFF**, not a standalone app. Everything under `src/app/api/**/route.ts` is a thin proxy to a separate (Java/Spring) backend:
