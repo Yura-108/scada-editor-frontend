@@ -10,7 +10,7 @@ import type { MonitorComponent, TagFrame } from '@/shared/contracts/rust';
 import { archiveValues, chartSeries } from '../api/rustArchive';
 import { watchTrends, livePoint } from './rustTrendFeed';
 
-function trendPlan(root: MonitorComponent) {
+export function trendPlan(root: MonitorComponent) {
   const paths = new Set<string>();
   let seconds = 0;
   function visit(node: MonitorComponent) {
