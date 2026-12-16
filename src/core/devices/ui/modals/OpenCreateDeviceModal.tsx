@@ -1,23 +1,24 @@
-import { useModalStore } from "@/shared/ui/dialog/modalStore";
-import { toast } from "sonner";
-import { useState } from "react";
-import {Button} from "@/shared/ui/Button";
-import {Field} from "@/shared/ui/field/Field";
-import {Input} from "@/shared/ui/field/Input";
-import {Select} from "@/shared/ui/field/Select";
-import {useCloseModal} from "@/shared/ui/dialog/useCloseModal";
-import {DialogBody, DialogFooter, DialogHeader} from "@/shared/ui/dialog/DialogParts";
-import {addDevice} from "../../model/deviceActions";
-import {getDeviceTemplates} from "../../model/deviceDictionaries";
+import { useModalStore } from '@/shared/ui/dialog/modalStore';
+import { toast } from 'sonner';
+import { useSessionUserStore } from '@/core/access';
+import { useState } from 'react';
+import { Button } from '@/shared/ui/Button';
+import { Field } from '@/shared/ui/field/Field';
+import { Input } from '@/shared/ui/field/Input';
+import { Select } from '@/shared/ui/field/Select';
+import { useCloseModal } from '@/shared/ui/dialog/useCloseModal';
+import { DialogBody, DialogFooter, DialogHeader } from '@/shared/ui/dialog/DialogParts';
+import { addDevice } from '../../model/deviceActions';
+import { getDeviceTemplates } from '../../model/deviceDictionaries';
 
 /**
  * Шаблоны узлов приходят кодами (`dev`, `sub`, `cha`…). В списке — словом, код в скобках:
  * по нему шаблон узнаёт тот, кто привык к старой системе (#16 п. 8). Незнакомый код — как есть.
  */
 const TEMPLATE_NAMES: Record<string, string> = {
-  dev: "Устройство",
-  sub: "Подустройство",
-  cha: "Канал",
+  dev: 'Устройство',
+  sub: 'Подустройство',
+  cha: 'Канал',
 };
 const templateLabel = (code: string) => {
   const name = TEMPLATE_NAMES[code.trim().toLowerCase()];
@@ -25,12 +26,8 @@ const templateLabel = (code: string) => {
 };
 
 interface Props {
-  onLoadAction: (node: {
-    type: number;
-    idNode: string;
-    parentKey: string;
-  }) => Promise<void>;
-  templateList: {key: number; value: string}[];
+  onLoadAction: (node: { type: number; idNode: string; parentKey: string }) => Promise<void>;
+  templateList: { key: number; value: string }[];
   nodeKey: string;
 }
 
@@ -38,7 +35,7 @@ export function CreateDeviceContent({ onLoadAction, templateList, nodeKey }: Pro
   const closeModal = useCloseModal();
 
   const [selectedValue, setSelectedValue] = useState<string>(String(templateList[0].key));
-  const [inputValue, setInputValue] = useState<string>("");
+  const [inputValue, setInputValue] = useState<string>('');
 
   const handleConfirm = () => {
     if (!inputValue.trim()) return;
@@ -47,7 +44,7 @@ export function CreateDeviceContent({ onLoadAction, templateList, nodeKey }: Pro
       type: Number(selectedValue),
       idNode: inputValue,
       parentKey: nodeKey,
-    }
+    };
 
     void onLoadAction(newDevice);
     closeModal();
@@ -67,11 +64,18 @@ export function CreateDeviceContent({ onLoadAction, templateList, nodeKey }: Pro
             defaultValue={String(templateList[0].key)}
             onValueChange={setSelectedValue}
             placeholder="Выберите тип…"
-            options={templateList.map((template) => ({value: String(template.key), label: templateLabel(template.value)}))}
+            options={templateList.map((template) => ({
+              value: String(template.key),
+              label: templateLabel(template.value),
+            }))}
           />
         </Field>
         <Field label="Имя узла">
-          <Input value={inputValue} onChange={(e) => setInputValue(e.target.value)} placeholder="Например, TANK5" />
+          <Input
+            value={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            placeholder="Например, TANK5"
+          />
         </Field>
       </DialogBody>
 
@@ -83,14 +87,17 @@ export function CreateDeviceContent({ onLoadAction, templateList, nodeKey }: Pro
         </Button>
       </DialogFooter>
     </>
-  )
+  );
 }
 
 export function OpenCreateDeviveModal(nodeKey: string) {
-  const {openModal} = useModalStore.getState();
+  const { openModal } = useModalStore.getState();
   const deviceTemplateList = getDeviceTemplates();
 
-  const templates = deviceTemplateList?.templates ?? [];
+  const availableTemplates = deviceTemplateList?.templates ?? [];
+  const templates = useSessionUserStore.getState().rustBackend
+    ? [...availableTemplates, { key: 0, value: 'Без шаблона' }]
+    : availableTemplates;
 
   // Раньше при пустом списке пункт «Добавить» молча ничего не делал — теперь
   // объясняем причину вместо тишины.
@@ -99,6 +106,8 @@ export function OpenCreateDeviveModal(nodeKey: string) {
     return;
   }
 
-  openModal(<CreateDeviceContent onLoadAction={addDevice} templateList={templates} nodeKey={nodeKey} />, {size: "md", closeOnOverlay: false});
+  openModal(
+    <CreateDeviceContent onLoadAction={addDevice} templateList={templates} nodeKey={nodeKey} />,
+    { size: 'md', closeOnOverlay: false },
+  );
 }
-

@@ -1,3 +1,4 @@
+import { mutateEditor } from '@/server/proxy/rustEditorMutations';
 import { NextResponse, type NextRequest } from 'next/server';
 import { protectedRoute } from '@/server/auth/protected';
 import { rustMutationAllowed } from '@/server/auth/rustAuthRoutes';
@@ -85,5 +86,14 @@ export async function PUT(
   if (projectId === null || projectId < 1) return invalidProjectId();
 
   const body = await readRustSaveBody(request);
-  return typeof body === 'string' ? proxyRustScene(request, projectId, id, body) : body;
+  return typeof body === 'string'
+    ? proxyRustScene(request, projectId, id, { document: body })
+    : body;
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  return mutateEditor(request, 'scenes', Number((await params).id));
 }

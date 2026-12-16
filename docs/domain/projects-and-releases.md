@@ -87,3 +87,13 @@ column (`editor.project_runtime.image`), not in the project's states, so it is *
 
 В истории автоматизации и таблиц видимые строки подгружают снимки соседних версий для
 краткой сводки. Те же снимки используются при открытии подробностей.
+
+## Назначение экземпляра runtime на Rust
+
+Страница `/admin/runtime` доступна только администратору в режиме Rust.
+BFF передаёт разрешённые операции `/api/runtime/instances` в `/api/v1/runtime/instances` через Rust gateway.
+Права проверяет сервис. Адрес экземпляра хранится как поле реестра, браузер и BFF не обращаются к нему напрямую.
+Назначение не меняет prod-выпуск или флаг эксплуатации. Для запуска нужны все три условия.
+После успешной записи клиент заново запрашивает реестр. При `409 paths_uncovered` он показывает пути из `uncoveredPaths`.
+
+[Контракт монитора, раздел 2](https://github.com/Bidway/scada-editor-backend/blob/rust-main/rust/crates/contracts/docs/contract-7-monitor.md)

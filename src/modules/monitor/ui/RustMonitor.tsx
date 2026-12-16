@@ -1,5 +1,7 @@
 'use client';
 import { useMemo, useCallback, useEffect, useRef, useState } from 'react';
+import { RustInspector } from './RustInspector';
+import { Tabs } from '@/shared/ui/Tabs';
 import { useQuery } from '@tanstack/react-query';
 import { lastProjectId, rememberProject } from '@/core/project';
 import { PageFrame } from '@/shared/ui/page/PageFrame';
@@ -125,6 +127,7 @@ function Release({
 
 function LiveProject({ project, wsOrigin }: { project: number; wsOrigin: string }) {
   const [state, setState] = useState<ConnectionState>({});
+  const [mode, setMode] = useState<'scene' | 'objects' | 'values'>('scene');
   const [attempt, retry] = useState(0);
   const ref = useRef<ReturnType<typeof connectMonitor> | null>(null);
   useEffect(() => {
@@ -138,12 +141,36 @@ function LiveProject({ project, wsOrigin }: { project: number; wsOrigin: string 
   const select = useCallback((id: string, paths?: string[]) => ref.current?.select(id, paths), []);
   if (state.feed)
     return (
-      <Release
-        key={attempt + '-' + state.feed.generation}
-        project={project}
-        feed={state.feed}
-        select={select}
-      />
+      <>
+        <div className="flex items-center gap-3 border-b bg-card px-4 py-1">
+          <Tabs
+            aria-label="Вид монитора"
+            value={mode}
+            onValueChange={setMode}
+            items={[
+              { value: 'scene', label: 'Схема' },
+              { value: 'objects', label: 'Объекты' },
+              { value: 'values', label: 'Значения проекта' },
+            ]}
+          />
+          {mode !== 'scene' && <Badge>prod №{state.feed.release}</Badge>}
+        </div>
+        {mode !== 'scene' ? (
+          <RustInspector
+            key={state.feed.generation + '-' + mode}
+            project={project}
+            release={state.feed.release}
+            all={mode === 'values'}
+          />
+        ) : (
+          <Release
+            key={attempt + '-' + state.feed.generation}
+            project={project}
+            feed={state.feed}
+            select={select}
+          />
+        )}
+      </>
     );
   if (state.message)
     return (

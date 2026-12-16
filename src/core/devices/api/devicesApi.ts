@@ -1,6 +1,7 @@
 import type { DeviceParamsLayoutType } from '../types/nodeTypes';
 import type { NodeParamType, NodeType } from '../types/channelsTypes';
-import { describeDenial, errorTextFromJson, isAccessDenial } from '@/core/access';
+import { errorTextFromJson } from '@/core/access';
+import { rustProblemOf } from '@/shared/api/rustProblem';
 
 /**
  * Запросы базы каналов (`/api/device/*`, блокировки `/api/lock`, `/api/unlock`).
@@ -24,17 +25,9 @@ const parseOk = async <T>(res: Response, fallback: string): Promise<T> => {
   }
 
   if (!res.ok) {
-    // Отказ по веткам каталога — `{error: "FORBIDDEN", reason: "PATH_NOT_ALLOWED"}`.
-    if (isAccessDenial(body)) throw new Error(describeDenial(body));
-    const message =
-      (body &&
-      typeof body === 'object' &&
-      typeof (body as { message?: unknown }).message === 'string'
-        ? (body as { message: string }).message
-        : '') ||
-      text.slice(0, 200) ||
-      `${fallback} (${res.status})`;
-    throw new Error(message);
+    throw new Error(
+      errorTextFromJson(res.status, body, text.slice(0, 200) || `${fallback} (${res.status})`),
+    );
   }
 
   return body as T;
@@ -47,7 +40,10 @@ export type DeviceTemplateList = { templates: { key: number; value: string }[] }
 
 export const fetchParamLayout = async (): Promise<DeviceParamsLayoutType[]> => {
   const res = await fetch('/api/device/param/layout');
-  const data: { descriptions: DeviceParamsLayoutType[] } = await res.json();
+  const data = await parseOk<{ descriptions: DeviceParamsLayoutType[] }>(
+    res,
+    'Не удалось загрузить типы параметров',
+  );
   return data.descriptions;
 };
 
@@ -55,12 +51,10 @@ export const fetchParamLayout = async (): Promise<DeviceParamsLayoutType[]> => {
 export const fetchFullHierarchy = async (project: string) => {
   const res = await fetch(`/api/device/fullHierarchy?project=${encodeURIComponent(project)}`);
 
-  if (!res.ok) {
-    throw new Error(`Ошибка загрузки: ${project}`);
-  }
-
-  const json: { nodes: { key: string }[]; params: NodeParamType[] } = await res.json();
-  return json;
+  return parseOk<{ nodes: { key: string }[]; params: NodeParamType[] }>(
+    res,
+    `Ошибка загрузки: ${project}`,
+  );
 };
 
 /** Прямые дети площадки с параметрами; null — ответ не 2xx. */
@@ -79,7 +73,8 @@ export const fetchDeviceTemplates = async (): Promise<DeviceTemplateList> => {
 
 /** Возвращает ключи, которые удалось заблокировать (чужие блокировки не попадут). */
 export const lockDevices = async (keys: string[]): Promise<string[]> => {
-  const res = await fetch(`api/lock/`, {
+  const res = await fetch('/api/lock/', {
+    headers: { 'Content-Type': 'application/json' },
     method: 'POST',
     body: JSON.stringify(keys),
   });
@@ -88,7 +83,7 @@ export const lockDevices = async (keys: string[]): Promise<string[]> => {
 
 /** Возвращает ключи, с которых блокировка снята. */
 export const unlockDevices = async (keys: string[]): Promise<string[]> => {
-  const res = await fetch(`api/unlock/`, {
+  const res = await fetch('/api/unlock/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(keys),
@@ -109,12 +104,20 @@ export const createDeviceRequest = async (node: {
   return parseOk<{ nodeDTO: NodeType; params: NodeParamType[] }>(res, 'Не удалось создать узел');
 };
 
-export const deleteDeviceRequest = async (key: string) => {
-  // Ключ узла — путь с точками и кириллицей: кодируем сами, а не полагаемся на браузер.
-  const res = await fetch(`/api/device/${encodeURIComponent(key)}`, {
-    method: 'DELETE',
-    headers: { 'Content-Type': 'application/json' },
-  });
+export class DeviceCascadeRequired extends Error {}
+
+export const deleteDeviceRequest = async (key: string, cascade = false) => {
+  const query = cascade ? '?cascade=true' : '';
+  const res = await fetch(`/api/device/${encodeURIComponent(key)}${query}`, { method: 'DELETE' });
+  if (!cascade && res.status === 409) {
+    const body = await res
+      .clone()
+      .json()
+      .catch(() => null);
+    if (rustProblemOf(body)?.code === 'conflict') {
+      throw new DeviceCascadeRequired(errorTextFromJson(res.status, body, 'У узла есть потомки'));
+    }
+  }
   await parseOk(res, 'Не удалось удалить узел');
 };
 
@@ -135,19 +138,11 @@ export const deleteImportedProjectRequest = async (site: string, project: string
 
 /** Удаление параметра с проверкой ответа (пункт меню «Удалить»). */
 export const deleteParamRequest = async (key: string) => {
-  const res = await fetch(`/api/device/param/${key}`, {
+  const res = await fetch(`/api/device/param/${encodeURIComponent(key)}`, {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
   });
   await parseOk(res, 'Не удалось удалить параметр');
-};
-
-/** Удаление параметра без разбора ответа — так его исторически удаляет панель параметров. */
-export const deleteParamUnchecked = async (key: string) => {
-  await fetch(`/api/device/param/${key}`, {
-    method: 'DELETE',
-    headers: { 'Content-Type': 'application/json' },
-  });
 };
 
 export const createParamRequest = async (param: {

@@ -43,9 +43,18 @@ ReplayRequest в /api/v1/runtime/projects/{projectId}/archive/replay. Лимит
 
 ## Trends: pens are tag properties, data comes from the tag archive
 
-Contract: `docs/contract/2026-09-28-tag-archive-contract.md` (all sections implemented; the
+Java contract: `docs/contract/2026-09-28-tag-archive-contract.md` (all sections implemented; the
 operator action journal, section 5, is the read-only `/actions` page — `GET /api/runtime/actions`
 returns a bare array with no total, so "more" means "the last page was full").
+
+В режиме Rust журнал на `/actions` читает один выбранный проект (контракт 7, §7б).
+BFF `GET /api/runtime/actions` переносит `projectId` в путь
+`/api/v1/runtime/projects/{projectId}/actions`. Фильтры включают период UTC
+`[from, to)`, точный логин и вид события. При смене проекта сбрасываются запрос, строки и курсор.
+Одиночный `?projectId=` выбирает доступный проект после загрузки списка. Запрос журнала запускает пользователь. Ручной выбор и сброс имеют приоритет над ссылкой.
+«Показать ещё» отправляет прежние фильтры с `after` из `next` независимо от длины страницы.
+`tags[].name` обозначает имя аргумента для `ACTION` и полный путь тега для
+`TAG_WRITE` и `INTERNAL_WRITE`. При частичном отказе журнал показывает причину из `error`.
 
 - **A pen is a tag property** of the `trend` element (`property_type === "Тег"`, name `pen1`,
   `pen2`, …). Its look lives in `element.trend` (`{window, step, min, max, pens: {<name>: {color,

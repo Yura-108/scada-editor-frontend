@@ -89,5 +89,5 @@ export async function createSceneGuarded(): Promise<void> {
 
   const created = await useEditorStore.getState().createScene();
   // Палитра зависит от проекта и подгружается вместе со схемой.
-  if (created) await loadPaletteItems();
+  if (created && useEditorStore.getState().scene?.backend !== 'rust') await loadPaletteItems();
 }

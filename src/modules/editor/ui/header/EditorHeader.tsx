@@ -5,6 +5,7 @@ import { PageHeader } from '@/shared/ui/page/PageHeader';
 import type { SectionHelp } from '@/shared/ui/page/PageHelp';
 import { EditorStatusBadges } from './EditorStatusBadges';
 import { ProjectPicker } from './ProjectPicker';
+import { RustDocumentActions } from './RustDocumentActions';
 import { ScenePicker } from './ScenePicker';
 
 /**
@@ -13,9 +14,11 @@ import { ScenePicker } from './ScenePicker';
  * раскрывается выбор схемы.
  */
 export function EditorHeader({
+  rust,
   help,
   helpSectionId,
 }: {
+  rust: boolean;
   help: SectionHelp;
   helpSectionId: string;
 }) {
@@ -35,6 +38,7 @@ export function EditorHeader({
         onPicked={() => setSceneOpen(true)}
       />
       <ScenePicker open={sceneOpen} onOpenChange={setSceneOpen} />
+      {rust && <RustDocumentActions />}
     </PageHeader>
   );
 }

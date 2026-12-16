@@ -1,19 +1,19 @@
-"use client";
+'use client';
 
-import React, {useRef} from "react";
-import {useEffect} from "react";
-import clsx from "clsx";
-import {ContextMenuProps} from "../types/contextMenu.type";
-import {useEditingDevices} from "../model/useIsEditingDevice";
-import {useDeviceTreeStore} from "../model/deviceTreeStore";
-import { useSessionUserStore } from "@/core/access";
-import { PARAM_IMPORT_SOURCE } from "../types/cdbxImport.types";
+import React, { useRef } from 'react';
+import { useEffect } from 'react';
+import clsx from 'clsx';
+import { ContextMenuProps } from '../types/contextMenu.type';
+import { useEditingDevices } from '../model/useIsEditingDevice';
+import { useDeviceTreeStore } from '../model/deviceTreeStore';
+import { useSessionUserStore } from '@/core/access';
+import { PARAM_IMPORT_SOURCE } from '../types/cdbxImport.types';
 
 const ContextMenu = <T extends string = string>({
   menu,
   items,
   onAction,
-  onClose
+  onClose,
 }: ContextMenuProps<T>) => {
   const menuRef = useRef<HTMLDivElement>(null);
   // Куда вернуть фокус после закрытия (строка дерева/параметра, с которой меню открыли).
@@ -108,9 +108,9 @@ const ContextMenu = <T extends string = string>({
   // бэкенд и разрешает удалять базу целиком. Ищем ПО ИМЕНИ, а не по id типа: id справочника
   // на разных стендах разные, бэкенд сам сопоставляет их по имени.
   const isImportedProject = useDeviceTreeStore(
-    (s) => Boolean(menuKey) && s.params.some(
-      (p) => p.parentKey === menuKey && p.name === PARAM_IMPORT_SOURCE,
-    ),
+    (s) =>
+      Boolean(menuKey) &&
+      s.params.some((p) => p.parentKey === menuKey && p.name === PARAM_IMPORT_SOURCE),
   );
 
   if (!menu.visible) return null;
@@ -119,15 +119,15 @@ const ContextMenu = <T extends string = string>({
   // администратору. Корень дерева и площадка всегда выше любой ветки проекта, а удаление
   // импортированной базы целиком — тоже только администратору. Остальное решает бэкенд
   // (403 PATH_NOT_ALLOWED с понятным текстом).
-  const admin = useSessionUserStore.getState().admin;
+  const { admin, rustBackend } = useSessionUserStore.getState();
 
   // Меню дерева устройств содержит пункты площадки/проекта; меню параметров — нет.
   // Логику по уровням применяем только к дереву, чтобы не сломать меню параметров.
   const isDeviceMenu = items.some(
-    (i) => i.key === 'add_site' || i.key === 'add_project' || i.key === 'exit_edit'
+    (i) => i.key === 'add_site' || i.key === 'add_project' || i.key === 'exit_edit',
   );
 
-  const visibleItems = items.filter(item => {
+  const visibleItems = items.filter((item) => {
     if (isDeviceMenu) {
       // Корень дерева (ПКМ по пустой области) — только «Добавить площадку»
       if (menuKey === null) {
@@ -152,13 +152,12 @@ const ContextMenu = <T extends string = string>({
           return editing;
         case 'delete':
           return editing && (admin || level >= 2);
-        // Выгрузка и удаление целиком — только на узле проекта и только у импортированной
-        // базы: собранную руками (например, BN1_MCA1) бэкенд удалять откажется, а тегов с
-        // «Именем в ПЛК» у неё нет, и выгрузка вернула бы 404.
+        // Rust экспортирует любой читаемый корень с каналами. Признак импортированной
+        // базы для удаления проверяет сам шлюз.
         case 'export_gateway':
-          return level === 2 && isImportedProject;
+          return rustBackend || (level === 2 && isImportedProject);
         case 'delete_import':
-          return admin && level === 2 && isImportedProject;
+          return admin && level === 2 && (rustBackend || isImportedProject);
         default:
           return false;
       }
@@ -184,11 +183,10 @@ const ContextMenu = <T extends string = string>({
       aria-label="Контекстное меню"
       onKeyDown={handleMenuKeyDown}
       className="fixed z-dropdown"
-      style={{top: menu.y, left: menu.x}}
+      style={{ top: menu.y, left: menu.x }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div
-        className="bg-card rounded-xl shadow-2xl border border-border overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
+      <div className="bg-card rounded-xl shadow-2xl border border-border overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150">
         <div className="py-2 min-w-[180px]">
           {visibleItems.map((item) => (
             <React.Fragment key={item.key}>
@@ -214,9 +212,7 @@ const ContextMenu = <T extends string = string>({
                 {item.icon && <span className="shrink-0">{item.icon}</span>}
                 <span>{item.label}</span>
               </button>
-              {item.dividerAfter && (
-                <hr role="separator" className="border-border mx-2"/>
-              )}
+              {item.dividerAfter && <hr role="separator" className="border-border mx-2" />}
             </React.Fragment>
           ))}
         </div>

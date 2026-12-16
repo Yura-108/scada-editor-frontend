@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CircleAlert, RefreshCw } from 'lucide-react';
 import { Banner } from '@/shared/ui/Banner';
 import { Button } from '@/shared/ui/Button';
@@ -10,18 +10,18 @@ import type { SectionHelp } from '@/shared/ui/page/PageHelp';
 import { Spinner } from '@/shared/ui/Spinner';
 import { journalFilterBar, JournalField, JournalPresets, toLocalInput } from '@/modules/logs';
 import { useEditorStore } from '@/modules/editor';
-import {
-  ACTION_KIND_LABEL,
-  fetchActionLog,
-  type ActionKind,
-  type ActionLogFilter,
-  type ActionLogRecord,
-} from '@/modules/monitor';
+import { ACTION_KIND_LABEL, type ActionKind } from '@/modules/monitor';
 import { Input } from '@/shared/ui/field/Input';
 import { Select } from '@/shared/ui/field/Select';
 import { ActionsTable } from './ActionsTable';
+import { linkedProjectId } from './linkedProjectId';
+import { useActionPages } from './useActionPages';
 
-const PAGE_SIZE = 100;
+function localTime(ts: number, rust: boolean) {
+  const minute = toLocalInput(ts);
+  return rust ? minute + new Date(ts).toISOString().slice(16, 23) : minute;
+}
+
 const ACTIONS_HELP = {
   title: 'Действия операторов',
   body: (
@@ -35,7 +35,7 @@ const ACTIONS_HELP = {
       <li>Уточните поиск по виду действия или точному логину оператора.</li>
       <li>
         В строке указано, что сделал оператор и чем закончилось действие, например запись значения
-        тега или запуск процедуры.
+        тега или нажатие кнопки.
       </li>
       <li>Изменения настроек устройств и каналов ищите в разделе «Изменения базы каналов».</li>
     </ul>
@@ -47,7 +47,13 @@ const ACTIONS_HELP = {
  * записи тегов из «Опций». Только чтение; фильтры применяются кнопкой, чтобы не слать запрос
  * на каждый символ имени пользователя.
  */
-export default function ActionsClient() {
+export default function ActionsClient({
+  rust,
+  linkedProject,
+}: {
+  rust: boolean;
+  linkedProject?: string;
+}) {
   const projectList = useEditorStore((s) => s.projectList);
   const loadProjectList = useEditorStore((s) => s.loadProjectList);
   useEffect(() => {
@@ -61,92 +67,37 @@ export default function ActionsClient() {
 
   // Черновик фильтра (поля формы) и применённый фильтр (по нему идут запросы).
   const [openedAt] = useState(() => Date.now());
-  const [draftFrom, setDraftFrom] = useState(() => toLocalInput(openedAt - 24 * 3600_000));
-  const [draftTo, setDraftTo] = useState(() => toLocalInput(openedAt));
-  const [projectId, setProjectId] = useState<number | null>(null);
+  const [draftFrom, setDraftFrom] = useState(() => localTime(openedAt - 24 * 3600_000, rust));
+  const [draftTo, setDraftTo] = useState(() => localTime(openedAt, rust));
+  // После ручного выбора (включая сброс) ссылка больше не влияет на фильтр.
+  const [selected, setProjectId] = useState<number | null>();
+  const projectId = selected === undefined ? linkedProjectId(linkedProject, projectList) : selected;
   const [username, setUsername] = useState('');
   const [kind, setKind] = useState<ActionKind | ''>('');
 
-  const [rows, setRows] = useState<ActionLogRecord[]>([]);
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  // Первый запрос уходит сразу при показе страницы — она и начинается «загружающейся».
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const filterRef = useRef<ActionLogFilter | null>(null);
-  const ctrlRef = useRef<AbortController | null>(null);
-
-  /** Только запрос и разбор ответа; «загрузка» выставляет вызывающий (см. startLoad). */
-  const request = useCallback((filter: ActionLogFilter, nextPage: number) => {
-    ctrlRef.current?.abort();
-    const ctrl = new AbortController();
-    ctrlRef.current = ctrl;
-    fetchActionLog(filter, nextPage, PAGE_SIZE, ctrl.signal)
-      .then((result) => {
-        if (ctrl.signal.aborted) return;
-        setRows((prev) => (nextPage === 0 ? result : [...prev, ...result]));
-        setPage(nextPage);
-        // Общего числа строк бэкенд не отдаёт: полная страница — значит, может быть ещё.
-        setHasMore(result.length === PAGE_SIZE);
-      })
-      .catch((e) => {
-        if (ctrl.signal.aborted) return;
-        setError(e instanceof Error ? e.message : String(e));
-      })
-      .finally(() => {
-        if (!ctrl.signal.aborted) setLoading(false);
-      });
-  }, []);
-
-  const load = useCallback(
-    (filter: ActionLogFilter, nextPage: number) => {
-      setLoading(true);
-      setError(null);
-      request(filter, nextPage);
-    },
-    [request],
+  const { rows, loading, error, clear, applyFilter, more, hasMore, requested } = useActionPages(
+    rust,
+    openedAt,
   );
-
-  const apply = useCallback(
-    (override?: { from: string; to: string }) => {
-      const from = new Date(override?.from ?? draftFrom).getTime();
-      const to = new Date(override?.to ?? draftTo).getTime();
-      if (Number.isNaN(from) || Number.isNaN(to) || from >= to) {
-        setError('Начало периода должно быть раньше конца');
-        return;
-      }
-      const filter: ActionLogFilter = { from, to, projectId, username, kind };
-      filterRef.current = filter;
-      load(filter, 0);
-    },
-    [draftFrom, draftTo, projectId, username, kind, load],
+  function apply(override?: { from: string; to: string }) {
+    applyFilter({
+      from: new Date(override?.from ?? draftFrom).getTime(),
+      to: new Date(override?.to ?? draftTo).getTime(),
+      projectId,
+      username,
+      kind,
+    });
+  }
+  function applyPreset(ms: number) {
+    const now = Date.now();
+    const range = { from: localTime(now - ms, rust), to: localTime(now, rust) };
+    setDraftFrom(range.from);
+    setDraftTo(range.to);
+    apply(range);
+  }
+  const kinds = (Object.keys(ACTION_KIND_LABEL) as ActionKind[]).filter((k) =>
+    rust ? k !== 'PROCEDURE' && k !== 'PROPERTY_WRITE' : k !== 'INTERNAL_WRITE',
   );
-
-  // Первый показ — последние сутки по всем проектам (фильтр по умолчанию, `loading` уже true).
-  //
-  // Отмена — из ЭТОГО же эффекта, без флага «уже загружали». Strict Mode в разработке
-  // монтирует компонент дважды: с флагом учебное размонтирование обрывало первый запрос,
-  // а повторное монтирование нового уже не слало — и `loading` оставался true навсегда
-  // (оборванный запрос его не сбрасывает). Так запрос просто уходит заново; уход со
-  // страницы по-прежнему обрывает текущий.
-  useEffect(() => {
-    const filter: ActionLogFilter = { from: openedAt - 24 * 3600_000, to: openedAt };
-    filterRef.current = filter;
-    request(filter, 0);
-    return () => ctrlRef.current?.abort();
-  }, [openedAt, request]);
-
-  const applyPreset = useCallback(
-    (ms: number) => {
-      const now = Date.now();
-      const next = { from: toLocalInput(now - ms), to: toLocalInput(now) };
-      setDraftFrom(next.from);
-      setDraftTo(next.to);
-      apply(next);
-    },
-    [apply],
-  );
-
   return (
     <PageFrame>
       {/* Каркас — как у остальных разделов: заголовок и фильтры под шапкой, список прокручивается. */}
@@ -154,7 +105,11 @@ export default function ActionsClient() {
         title="Действия операторов"
         help={ACTIONS_HELP}
         helpSectionId="actions"
-        description="Нажатия операторов в мониторе, управление процедурами и ручные записи тегов"
+        description={
+          rust
+            ? 'Действия в мониторе и записи тегов выбранного проекта'
+            : 'Нажатия операторов в мониторе, управление процедурами и ручные записи тегов'
+        }
         alwaysShowTitle
       />
       <form
@@ -168,6 +123,7 @@ export default function ActionsClient() {
           <Input
             size="sm"
             type="datetime-local"
+            step={rust ? 'any' : undefined}
             value={draftFrom}
             onChange={(e) => setDraftFrom(e.target.value)}
           />
@@ -176,18 +132,25 @@ export default function ActionsClient() {
           <Input
             size="sm"
             type="datetime-local"
+            step={rust ? 'any' : undefined}
             value={draftTo}
             onChange={(e) => setDraftTo(e.target.value)}
           />
         </JournalField>
         <JournalField label="Проект">
+          {/* При загрузке вариантов Radix может сбросить значение через скрытое поле формы. */}
           <Select
+            key={linkedProjectId(linkedProject, projectList) ?? 'manual'}
             size="sm"
             className="w-44"
             value={projectId == null ? '' : String(projectId)}
-            onValueChange={(v) => setProjectId(v ? Number(v) : null)}
+            onValueChange={(v) => {
+              if (rust && !projectList.length) return;
+              if (rust) clear();
+              setProjectId(v ? Number(v) : null);
+            }}
             options={[
-              { value: '', label: 'Все проекты' },
+              { value: '', label: rust ? 'Выберите проект' : 'Все проекты' },
               ...projectList.map((p) => ({ value: String(p.id), label: p.name })),
             ]}
           />
@@ -200,7 +163,7 @@ export default function ActionsClient() {
             onValueChange={(v) => setKind(v as ActionKind | '')}
             options={[
               { value: '', label: 'Все' },
-              ...(Object.keys(ACTION_KIND_LABEL) as ActionKind[]).map((k) => ({
+              ...kinds.map((k) => ({
                 value: k,
                 label: ACTION_KIND_LABEL[k],
               })),
@@ -218,7 +181,12 @@ export default function ActionsClient() {
             title="Логин целиком, с учётом регистра"
           />
         </JournalField>
-        <Button type="submit" variant="primary" size="sm" disabled={loading}>
+        <Button
+          type="submit"
+          variant="primary"
+          size="sm"
+          disabled={loading || (rust && projectId === null)}
+        >
           {loading ? <Spinner /> : <RefreshCw size={14} />}
           Показать
         </Button>
@@ -233,14 +201,22 @@ export default function ActionsClient() {
 
       <div className="flex-1 min-h-0 overflow-y-auto p-4">
         <div className="max-w-6xl mx-auto space-y-4">
-          <ActionsTable rows={rows} loading={loading} projectName={projectName} />
+          {rust && !requested && !error ? (
+            <p className="text-center text-sm text-foreground">
+              {projectId === null
+                ? 'Выберите проект и нажмите «Показать»'
+                : 'Нажмите «Показать», чтобы загрузить журнал'}
+            </p>
+          ) : (
+            <ActionsTable rows={rows} loading={loading || !!error} projectName={projectName} />
+          )}
 
           {hasMore && (
             <div className="flex justify-center">
               <button
                 type="button"
                 disabled={loading}
-                onClick={() => filterRef.current && load(filterRef.current, page + 1)}
+                onClick={more}
                 className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
               >
                 {loading && <Spinner />}

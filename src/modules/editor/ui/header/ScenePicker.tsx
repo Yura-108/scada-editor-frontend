@@ -32,7 +32,7 @@ export function ScenePicker({
       deleteScene: s.deleteScene,
     })),
   );
-  const canWrite = useCurrentProjectGrant().edit && scene?.backend !== 'rust';
+  const canWrite = useCurrentProjectGrant().edit;
   // Подписка, а не getState(): иконка скрепки обязана переключаться сразу по клику.
   const pins = usePinnedScenesStore((s) => s.pins);
   const togglePin = usePinnedScenesStore((s) => s.togglePin);
@@ -49,7 +49,7 @@ export function ScenePicker({
       danger: true,
     });
     if (!ok) return;
-    await deleteScene(item.id);
+    if (!(await deleteScene(item.id))) return;
     // Удалённая схема не должна остаться вкладкой быстрого доступа.
     unpin(item.id);
   };

@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { useSessionUserStore } from '@/core/access';
 import type { DeviceAction, ParamAction } from '../ui/contextMenuItems';
 import type { NodeParamType } from '../types/channelsTypes';
 import { OpenCreateDeviveModal } from '../ui/modals/OpenCreateDeviceModal';
@@ -11,7 +12,7 @@ import {
   deleteDeviceRequest,
   deleteImportedProjectRequest,
   deleteParamRequest,
-  deleteParamUnchecked,
+  DeviceCascadeRequired,
   errorMessage,
   patchParamsRequest,
 } from '../api/devicesApi';
@@ -51,21 +52,48 @@ export const addDevice = async (node: { type: number; idNode: string; parentKey:
     nodes: [...state.nodes, newNode],
     params: [...state.params, ...params],
   }));
+  if (parts.length <= 1) tree.getState().markCatalogChanged();
 };
+
+async function deleteNode(key: string) {
+  try {
+    await deleteDeviceRequest(key);
+  } catch (error) {
+    if (!(error instanceof DeviceCascadeRequired)) throw error;
+    const ok = await confirmModal({
+      title: 'Удалить узел вместе с потомками?',
+      description: error.message,
+      confirmLabel: 'Удалить поддерево',
+      danger: true,
+    });
+    if (!ok) return false;
+    await deleteDeviceRequest(key, true);
+  }
+  return true;
+}
 
 export const removeDevice = async (key: string) => {
   try {
-    await deleteDeviceRequest(key);
+    if (!(await deleteNode(key))) return;
   } catch (err) {
     console.error('Ошибка при удалении узла:', err);
     toast.error(errorMessage(err, 'Не удалось удалить узел'));
     return;
   }
 
+  const underDeletedNode = (path: string) => path === key || path.startsWith(`${key}.`);
   tree.setState((state) => ({
-    nodes: state.nodes.filter((n) => n.key !== key),
-    params: state.params.filter((p) => p.parentKey !== key),
+    nodes: state.nodes.filter((n) => !underDeletedNode(n.key)),
+    params: state.params.filter((p) => !underDeletedNode(p.parentKey)),
+    loadedRootPath: state.loadedRootPath?.filter((path) => !underDeletedNode(path)) ?? null,
   }));
+  const selection = useDeviceSelection.getState();
+  if (selection.selectedDevice && underDeletedNode(selection.selectedDevice))
+    selection.selectDevice(null);
+  useDeviceLocksStore.setState((state) => ({
+    editingDevices: state.editingDevices.filter((path) => !underDeletedNode(path)),
+  }));
+  if (key.split('.').length <= 2) tree.getState().markCatalogChanged();
   toast.success('Узел удалён');
 };
 
@@ -100,6 +128,7 @@ export const removeImportedProject = async (projectKey: string) => {
   } else {
     tree.setState({ nodes: [], params: [] });
   }
+  tree.getState().markCatalogChanged();
   toast.success('База каналов удалена');
 };
 
@@ -134,7 +163,7 @@ export const addParam = async (param: { id: number; value: string; parentKey: st
 
 export const removeParam = async (key: string) => {
   try {
-    await deleteParamUnchecked(key);
+    await deleteParamRequest(key);
 
     tree.setState((state) => ({
       params: state.params.filter((p) => p.key !== key),
@@ -182,7 +211,9 @@ export const handleContextAction = async (action: DeviceAction, nodeKey: string 
     if (!nodeKey) return;
     const confirmed = await confirmModal({
       title: 'Удалить узел?',
-      description: 'Узел и все дочерние элементы будут удалены. Действие необратимо.',
+      description: useSessionUserStore.getState().rustBackend
+        ? 'Узел будет удалён из базы каналов.'
+        : 'Узел и все дочерние элементы будут удалены. Действие необратимо.',
       confirmLabel: 'Удалить',
       danger: true,
     });

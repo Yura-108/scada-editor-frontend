@@ -31,6 +31,7 @@ async function request(path: string, method = 'GET', signal?: AbortSignal) {
   }
   return response;
 }
+export { request as monitorRequest, project as monitorProject };
 export async function monitorProjects() {
   const response = await request('/api/editor/projects');
   return normalizeProjectList(await response.json());
@@ -46,7 +47,7 @@ const list: z.ZodType<MonitorSceneList> = z.object({
   releaseNo: z.int().positive(),
   scenes: z.array(entry),
 });
-function checkRelease(response: Response, release: number) {
+export function checkRelease(response: Response, release: number) {
   if (response.headers.get(RELEASE_VERSION_HEADER) !== String(release))
     throw new Error('Выпуск изменился. Ожидание синхронизации.');
 }

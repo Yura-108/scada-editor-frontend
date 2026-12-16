@@ -1,11 +1,6 @@
-"use client";
-
-import dynamic from "next/dynamic";
-
-const Editor = dynamic(() => import("./EditorClient"), {
-  ssr: false,
-});
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
+import EditorEntry from './EditorEntry';
 
 export default function Page() {
-  return <Editor />;
+  return <EditorEntry rust={rustGatewayEnabled()} />;
 }

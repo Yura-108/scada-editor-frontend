@@ -2,9 +2,6 @@ import React, { useRef } from 'react';
 import { ListOrdered } from 'lucide-react';
 import { SceneTabs } from '../scene-tabs/SceneTabs';
 import { EditorPanel } from './EditorPanel';
-import SaveConflictDialog from '../versions/SaveConflictDialog';
-import StaleVersionBanner from '../versions/StaleVersionBanner';
-import AutosaveErrorBanner from '../versions/AutosaveErrorBanner';
 import { RecipesPanel } from '../recipes/RecipesPanel';
 import { useCurrentProjectGrant } from '@/core/access';
 import { PageFrame } from '@/shared/ui/page/PageFrame';
@@ -23,7 +20,7 @@ import { useEditorStore } from '../../model/editorStore';
 const RECIPES_TAB = { key: 'recipes', label: 'Рецепты', icon: ListOrdered } as const;
 const EDITOR_TAB = { key: 'editor', label: 'Редактор' } as const;
 
-export function WorkSpace() {
+export function WorkSpace({ rust = false }: { rust?: boolean }) {
   // Закрепления — настройка проекта: без права правки вкладки только видны.
   const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
   const canWrite = useCurrentProjectGrant().edit && !isRustDraft;
@@ -70,6 +67,7 @@ export function WorkSpace() {
     // область. Сама область не прокручивается — внешний скролл заблокирован.
     <PageFrame>
       <EditorHeader
+        rust={rust}
         help={showEditorPanels ? EDITOR_HELP : RECIPES_HELP}
         helpSectionId={showEditorPanels ? 'editor' : 'recipes'}
       />
@@ -91,16 +89,7 @@ export function WorkSpace() {
       >
         {/* Центральная область (Холст). Занимает 100% места, находится под панелями */}
         <div className="absolute inset-0 flex flex-col z-canvas">
-          {showEditorPanels &&
-            (isRustDraft ? (
-              <>
-                <StaleVersionBanner />
-                <AutosaveErrorBanner />
-                <SaveConflictDialog />
-              </>
-            ) : (
-              <ToolsPanel />
-            ))}
+          {showEditorPanels && <ToolsPanel />}
 
           {/* Полоса вкладок — общий компонент с монитором (SceneTabs).
               Отступы обязательны: боковые панели — absolute z-panel поверх main (z-canvas), без

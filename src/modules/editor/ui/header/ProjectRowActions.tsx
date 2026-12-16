@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Button } from '@/shared/ui/Button';
-import { confirmModal } from '@/shared/ui/dialog/confirmModal';
+import { confirmModal, promptModal } from '@/shared/ui/dialog/confirmModal';
 import { openAutobindModal } from '../project/OpenAutobindModal';
 import type { EditorProject } from '@/core/project';
 import { useEditorStore } from '../../model/editorStore';
@@ -30,6 +30,20 @@ export function ProjectRowActions({
   inOperation: boolean;
   onClose: () => void;
 }) {
+  const rustProjects = useEditorStore((s) => s.rustProjects);
+  const renameProject = useEditorStore((s) => s.renameProject);
+  const rename = async () => {
+    onClose();
+    const name = (
+      await promptModal({
+        title: 'Переименовать проект',
+        label: 'Название проекта',
+        defaultValue: project.name,
+        confirmLabel: 'Переименовать',
+      })
+    )?.trim();
+    if (name && name !== project.name) await renameProject(project.id, name);
+  };
   const deleteProject = useEditorStore((s) => s.deleteProject);
   const setProjectInOperation = useEditorStore((s) => s.setProjectInOperation);
 
@@ -111,6 +125,16 @@ export function ProjectRowActions({
       )}
       {admin && (
         <div className="mt-1 border-t border-border pt-1">
+          {rustProjects && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="w-full justify-start"
+              onClick={() => void rename()}
+            >
+              Переименовать проект
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"

@@ -2,6 +2,18 @@
 
 > Перенесено из CLAUDE.md без изменений. Держите в актуальном состоянии при правках этой области.
 
+## Администрирование в режиме Rust
+
+При заданном `RUST_GATEWAY_URL` страница `/admin` проверяет флаг `admin` профиля `/auth/me`.
+Окончательное решение по каждому запросу принимает сервис auth. BFF допускает только операции
+[контракта 4](https://github.com/Bidway/scada-editor-backend/blob/rust-main/rust/crates/contracts/docs/contract-4-auth-admin.md)
+и отзыв сеансов. Изменения проходят проверку источника, ошибки сохраняют формат `problem+json`.
+
+BFF преобразует `userId` в `id`, список прав в объект по `projectId`, а список путей в `{branches}` при записи.
+Без управления сервис получает уровень 1. Для снятия доступа отправляются три флага `false`.
+Флаг `templateLibrary` передаётся вместе с остальными флагами пользователя при каждом изменении карточки.
+Смена своего пароля через `PUT /api/auth/me/password` очищает cookie Rust при ответе 204.
+
 ## Access roles: hide what the backend will refuse
 
 Contract: `docs/contract/2026-10-15-access-roles-contract.md` (with a «Уточнения» section verified
