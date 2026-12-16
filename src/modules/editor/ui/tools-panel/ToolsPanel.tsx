@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useEditorStore } from '../../model/editorStore';
 import { useSceneFileImport } from './hooks/useSceneFileImport';
 import { useToolbarAccess } from './hooks/useToolbarAccess';
 import { ArrangeButtons } from './ArrangeButtons';
@@ -33,9 +32,8 @@ import AutosaveErrorBanner from '../versions/AutosaveErrorBanner';
 /** Группа кнопок переносится целиком; разделитель — в конце группы, а не в начале строки. */
 const group = 'flex gap-1.5';
 
-export function ToolsPanel() {
+export function ToolsPanel({ rust }: { rust: boolean }) {
   const [historyOpen, setHistoryOpen] = useState(false);
-  const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
 
   const { sceneBelongsToProject, canEdit, canWrite, canSave } = useToolbarAccess();
   const { importInputRef, handleImport, handleImportFile } =
@@ -55,7 +53,7 @@ export function ToolsPanel() {
         data-canvas-overlay="top"
         className="flex min-w-0 max-w-full flex-wrap justify-center gap-x-1.5 gap-y-1 p-1.5 bg-card dark:bg-card/50 backdrop-blur-xl border border-border rounded-2xl shadow-2xl pointer-events-auto"
       >
-        {!isRustDraft && (
+        {!rust && (
           <div className={group}>
             <SceneButtons canEdit={canEdit} onImport={handleImport} />
             <ToolbarDivider />
@@ -66,13 +64,13 @@ export function ToolsPanel() {
           <HistoryButtons
             canEdit={canEdit}
             canWrite={canWrite}
-            historyOnly={isRustDraft}
+            historyOnly={rust}
             onToggleHistory={() => setHistoryOpen((v) => !v)}
           />
-          {!isRustDraft && <ToolbarDivider />}
+          {!rust && <ToolbarDivider />}
         </div>
 
-        {!isRustDraft && (
+        {!rust && (
           <div className={group}>
             <ArrangeButtons canEdit={canEdit} />
             {canWrite && <SaveButton canSave={canSave} />}
@@ -93,7 +91,7 @@ export function ToolsPanel() {
           вкладке «Редактор». Сама <nav> не ловит указатель (pointer-events-none),
           поэтому потомки включают его себе сами. */}
       <VersionPreviewBanner />
-      {!isRustDraft && <SceneChangedBanner />}
+      {!rust && <SceneChangedBanner />}
       <StaleVersionBanner />
       <AutosaveErrorBanner />
       {/* Сама панель уходит порталом в body — над боковыми панелями (см. VersionHistoryPanel). */}

@@ -29,8 +29,9 @@ interface SceneChangedMessage {
  * Монтировать ОДИН раз — в странице редактора. Решение, показывать ли сообщение (своё
  * сохранение, уже догнанная версия), принимает `visibleSceneChange`, а не этот хук.
  */
-export function useSceneChangedNotifications() {
+export function useSceneChangedNotifications(enabled: boolean) {
   useEffect(() => {
+    if (!enabled) return;
     let subscription: StompSubscription | null = null;
     let subscribedSceneId: number | null = null;
 
@@ -100,5 +101,5 @@ export function useSceneChangedNotifications() {
       if (client.connected) subscription?.unsubscribe();
       void client.deactivate();
     };
-  }, []);
+  }, [enabled]);
 }

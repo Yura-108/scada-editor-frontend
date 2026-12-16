@@ -5,12 +5,12 @@ import { PanelLeft, PanelLeftClose } from 'lucide-react';
 import { IconButton } from '@/shared/ui/IconButton';
 import { Tabs, tabPanelProps, type TabItem } from '@/shared/ui/Tabs';
 import { LayersPanel } from '../layers-panel/LayersPanel';
-import { useEditorStore } from '../../model/editorStore';
 import Palette from '../palette/Palette';
 import { LEFT_COLLAPSE, LEFT_MAX, type LeftTabType } from './lib/workspaceLayout';
 import { ResizeHandle } from './ResizeHandle';
 
 interface LeftPanelProps {
+  rust: boolean;
   width: number;
   /** Панель видна: вкладка «Редактор» и не свёрнута. */
   shown: boolean;
@@ -32,6 +32,7 @@ const LEFT_TAB_ITEMS: TabItem<LeftTabType>[] = [
 
 /** Левая панель — абсолютная, прилипшая к левому краю: «Палитра» и «Слои». */
 export function LeftPanel({
+  rust,
   width,
   shown,
   visible,
@@ -49,14 +50,13 @@ export function LeftPanel({
       document.getElementById(next ? 'left-panel-collapse' : 'left-panel-expand')?.focus(),
     );
   };
-  const isRustDraft = useEditorStore((state) => state.scene?.backend === 'rust');
-  const activeTab = isRustDraft ? 'layers' : leftTab;
+  const activeTab = rust ? 'layers' : leftTab;
   const tabLabel = activeTab === 'palette' ? 'Палитра' : 'Слои';
 
   return (
     <div
       role={shown ? 'complementary' : undefined}
-      aria-label={shown ? 'Палитра и слои' : undefined}
+      aria-label={shown ? (rust ? 'Слои' : 'Палитра и слои') : undefined}
       // Лежит поверх холста — «вписать» не уводит схему под неё (canvas/lib/visibleArea).
       data-canvas-overlay="left"
       style={{ width: 'var(--ws-left-w)' }}
@@ -74,7 +74,7 @@ export function LeftPanel({
             aria-label="Левая панель"
             value={activeTab}
             onValueChange={setLeftTab}
-            items={isRustDraft ? LEFT_TAB_ITEMS.slice(1) : LEFT_TAB_ITEMS}
+            items={rust ? LEFT_TAB_ITEMS.slice(1) : LEFT_TAB_ITEMS}
             stretch
             className="flex-1 min-w-0"
           />

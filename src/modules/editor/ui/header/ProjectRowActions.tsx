@@ -14,7 +14,7 @@ import { openReleasesModal } from '../project/ReleasesModal';
  * удаление. Каждая ведёт к окну или подтверждению, поэтому сначала закрывает список
  * (`onClose`) — иначе окно открылось бы под ним.
  *
- * Права те же, что были в окне «Выберите проект»: уровни видны всем; выпуски, эксплуатация
+ * Права те же, что были в окне «Выберите проект»: уровни видны всем в Java; выпуски, эксплуатация
  * и автопривязка — с правом правки (бэкенд: 403 NO_EDIT); удаление — только администратору.
  */
 export function ProjectRowActions({
@@ -78,17 +78,19 @@ export function ProjectRowActions({
 
   return (
     <div className="mx-2 space-y-0.5 border-l border-border pb-2 pl-2">
-      <Button
-        size="sm"
-        variant="ghost"
-        className="w-full justify-start"
-        onClick={() => {
-          onClose();
-          openProcedureLevelsModal(project.id, project.name, canEdit);
-        }}
-      >
-        Уровни процедур
-      </Button>
+      {!rustProjects && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="w-full justify-start"
+          onClick={() => {
+            onClose();
+            openProcedureLevelsModal(project.id, project.name, canEdit);
+          }}
+        >
+          Уровни процедур
+        </Button>
+      )}
       {canEdit && (
         <>
           <Button

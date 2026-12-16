@@ -29,6 +29,7 @@ export function ProjectPicker({
 }) {
   const allProjects = useEditorStore((s) => s.projectList);
   const currentProject = useEditorStore((s) => s.currentProject);
+  const rustProjects = useEditorStore((s) => s.rustProjects);
   const runtimeFlags = useEditorStore((s) => s.projectRuntimeFlags);
   const prodVersions = useEditorStore((s) => s.projectProdVersions);
   const loadProjectRuntimeFlag = useEditorStore((s) => s.loadProjectRuntimeFlag);
@@ -48,11 +49,12 @@ export function ProjectPicker({
     [allProjects, admin],
   );
 
-  // Флаг эксплуатации бэкенд отдаёт отдельным запросом на каждый проект — спрашиваем,
+  // В Rust состояние запрашивается для выбранного проекта в окне выпусков.
+  // Флаг эксплуатации Java-бэкенд отдаёт отдельным запросом на каждый проект — спрашиваем,
   // когда список раскрыт, а не при каждом открытии редактора.
   useEffect(() => {
-    if (open) for (const p of projects) void loadProjectRuntimeFlag(p.id);
-  }, [open, projects, loadProjectRuntimeFlag]);
+    if (open && !rustProjects) for (const p of projects) void loadProjectRuntimeFlag(p.id);
+  }, [open, projects, rustProjects, loadProjectRuntimeFlag]);
 
   const pick = async (value: string) => {
     const project = projects.find((p) => String(p.id) === value);

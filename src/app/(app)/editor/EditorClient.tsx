@@ -23,7 +23,7 @@ export default function EditorPage({ rust }: { rust: boolean }) {
   useAutoSaveScene();
   useWarnOnUnsavedChanges();
   // «Сцену сохранил другой инженер» — STOMP /ws/editor, подписка на открытую сцену.
-  useSceneChangedNotifications();
+  useSceneChangedNotifications(!rust);
 
   // Ctrl+Z / Ctrl+Y / Ctrl+G раньше жили здесь отдельным реестром без проверки
   // contentEditable, поэтому срабатывали внутри редактора скриптов (CodeMirror).
@@ -64,8 +64,8 @@ export default function EditorPage({ rust }: { rust: boolean }) {
 
   useEffect(() => {
     // Палитра подгружается автоматически при монтировании, если ещё не загружена.
-    void loadPaletteItems();
-  }, []);
+    if (!rust) void loadPaletteItems();
+  }, [rust]);
 
   return (
     <div className="h-[calc(100dvh_-_var(--app-header-h)_-_1px)] min-h-0 w-full flex flex-col bg-muted text-foreground overflow-hidden">

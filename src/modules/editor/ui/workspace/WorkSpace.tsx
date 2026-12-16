@@ -12,7 +12,7 @@ import { usePersistedLayout } from './hooks/usePersistedLayout';
 import { useWorkspaceTabs } from './hooks/useWorkspaceTabs';
 import { LeftPanel } from './LeftPanel';
 import { RightPanel } from './RightPanel';
-import { EDITOR_HELP, RECIPES_HELP } from './editorHelp';
+import { EDITOR_HELP, RECIPES_HELP, RUST_EDITOR_HELP } from './editorHelp';
 import { useEditorStore } from '../../model/editorStore';
 
 // Вкладки-не-схемы для SceneTabs. На уровне модуля, а не литералом в JSX: новый объект
@@ -22,8 +22,7 @@ const EDITOR_TAB = { key: 'editor', label: 'Редактор' } as const;
 
 export function WorkSpace({ rust = false }: { rust?: boolean }) {
   // Закрепления — настройка проекта: без права правки вкладки только видны.
-  const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
-  const canWrite = useCurrentProjectGrant().edit && !isRustDraft;
+  const canWrite = useCurrentProjectGrant().edit && !rust;
   const layout = usePersistedLayout();
   const {
     leftWidth,
@@ -34,9 +33,11 @@ export function WorkSpace({ rust = false }: { rust?: boolean }) {
     setRightVisible,
     leftTab,
     setLeftTab,
-    activeTab,
+    activeTab: savedTab,
     setActiveTab,
   } = layout;
+  // В localStorage могла остаться вкладка рецептов из Java.
+  const activeTab = rust ? 'editor' : savedTab;
   /** Корневой узел — на нём живут CSS-переменные раскладки (см. usePanelResize). */
   const rootRef = useRef<HTMLDivElement>(null);
   const { resizingSide, handleResizeStart, handleResizeKey } = usePanelResize(rootRef, layout);
@@ -68,7 +69,7 @@ export function WorkSpace({ rust = false }: { rust?: boolean }) {
     <PageFrame>
       <EditorHeader
         rust={rust}
-        help={showEditorPanels ? EDITOR_HELP : RECIPES_HELP}
+        help={rust ? RUST_EDITOR_HELP : showEditorPanels ? EDITOR_HELP : RECIPES_HELP}
         helpSectionId={showEditorPanels ? 'editor' : 'recipes'}
       />
       <div
@@ -89,7 +90,7 @@ export function WorkSpace({ rust = false }: { rust?: boolean }) {
       >
         {/* Центральная область (Холст). Занимает 100% места, находится под панелями */}
         <div className="absolute inset-0 flex flex-col z-canvas">
-          {showEditorPanels && <ToolsPanel />}
+          {showEditorPanels && <ToolsPanel rust={rust} />}
 
           {/* Полоса вкладок — общий компонент с монитором (SceneTabs).
               Отступы обязательны: боковые панели — absolute z-panel поверх main (z-canvas), без
@@ -97,7 +98,7 @@ export function WorkSpace({ rust = false }: { rust?: boolean }) {
           <SceneTabs
             activeKey={activeTabKey}
             onActivate={activateTab}
-            extraTab={RECIPES_TAB}
+            extraTab={rust ? undefined : RECIPES_TAB}
             fallbackTab={EDITOR_TAB}
             contentId="workspace-tab-content"
             ariaLabel="Разделы редактора"
@@ -121,6 +122,7 @@ export function WorkSpace({ rust = false }: { rust?: boolean }) {
         </div>
 
         <LeftPanel
+          rust={rust}
           width={leftWidth}
           shown={leftShown}
           visible={leftVisible}

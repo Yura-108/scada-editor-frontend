@@ -47,10 +47,11 @@ function ItemContent({
   );
 }
 
-export default function HeaderNav({ isAdmin = false }: { isAdmin?: boolean }) {
+export default function HeaderNav({ isAdmin = false, rust }: { isAdmin?: boolean; rust: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
-  const navItems = isAdmin ? [...baseNavItems, adminItem] : baseNavItems;
+  const sections = rust ? baseNavItems.filter((item) => item.href !== '/automation') : baseNavItems;
+  const navItems = isAdmin ? [...sections, adminItem] : sections;
   const activeItem = navItems.find((item) => isSectionActive(pathname, item.href));
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuAction = mobileOpen ? 'Закрыть меню' : 'Открыть меню';
