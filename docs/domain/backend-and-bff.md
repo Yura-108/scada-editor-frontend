@@ -2,6 +2,8 @@
 
 > Перенесено из CLAUDE.md без изменений. Держите в актуальном состоянии при правках этой области.
 
+[Аудит Rust API от 16 декабря 2026 года](rust-api-audit.md) сравнивает базовую ветку и сборку №89–106. В отчёте приведены команды проверки маршрутов и список оставшихся доработок.
+
 ## Контракты Rust-бэкенда
 
 Типы, константы и объявления API скриптов версии `1.18.0` находятся в `src/shared/contracts/rust/`.
@@ -37,7 +39,20 @@
 только закреплённые версии шаблонов. Остальные Java-маршруты BFF отвечают 501.
 `PUT /api/editor/scene/{id}?project_id={projectId}` передаёт документ, базовую версию и вид
 сохранения в Rust gateway. Редактор открывает запись координат фигур для пользователей с правом
-правки. Каналы, администрирование и монитор подключаются отдельно.
+правки. История черновика проходит через `GET /api/editor/history/scenes/{id}/versions`
+и `GET /api/editor/history/scenes/{id}/versions/{versionNo}` с `project_id`. BFF проверяет
+принадлежность схемы проекту и передаёт запрос в соответствующий `/api/v1/editor/scenes/{id}/versions`.
+Каналы, администрирование и монитор подключаются отдельно.
+
+### Таблицы данных Rust
+
+На странице /data сервер выбирает вариант раздела по RUST_GATEWAY_URL.
+GET и POST /api/editor/rust/data/{projectId} работают с /api/v1/editor/projects/{projectId}/data-tables.
+Для GET, PUT и DELETE по /api/editor/rust/data/{projectId}/{tableId} BFF проверяет принадлежность
+таблицы проекту и обращается к /api/v1/editor/data-tables/{tableId} с Rust-сессией.
+POST принимает сам документ и возвращает Location в адресах BFF. PUT передаёт SaveRequest
+с saveKind manual. DELETE требует basedOnVersion в строке запроса. При конфликте повторной записи нет.
+Для таблиц действуют контракты 2 (§11) и 6 (§4а) версии 1.18.0.
 
 ## Backend & data flow
 
