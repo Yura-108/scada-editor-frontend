@@ -1,7 +1,7 @@
 import React from 'react';
 import { Cpu } from 'lucide-react';
-import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
 import { getUser } from '@/server/auth/getUser';
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
 import {
   DocumentTitle,
   HeaderNav,
