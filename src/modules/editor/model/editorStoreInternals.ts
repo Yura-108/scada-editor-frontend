@@ -200,7 +200,9 @@ export const applyLoadedScene = (
   editorStore().setState({
     sceneVersion: version,
     versions: [],
+    isVersionsLoading: false,
     versionsExhausted: false,
+    rustVersionCursor: null,
     saveConflict: null,
     staleBaseVersion: null,
     autosaveError: null,
@@ -325,6 +327,17 @@ export const enterVersionPreview = (
   scene: SceneType,
   preview: VersionPreview,
 ) => {
+  enterPreview(preview, () => applyServerComponents(rootComponentsOf(doc), scene));
+};
+
+export const enterRenderedVersionPreview = (
+  elements: DiagramElement[],
+  preview: VersionPreview,
+) => {
+  enterPreview(preview, () => applySceneElements(elements));
+};
+
+function enterPreview(preview: VersionPreview, apply: () => void) {
   const state = editorStore().getState();
 
   if (!state.versionPreview) {
@@ -339,14 +352,12 @@ export const enterVersionPreview = (
     editorStore().temporal.getState().pause();
   }
 
-  // Форму документа разбирает общий хелпер: у обычного GET и `versions/{n}` это
-  // `children`, у конверта восстановления — вложенный документ внутри `components`.
-  applyServerComponents(rootComponentsOf(doc), scene);
+  apply();
   // Просмотр — не правка: без этого подписчик сравнил бы содержимое версии со снимком
   // текущей сцены и зажёг «есть несохранённые изменения» посреди чтения истории.
   markSceneSaved(false);
   editorStore().setState({ versionPreview: preview });
-};
+}
 
 /**
  * Гасит режим просмотра при смене документа — БЕЗ возврата отложенных правок.
