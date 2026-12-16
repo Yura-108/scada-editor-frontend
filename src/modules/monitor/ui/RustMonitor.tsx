@@ -12,6 +12,8 @@ import { lastProjectId, rememberProject } from '@/core/project';
 import { PageFrame } from '@/shared/ui/page/PageFrame';
 import { PageHeader } from '@/shared/ui/page/PageHeader';
 import { Select } from '@/shared/ui/field/Select';
+import Link from 'next/link';
+import { RustArchive } from './RustArchive';
 import { Banner } from '@/shared/ui/Banner';
 import { Button } from '@/shared/ui/Button';
 import { Spinner } from '@/shared/ui/Spinner';
@@ -106,6 +108,15 @@ function Release({
             ),
           }))}
         />
+        {scene.data && tags && (
+          <RustArchive
+            key={id}
+            root={scene.data.root}
+            project={project}
+            paths={tags.paths}
+            values={values}
+          />
+        )}
         <Badge>prod №{release}</Badge>
         {controls}
       </div>
@@ -252,6 +263,9 @@ export function RustMonitor({ wsOrigin }: { wsOrigin: string }) {
             }
           }}
         />
+        <Link className="text-sm underline whitespace-nowrap" href="/monitor?mode=archive">
+          Перемотка схемы
+        </Link>
       </PageHeader>
       {projects.error ? (
         <Banner

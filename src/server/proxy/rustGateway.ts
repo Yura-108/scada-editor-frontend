@@ -9,8 +9,9 @@ export async function fetchRust(path: `/${string}`, init: RequestInit = {}): Pro
   const gateway = process.env.RUST_GATEWAY_URL;
   if (!gateway) throw new Error('RUST_GATEWAY_URL не задан');
   const headers = new Headers(init.headers);
-  headers.set('Accept', `application/json, ${PROBLEM_JSON}`);
-  if (init.body != null) headers.set('Content-Type', 'application/json');
+  if (!headers.has('Accept')) headers.set('Accept', `application/json, ${PROBLEM_JSON}`);
+  if (init.body != null && !headers.has('Content-Type'))
+    headers.set('Content-Type', 'application/json');
 
   return fetch(`${gateway.replace(/\/+$/, '')}${API_PREFIX}${path}`, {
     ...init,

@@ -1,3 +1,4 @@
+import { deleteScene } from '../deleteScene';
 import { revalidateCachedScene } from '../revalidateCachedScene';
 import { toast } from 'sonner';
 import type { EditorState } from '../editorStore';
@@ -5,23 +6,20 @@ import type { SceneType } from '@/core/scene';
 // переедут в core/scene вместе с остальным lib (шаг 8)
 import {
   dropReleaseScenes,
-  dropScene,
   fetchSceneWithVersion,
   getCachedScene,
   SceneLoadError,
   type SceneSource,
-  fetchCurrentVersion,
 } from '@/core/project';
 import { promptModal } from '@/shared/ui/dialog/confirmModal';
-import { requestCreateScene, requestSceneList } from '../../api/scenes';
+import { type SceneListItem, requestCreateScene, requestSceneList } from '../../api/scenes';
 import { editorSession } from '../editorSession';
 import { editorStore } from '../editorStoreRef';
 import { draftStashPatch, takeDraftStash } from '../draftStash';
 import { emptyDocument, noVersions } from '../scenePatches';
 import {
   applyLoadedScene,
-  canWriteCurrentProject,
-  deleteComponentsRequest,
+  canManageScenes,
   discardVersionPreview,
   getErrorMessage,
   logSceneTiming,
@@ -42,7 +40,7 @@ import {
  */
 export interface ScenesSlice {
   scene: SceneType | null;
-  sceneList: { id: number; name: string }[];
+  sceneList: SceneListItem[];
   /**
    * Откуда берутся схемы: `draft` — черновик (редактор), `release` — prod-выпуск (монитор).
    * Выставляет страница, а не действие: монитор открывает схемы ещё и из скриптов
@@ -66,7 +64,7 @@ export interface ScenesSlice {
    */
   loadScene: (id: number, opts?: { keepHistory?: boolean }) => Promise<void>;
   createScene: (name?: string) => Promise<{ id: number; name: string } | void>;
-  deleteScene: (id: number) => Promise<void>;
+  deleteScene: (id: number) => Promise<boolean>;
 }
 
 type EditorSet = (
@@ -100,7 +98,7 @@ async function createScene(set: EditorSet, get: () => EditorState, name?: string
       toast.error('Сначала выберите проект');
       return;
     }
-    if (!canWriteCurrentProject()) {
+    if (!canManageScenes()) {
       refuseViewOnly();
       return;
     }
@@ -120,6 +118,9 @@ async function createScene(set: EditorSet, get: () => EditorState, name?: string
     if (!sceneName) return;
 
     const newScene = await requestCreateScene(sceneName, currentProject.id);
+    if (get().currentProject?.id !== currentProject.id || get().sceneSource !== 'draft') return;
+    editorSession.sceneLoadSeq++;
+    const versionNo = newScene.backend === 'rust' ? newScene.version : undefined;
     editorSession.newSceneCameraId = newScene.id;
 
     set({
@@ -128,10 +129,9 @@ async function createScene(set: EditorSet, get: () => EditorState, name?: string
       // а при сохранении окажутся отфильтрованы и потеряны).
       ...emptyDocument(),
       scene: newScene,
-      sceneList: [...get().sceneList, { id: newScene.id, name: newScene.name }],
-      // У новой сцены версий ещё нет: первое сохранение уйдёт без
-      // based_on_version, а история прошлой сцены к ней не относится.
+      sceneList: [...get().sceneList, { id: newScene.id, name: newScene.name, versionNo }],
       ...noVersions(),
+      sceneVersion: versionNo ?? null,
     });
 
     // Новая сцена — новая точка отсчёта для undo, и просмотр версии прошлой
@@ -361,46 +361,5 @@ export const createScenesSlice = (set: EditorSet, get: () => EditorState): Scene
     }
   },
   createScene: (name) => createScene(set, get, name),
-  deleteScene: async (id: number) => {
-    try {
-      const { currentProject } = get();
-      if (!currentProject) {
-        toast.error('Сначала выберите проект');
-        return;
-      }
-      if (!canWriteCurrentProject()) {
-        refuseViewOnly();
-        return;
-      }
-
-      const wasCurrent = get().scene?.id === id;
-
-      // Версию берём у той сцены, которую удаляем: открытая знает свою из стора,
-      // за чужой (её удаляют из списка схем, не открывая) идём в историю. Нет
-      // версий вовсе — поле не отправляем, иначе бэкенд ответит 400.
-      const basedOnVersion = wasCurrent
-        ? get().sceneVersion
-        : await fetchCurrentVersion('scenes', id).catch(() => null);
-
-      await deleteComponentsRequest([id], basedOnVersion);
-      dropScene(currentProject.id, id);
-
-      set((state) => ({
-        sceneList: state.sceneList.filter((s) => s.id !== id),
-        ...(state.scene?.id === id
-          ? // Версии удалённой сцены больше ни к чему не относятся.
-            { ...emptyDocument(), ...noVersions() }
-          : {}),
-      }));
-
-      // Удалили сцену, которую как раз просматривали в истории: холст остался бы
-      // readOnly без единого способа выйти — сцены-то больше нет.
-      if (wasCurrent) discardVersionPreview();
-
-      toast.success('Схема удалена');
-    } catch (err: unknown) {
-      console.error(err);
-      toast.error(getErrorMessage(err, 'Ошибка удаления схемы'));
-    }
-  },
+  deleteScene: (id) => deleteScene(set, get, id),
 });

@@ -1,11 +1,11 @@
-import {protectedRoute} from "@/server/auth/protected";
+import { rustCatalogTemplates } from '@/server/proxy/rustCatalog';
+import { protectedRoute } from '@/server/auth/protected';
 import { backendErrorResponse } from '@/server/proxy/backendProxy';
-import {NextRequest, NextResponse} from "next/server";
+import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
 
-export const GET = protectedRoute(async (_req: NextRequest, {token}) => {
-
+export const GET = protectedRoute(async (_req: NextRequest, { token }) => {
   const response = await fetch(`${BACKEND_URL}/api/channel/node/templates`, {
     method: 'GET',
     headers: {
@@ -18,4 +18,4 @@ export const GET = protectedRoute(async (_req: NextRequest, {token}) => {
 
   const data = await response.json().catch(() => null);
   return NextResponse.json(data);
-});
+}, rustCatalogTemplates);

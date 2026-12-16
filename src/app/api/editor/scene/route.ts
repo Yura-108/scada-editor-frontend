@@ -1,3 +1,4 @@
+import { mutateEditor } from '@/server/proxy/rustEditorMutations';
 import { NextRequest, NextResponse } from 'next/server';
 import { backendErrorResponse } from '@/server/proxy/backendProxy';
 import { proxyRustRead } from '@/server/proxy/rustReadProxy';
@@ -50,34 +51,37 @@ export const GET = protectedRoute(
   },
 );
 
-export const POST = protectedRoute(async (req: NextRequest, { token }) => {
-  const scenePayload = await req.json();
+export const POST = protectedRoute(
+  async (req: NextRequest, { token }) => {
+    const scenePayload = await req.json();
 
-  if (!scenePayload?.name) {
-    return NextResponse.json({ error: 'Недопустимое название схемы' }, { status: 400 });
-  }
+    if (!scenePayload?.name) {
+      return NextResponse.json({ error: 'Недопустимое название схемы' }, { status: 400 });
+    }
 
-  const projectId = scenePayload.project_id ?? scenePayload.projectId;
-  const body = {
-    name: scenePayload.name,
-    ...(projectId != null ? { project_id: Number(projectId) } : {}),
-  };
+    const projectId = scenePayload.project_id ?? scenePayload.projectId;
+    const body = {
+      name: scenePayload.name,
+      ...(projectId != null ? { project_id: Number(projectId) } : {}),
+    };
 
-  const response = await fetch(`${BACKEND_URL}/api/editor/components/scene`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
+    const response = await fetch(`${BACKEND_URL}/api/editor/components/scene`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
 
-  // Пробрасываем реальный статус и тело бэкенда — иначе клиент получает 201 с мусором
-  // вместо сцены и store указывает на несуществующую сцену. Пересборка тела в
-  // {error: "Ошибка N: …"} прятала `message` от parseBackendErrorMessage.
-  if (!response.ok) return backendErrorResponse(response);
+    // Пробрасываем реальный статус и тело бэкенда — иначе клиент получает 201 с мусором
+    // вместо сцены и store указывает на несуществующую сцену. Пересборка тела в
+    // {error: "Ошибка N: …"} прятала `message` от parseBackendErrorMessage.
+    if (!response.ok) return backendErrorResponse(response);
 
-  const scene = await response.json().catch(() => null);
+    const scene = await response.json().catch(() => null);
 
-  return NextResponse.json(scene, { status: 201 });
-});
+    return NextResponse.json(scene, { status: 201 });
+  },
+  (request) => mutateEditor(request, 'scenes'),
+);

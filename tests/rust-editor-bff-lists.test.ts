@@ -1,3 +1,6 @@
+import { POST as createProject } from '@/app/api/editor/project/route';
+import { PATCH, DELETE as removeProject } from '@/app/api/editor/project/[id]/route';
+import { DELETE as removeScene } from '@/app/api/editor/scene/[id]/route';
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as projects } from '@/app/api/editor/projects/route';
@@ -142,10 +145,76 @@ describe('BFF чтения редактора Rust', () => {
     expect(await response.json()).toEqual({ items: [] });
   });
 
-  it('оставляет создание сцен выключенным в Rust-режиме', async () => {
+  it('отклоняет создание схемы без документа', async () => {
     const response = await createScene(request('/api/editor/scene', session, 'POST'), ctx);
 
-    expect(response.status).toBe(501);
+    expect(response.status).toBe(400);
+    expect(fetchGateway).not.toHaveBeenCalled();
+  });
+});
+
+describe('Изменения проектов и схем Rust', () => {
+  const context = { params: Promise.resolve({ id: '7' }) };
+  function mutation(method: string, data?: unknown, query = '') {
+    return new NextRequest('https://frontend.test/api/editor/scene' + query, {
+      method,
+      headers: { cookie: session },
+      body: JSON.stringify(data),
+    });
+  }
+  it('создаёт, переименовывает и удаляет проект по его ID', async () => {
+    fetchGateway
+      .mockResolvedValueOnce(Response.json({ id: 7, name: 'A' }, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ id: 7, name: 'B' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect((await createProject(mutation('POST', { name: 'A' }), ctx)).status).toBe(201);
+    expect((await PATCH(mutation('PATCH', { name: 'B' }), context)).status).toBe(200);
+    expect((await removeProject(mutation('DELETE'), context)).status).toBe(204);
+    const base = gateway + '/api/v1/editor/projects';
+    expect(
+      fetchGateway.mock.calls.map(([url, options]) => [url, options?.method, options?.body]),
+    ).toEqual([
+      [base, 'POST', '{"name":"A"}'],
+      [base + '/7', 'PATCH', '{"name":"B"}'],
+      [base + '/7', 'DELETE', undefined],
+    ]);
+  });
+  it('передаёт пустой документ и извлекает ID из Location', async () => {
+    fetchGateway.mockResolvedValueOnce(
+      Response.json(
+        { version: { versionNo: 1 } },
+        { status: 201, headers: { Location: '/api/v1/editor/scenes/12' } },
+      ),
+    );
+    const response = await createScene(mutation('POST', { name: 'Линия', project_id: 7 }), ctx);
+    expect(response.headers.get('X-Rust-Scene-Id')).toBe('12');
+    const [url, options] = fetchGateway.mock.calls[0];
+    expect(url).toBe(gateway + '/api/v1/editor/projects/7/scenes');
+    expect(JSON.parse(String(options?.body))).toMatchObject({
+      name: 'Линия',
+      v: 1,
+      params: [],
+      root: { drawing: [], children: [] },
+    });
+  });
+  it('требует видимую версию и передаёт конфликт без повторного удаления', async () => {
+    expect((await removeScene(mutation('DELETE'), context)).status).toBe(400);
+    fetchGateway.mockResolvedValueOnce(
+      Response.json({ code: 'version_mismatch' }, { status: 409 }),
+    );
+    const response = await removeScene(mutation('DELETE', undefined, '?basedOnVersion=3'), context);
+    expect(response.status).toBe(409);
+    expect(fetchGateway).toHaveBeenCalledExactlyOnceWith(
+      gateway + '/api/v1/editor/scenes/7?basedOnVersion=3',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
+  it('отклоняет запрос другого сайта', async () => {
+    const req = mutation('DELETE');
+    req.headers.set('Origin', 'https://other.test');
+    const response = await removeProject(req, context);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ message: 'Запрос с другого сайта запрещён' });
     expect(fetchGateway).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,10 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  GET as getSettings,
+  PUT as putSettings,
+} from '@/app/api/editor/projects/[projectId]/settings/route';
+import { saveRustSettings } from '@/modules/editor/api/rustProjectSettings';
 import { PUT } from '@/app/api/editor/scene/[id]/route';
 import { applyRustPositionEdits, collectRustPositionEdits, renderRustScene } from '@/core/scene';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
@@ -171,5 +176,45 @@ it('разбирает успешное слияние Rust и использу�
   expect(result).toMatchObject({
     entry: { version: 7, scene: { rustDocument: scene } },
     merged: true,
+  });
+});
+
+describe('настройки проекта Rust', () => {
+  const url = 'https://front.test/api/editor/projects/7/settings';
+  const context = { params: Promise.resolve({ projectId: '7' }) };
+  const document = { v: 1, internalTags: [] };
+  const body = { document, basedOnVersion: 3, saveKind: 'manual' };
+  const request = (method: string) =>
+    new NextRequest(url, {
+      method,
+      headers: { cookie: 'rust_access_token=access', 'Content-Type': 'application/json' },
+      ...(method === 'PUT' && { body: JSON.stringify(body) }),
+    });
+
+  it('читает и сохраняет версионируемый документ через Rust gateway', async () => {
+    vi.stubEnv('RUST_GATEWAY_URL', 'https://gateway.test');
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => Response.json({ document, version: { versionNo: 3 } }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await (await getSettings(request('GET'), context)).json()).toMatchObject({ document });
+    expect((await putSettings(request('PUT'), context)).status).toBe(200);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      'https://gateway.test/api/v1/editor/projects/7/settings',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify(body) }),
+    );
+    expect(new Headers(fetchMock.mock.calls[1][1]?.headers).get('Authorization')).toBe(
+      'Bearer access',
+    );
+  });
+  it('при конфликте не повторяет запись поверх новой версии', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ code: 'version_mismatch' }, { status: 409 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(saveRustSettings(7, document, 3)).rejects.toThrow('Настройки изменились');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual(body);
   });
 });

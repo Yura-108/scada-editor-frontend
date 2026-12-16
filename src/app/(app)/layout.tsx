@@ -1,6 +1,7 @@
 import React from 'react';
 import { Cpu } from 'lucide-react';
 import { getUser } from '@/server/auth/getUser';
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
 import {
   DocumentTitle,
   HeaderNav,
@@ -33,7 +34,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         К содержимому
       </a>
-      {user && <SessionUserBootstrap login={user.login} admin={user.admin} />}
+      {user && (
+        <SessionUserBootstrap
+          login={user.login}
+          admin={user.admin}
+          rustBackend={rustGatewayEnabled()}
+        />
+      )}
       <EditorStoreBinding />
       <DocumentTitle />
       <header className="sticky top-0 z-header w-full border-b border-border bg-card dark:bg-card/70 backdrop-blur-md">
@@ -65,7 +72,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {user && (
               <>
                 <div className="h-8 w-px bg-muted" />
-                <UserMenu login={user.login} />
+                <UserMenu login={user.login} rust={rustGatewayEnabled()} />
               </>
             )}
           </div>
