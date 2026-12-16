@@ -1,3 +1,6 @@
+import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
+import type { SceneType } from '@/core/scene';
+import type { CachedScene } from '@/core/project';
 import { toast } from 'sonner';
 import { grantOf, useSessionUserStore } from '@/core/access';
 import { dropScene, fetchSceneWithVersion } from '@/core/project';
@@ -103,17 +106,7 @@ export async function saveRustDraft(options?: Parameters<SaveSlice['exportScene'
       if (!isCurrent()) return true;
       const { entry, merged } = result;
 
-      const temporal = store.temporal.getState();
-      temporal.pause();
-      try {
-        applyLoadedScene(entry.scene, entry.version ?? null, entry.elements);
-        const keys = new Set(entry.elements?.map(({ key }) => key));
-        store.setState({ selectedIds: selectedIds.filter((key) => keys.has(key)) });
-        if (merged) temporal.clear();
-        markSceneSaved(true);
-      } finally {
-        store.temporal.getState().resume();
-      }
+      adoptRustSave(entry, selectedIds, merged);
       if (!options?.silent)
         toast.success(merged ? 'Схема сохранена с параллельными правками' : 'Схема сохранена');
       return true;
@@ -127,6 +120,75 @@ export async function saveRustDraft(options?: Parameters<SaveSlice['exportScene'
         toast.error(message);
       }
       return false;
+    } finally {
+      store.setState({ isSaving: false });
+    }
+  });
+}
+
+function adoptRustSave(entry: CachedScene, selectedIds: string[], clearHistory: boolean) {
+  const store = editorStore();
+  const temporal = store.temporal.getState();
+  temporal.pause();
+  try {
+    applyLoadedScene(entry.scene, entry.version ?? null, entry.elements);
+    const keys = new Set(entry.elements?.map(({ key }) => key));
+    const { scene, sceneList } = store.getState();
+    store.setState({
+      selectedIds: selectedIds.filter((key) => keys.has(key)),
+      sceneList: sceneList.map((item) =>
+        item.id === scene?.id ? { ...item, name: scene.name, versionNo: scene.version } : item,
+      ),
+    });
+    if (clearHistory) temporal.clear();
+    markSceneSaved(true);
+  } finally {
+    store.temporal.getState().resume();
+  }
+}
+
+export async function saveRustSceneDocument(
+  scene: SceneType,
+  basedOnVersion: number,
+  document: SceneDocument,
+) {
+  return withSaveLock(async () => {
+    const store = editorStore();
+    const seq = editorSession.sceneLoadSeq;
+    const generation = editorSession.documentGeneration;
+    const isCurrent = () =>
+      store.getState().scene === scene &&
+      editorSession.sceneLoadSeq === seq &&
+      editorSession.documentGeneration === generation;
+    const state = store.getState();
+    if (
+      !canEditRustDraft() ||
+      !scene.project_id ||
+      !isCurrent() ||
+      state.sceneVersion !== basedOnVersion ||
+      state.isDirty
+    ) {
+      throw new Error(
+        'Открытая схема изменилась. Скопируйте свои правки и откройте актуальный документ.',
+      );
+    }
+    store.setState({ isSaving: true });
+    const projectId = scene.project_id;
+    try {
+      const result = await requestSaveRustScene(scene.id, projectId, {
+        document,
+        basedOnVersion,
+        saveKind: 'manual',
+      });
+      if ('conflict' in result) {
+        throw new Error(
+          'Схема изменилась на сервере. Скопируйте свои правки и откройте актуальную версию схемы.',
+        );
+      }
+      dropScene(projectId, scene.id);
+      if (isCurrent()) adoptRustSave(result.entry, state.selectedIds, true);
+      toast.success(result.merged ? 'Схема сохранена с параллельными правками' : 'Схема сохранена');
+      return true;
     } finally {
       store.setState({ isSaving: false });
     }

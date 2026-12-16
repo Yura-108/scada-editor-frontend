@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 // Меню монитора открывается и здесь — при просмотре версии (холст только для чтения).
 registerMonitorDialogs();
 
-export default function EditorPage() {
+export default function EditorPage({ rust }: { rust: boolean }) {
   // Автосохранение раз в 10 минут (только при изменениях, тихо, без сброса выделения)
   // + предупреждение при закрытии вкладки с несохранённой схемой.
   useAutoSaveScene();
@@ -71,7 +71,7 @@ export default function EditorPage() {
     <div className="h-[calc(100dvh_-_var(--app-header-h)_-_1px)] min-h-0 w-full flex flex-col bg-muted text-foreground overflow-hidden">
       {/* Элементы добавляются кликом: клик по элементу палитры «вооружает» инструмент,
           клик по холсту ставит элемент (см. Canvas.handleStagePlacementClick). */}
-      <WorkSpace />
+      <WorkSpace rust={rust} />
     </div>
   );
 }
