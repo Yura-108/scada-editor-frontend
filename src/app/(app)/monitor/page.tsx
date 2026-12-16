@@ -1,11 +1,10 @@
-"use client";
+import { headers } from 'next/headers';
+import { MONITOR_ORIGIN_HEADER } from '@/server/security/contentSecurityPolicy';
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
+import MonitorEntry from './MonitorEntry';
 
-import dynamic from "next/dynamic";
-
-const Monitor = dynamic(() => import("./MonitorClient"), {
-  ssr: false,
-});
-
-export default function Page() {
-  return <Monitor />;
+export default async function Page() {
+  if (!rustGatewayEnabled()) return <MonitorEntry />;
+  const wsOrigin = (await headers()).get(MONITOR_ORIGIN_HEADER);
+  return <MonitorEntry wsOrigin={wsOrigin} />;
 }

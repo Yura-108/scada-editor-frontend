@@ -1,7 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import type { NextRequest } from 'next/server';
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
+import { isHttpsRequest } from '@/server/auth/setTokenCookies';
 import { gatewayOriginsForPage } from '@/shared/lib/gatewayOrigin';
 
+export const MONITOR_ORIGIN_HEADER = 'x-scada-monitor-origin';
 export const CSP_HEADER = 'Content-Security-Policy';
 
 function pageHostname(request: NextRequest): string {
@@ -23,17 +26,42 @@ function reportEndpoint(): string | undefined {
   return url.href;
 }
 
+/** Только публичный origin. Адрес BFF может указывать на внутреннее имя Docker. */
+function monitorOrigin(fallback: string, secure: boolean) {
+  const value =
+    process.env.RUST_RUNTIME_WS_URL?.trim() ||
+    (
+      process.env.NEXT_PUBLIC_RUNTIME_WS_URL ||
+      process.env.NEXT_PUBLIC_GATEWAY_URL ||
+      fallback
+    ).replace(/^http/, 'ws');
+  const url = URL.parse(value);
+  if (
+    !url ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !(url.protocol === 'wss:' || (!secure && url.protocol === 'ws:'))
+  )
+    return null;
+  return url.origin;
+}
+
 export function createPagePolicy(request: NextRequest) {
   const nonce = randomBytes(16).toString('base64');
   const devEval = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : '';
+  const rust = rustGatewayEnabled();
+  const secure = isHttpsRequest(request);
   const gateway = gatewayOriginsForPage({
     hostname: pageHostname(request),
-    protocol: request.nextUrl.protocol,
+    protocol: rust ? (secure ? 'https:' : 'http:') : request.nextUrl.protocol,
   });
 
+  const wsOrigin = rust ? monitorOrigin(gateway.ws, secure) : gateway.ws.replace(/^http/, 'ws');
   // CSP разрешает только origin, даже если в настройках подключения есть префикс пути.
   const connections = new Set(
-    [gateway.http, gateway.http.replace(/^http/, 'ws'), gateway.ws.replace(/^http/, 'ws')]
+    [gateway.http, gateway.http.replace(/^http/, 'ws'), wsOrigin ?? '']
       .map((value) => URL.parse(value))
       .filter((url): url is URL => Boolean(url && /^(?:https?|wss?):$/.test(url.protocol)))
       .map((url) => url.origin),
@@ -55,5 +83,5 @@ export function createPagePolicy(request: NextRequest) {
     ...(reportUrl ? [`report-uri ${reportUrl}`, 'report-to csp'] : []),
   ].join('; ');
 
-  return { nonce, policy, reportUrl };
+  return { nonce, policy, reportUrl, wsOrigin };
 }

@@ -2,11 +2,13 @@
 
 > Перенесено из CLAUDE.md без изменений. Держите в актуальном состоянии при правках этой области.
 
+[Аудит Rust API от 16 декабря 2026 года](rust-api-audit.md) сравнивает базовую ветку и сборку №89–106. В отчёте приведены команды проверки маршрутов и список оставшихся доработок.
+
 ## Контракты Rust-бэкенда
 
-Типы, константы и объявления API скриптов версии `1.15.0` находятся в `src/shared/contracts/rust/`.
-Источник — [папка `ts/` в коммите `af8c126`](https://github.com/Bidway/scada-editor-backend/tree/af8c126552463ef17e31f935e368d6c609477dd5/rust/crates/contracts/ts).
-При обновлении замените папку целиком и сверьтесь с [журналом изменений контрактов](https://github.com/Bidway/scada-editor-backend/tree/feat/rust-frontend-contracts/rust/crates/contracts/docs).
+Типы, константы и объявления API скриптов версии `1.18.0` находятся в `src/shared/contracts/rust/`.
+Источник — [папка `ts/` в коммите `120249d`](https://github.com/Bidway/scada-editor-backend/tree/120249d236289c952faa89c3dc1f49f15e950456/rust/crates/contracts/ts).
+При обновлении замените папку целиком и сверьтесь с [журналом изменений контрактов](https://github.com/Bidway/scada-editor-backend/tree/rust-main/rust/crates/contracts/docs).
 Файлы генерируются на стороне бэкенда и копируются без форматирования.
 
 ### Авторизация на Rust-стенде
@@ -37,7 +39,9 @@
 только закреплённые версии шаблонов. Остальные маршруты Java-редактора отвечают 501.
 `PUT /api/editor/scene/{id}?project_id={projectId}` передаёт документ, базовую версию и вид
 сохранения в Rust gateway. Редактор открывает запись координат фигур для пользователей с правом
-правки. Администрирование и монитор подключаются отдельно.
+правки. История черновика проходит через `GET /api/editor/history/scenes/{id}/versions`
+и `GET /api/editor/history/scenes/{id}/versions/{versionNo}` с `project_id`. BFF проверяет
+принадлежность схемы проекту и передаёт запрос в соответствующий `/api/v1/editor/scenes/{id}/versions`.
 
 ### База каналов Rust
 
@@ -51,6 +55,16 @@ BFF сохраняет адреса фронтенда `/api/device/*`, `/api/lo
 Экспорт YAML идёт текстом. Перепубликация настроек тегов ставится в очередь со статусом
 202. Журнал использует время RFC 3339, а перед отменой пачки фронтенд запрашивает её
 состав целиком. Успешный HTTP-ответ одиночной отмены может содержать неотменённые записи.
+
+### Таблицы данных Rust
+
+На странице /data сервер выбирает вариант раздела по RUST_GATEWAY_URL.
+GET и POST /api/editor/rust/data/{projectId} работают с /api/v1/editor/projects/{projectId}/data-tables.
+Для GET, PUT и DELETE по /api/editor/rust/data/{projectId}/{tableId} BFF проверяет принадлежность
+таблицы проекту и обращается к /api/v1/editor/data-tables/{tableId} с Rust-сессией.
+POST принимает сам документ и возвращает Location в адресах BFF. PUT передаёт SaveRequest
+с saveKind manual. DELETE требует basedOnVersion в строке запроса. При конфликте повторной записи нет.
+Для таблиц действуют контракты 2 (§11) и 6 (§4а) версии 1.18.0.
 
 ## Backend & data flow
 

@@ -1,29 +1,27 @@
-"use client";
+'use client';
 
-import React, {useEffect, useState} from "react";
-import {createPortal} from "react-dom";
-import {toServerTime} from "@/shared/lib/serverTime";
-import {Clock, Eye, RotateCcw, X} from "lucide-react";
-import {Spinner} from "@/shared/ui/Spinner";
-import {Badge} from "@/shared/ui/Badge";
-import {IconButton} from "@/shared/ui/IconButton";
-import {useShallow} from "zustand/react/shallow";
-import {useEditorStore} from "../../model/editorStore";
-import {useCurrentProjectGrant} from "@/core/access";
-import {confirmModal} from "@/shared/ui/dialog/confirmModal";
-import {
-  formatVersionTime,
-  VERSION_KIND_LABEL,
-  VERSION_KIND_TONE,
-} from "./formatVersion";
-import type {VersionKind} from "@/core/project";
-import {Button} from "@/shared/ui/Button";
-import {Checkbox} from "@/shared/ui/field/Checkbox";
-import {Input} from "@/shared/ui/field/Input";
-import {fieldLabelSmClass} from "@/shared/ui/field/fieldStyles";
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { toServerTime } from '@/shared/lib/serverTime';
+import { Clock, Eye, RotateCcw, X } from 'lucide-react';
+import { Spinner } from '@/shared/ui/Spinner';
+import { Badge } from '@/shared/ui/Badge';
+import { IconButton } from '@/shared/ui/IconButton';
+import { useShallow } from 'zustand/react/shallow';
+import { useEditorStore } from '../../model/editorStore';
+import { useCurrentProjectGrant } from '@/core/access';
+import { confirmModal } from '@/shared/ui/dialog/confirmModal';
+import { formatVersionTime, VERSION_KIND_LABEL, VERSION_KIND_TONE } from './formatVersion';
+import type { VersionKind } from '@/core/project';
+import { Button } from '@/shared/ui/Button';
+import { Checkbox } from '@/shared/ui/field/Checkbox';
+import { Input } from '@/shared/ui/field/Input';
+import { fieldLabelSmClass } from '@/shared/ui/field/fieldStyles';
 
 /** Кроме MANUAL показываем автосохранения и восстановления — по переключателю. */
-const ALL_KINDS: VersionKind[] = ["MANUAL", "AUTOSAVE", "RESTORE"];
+const ALL_KINDS: VersionKind[] = ['MANUAL', 'AUTOSAVE', 'RESTORE'];
+const RUST_KINDS: VersionKind[] = [...ALL_KINDS, 'SYSTEM'];
+const MANUAL_KINDS: VersionKind[] = ['MANUAL'];
 
 /**
  * Панель «История версий».
@@ -34,36 +32,55 @@ const ALL_KINDS: VersionKind[] = ["MANUAL", "AUTOSAVE", "RESTORE"];
  * автосейв успевает создать несколько десятков версий, и в списке «как было» они
  * только мешают.
  */
-export default function VersionHistoryPanel({open, onClose}: {open: boolean; onClose: () => void}) {
+export default function VersionHistoryPanel({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
   // Восстановление пишет новую версию — только с правом правки проекта.
   const canWrite = useCurrentProjectGrant().edit;
   const {
-    scene, versions, isVersionsLoading, versionsExhausted, sceneVersion,
-    loadVersions, previewVersion, restoreVersion, previewVersionAt,
-  } = useEditorStore(useShallow(s => ({
-    scene: s.scene,
-    versions: s.versions,
-    isVersionsLoading: s.isVersionsLoading,
-    versionsExhausted: s.versionsExhausted,
-    sceneVersion: s.sceneVersion,
-    loadVersions: s.loadVersions,
-    previewVersion: s.previewVersion,
-    restoreVersion: s.restoreVersion,
-    previewVersionAt: s.previewVersionAt,
-  })));
+    scene,
+    versions,
+    isVersionsLoading,
+    versionsExhausted,
+    sceneVersion,
+    isSaving,
+    loadVersions,
+    previewVersion,
+    restoreVersion,
+    previewVersionAt,
+  } = useEditorStore(
+    useShallow((s) => ({
+      scene: s.scene,
+      isSaving: s.isSaving,
+      versions: s.versions,
+      isVersionsLoading: s.isVersionsLoading,
+      versionsExhausted: s.versionsExhausted,
+      sceneVersion: s.sceneVersion,
+      loadVersions: s.loadVersions,
+      previewVersion: s.previewVersion,
+      restoreVersion: s.restoreVersion,
+      previewVersionAt: s.previewVersionAt,
+    })),
+  );
 
   const [showAll, setShowAll] = useState(false);
-  const [atTime, setAtTime] = useState("");
+  const [atTime, setAtTime] = useState('');
 
-  const kinds = showAll ? ALL_KINDS : (["MANUAL"] as VersionKind[]);
+  const rustScene = scene?.backend === 'rust' ? scene : null;
+  const canRestore = canWrite && !rustScene;
+  const kinds = showAll ? (rustScene ? RUST_KINDS : ALL_KINDS) : MANUAL_KINDS;
+  const sceneId = scene?.id;
 
   // Перезагружаем при открытии и при смене фильтра. Ключом служит id сцены:
   // открытая панель после переключения схемы обязана показать её историю, а не чужую.
   useEffect(() => {
-    if (!open || !scene?.id) return;
-    void loadVersions({kinds});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, scene?.id, showAll]);
+    if (!open || !sceneId) return;
+    void loadVersions({ kinds });
+  }, [open, sceneId, kinds, loadVersions, rustScene]);
 
   if (!open) return null;
 
@@ -72,16 +89,16 @@ export default function VersionHistoryPanel({open, onClose}: {open: boolean; onC
     if (!last) return;
     // Курсор — время последней показанной строки, а не offset: история только
     // дописывается, и сохранение во время листания не сдвигает выдачу.
-    void loadVersions({kinds, to: last.created_at, append: true});
+    void loadVersions({ kinds, to: rustScene ? undefined : last.created_at, append: true });
   };
 
   const handleRestore = async (versionNo: number) => {
     const ok = await confirmModal({
       title: `Восстановить версию ${versionNo}?`,
       description:
-        "История не переписывается: будет создана новая версия с пометкой «Восстановление». " +
-        "Несохранённые изменения на холсте будут потеряны.",
-      confirmLabel: "Восстановить",
+        'История не переписывается: будет создана новая версия с пометкой «Восстановление». ' +
+        'Несохранённые изменения на холсте будут потеряны.',
+      confirmLabel: 'Восстановить',
     });
     if (ok) void restoreVersion(versionNo);
   };
@@ -115,50 +132,50 @@ export default function VersionHistoryPanel({open, onClose}: {open: boolean; onC
         <Checkbox
           className="text-xs text-muted-foreground"
           checked={showAll}
-          onChange={e => setShowAll(e.target.checked)}
-          label="Показывать автосохранения и восстановления"
+          onChange={(e) => setShowAll(e.target.checked)}
+          label={rustScene ? 'Показывать все версии' : 'Показывать автосохранения и восстановления'}
         />
 
-        <div className="space-y-1">
-          <label htmlFor="version-at-time" className={fieldLabelSmClass}>
-            Состояние на момент времени
-          </label>
-          <div className="flex gap-2">
-            <Input
-              id="version-at-time"
-              size="sm"
-              type="datetime-local"
-              value={atTime}
-              onChange={e => setAtTime(e.target.value)}
-              className="min-w-0 flex-1"
-            />
-            <Button size="sm" onClick={handleAt} disabled={!atTime}>
-              <Clock size={13} />
-              Открыть
-            </Button>
-          </div>
-          {/* История — это точки сохранения, а не непрерывная запись: обещать точность
+        {!rustScene && (
+          <div className="space-y-1">
+            <label htmlFor="version-at-time" className={fieldLabelSmClass}>
+              Состояние на момент времени
+            </label>
+            <div className="flex gap-2">
+              <Input
+                id="version-at-time"
+                size="sm"
+                type="datetime-local"
+                value={atTime}
+                onChange={(e) => setAtTime(e.target.value)}
+                className="min-w-0 flex-1"
+              />
+              <Button size="sm" onClick={handleAt} disabled={!atTime}>
+                <Clock size={13} />
+                Открыть
+              </Button>
+            </div>
+            {/* История — это точки сохранения, а не непрерывная запись: обещать точность
               до минуты нельзя, и лучше сказать об этом прямо, чем удивить потом. */}
-          <p className="text-[11px] leading-tight text-muted-foreground">
-            Вернётся ближайшее сохранение не позже указанного времени.
-          </p>
-        </div>
+            <p className="text-[11px] leading-tight text-muted-foreground">
+              Вернётся ближайшее сохранение не позже указанного времени.
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {!versions.length && !isVersionsLoading && (
           <p className="p-4 text-center text-xs text-muted-foreground">
-            {showAll ? "Версий пока нет" : "Ручных сохранений пока нет"}
+            {showAll ? 'Версий пока нет' : 'Ручных сохранений пока нет'}
           </p>
         )}
 
         <ul className="divide-y divide-border">
-          {versions.map(v => (
+          {versions.map((v) => (
             <li
               key={v.version_no}
-              className={`px-3 py-2 text-xs ${
-                v.version_no === sceneVersion ? "bg-primary/5" : ""
-              }`}
+              className={`px-3 py-2 text-xs ${v.version_no === sceneVersion ? 'bg-primary/5' : ''}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold">
@@ -167,44 +184,52 @@ export default function VersionHistoryPanel({open, onClose}: {open: boolean; onC
                     <span className="ml-1 font-normal text-muted-foreground">(текущая)</span>
                   )}
                 </span>
-                <Badge tone={VERSION_KIND_TONE[v.kind] ?? "neutral"} className="shrink-0">
+                <Badge tone={VERSION_KIND_TONE[v.kind] ?? 'neutral'} className="shrink-0">
                   {VERSION_KIND_LABEL[v.kind] ?? v.kind}
                 </Badge>
               </div>
 
               <div className="mt-0.5 text-muted-foreground">
                 {formatVersionTime(v.created_at)}
-                {v.user_name ? ` · ${v.user_name}` : ""}
-                {v.restored_from != null ? ` · из версии ${v.restored_from}` : ""}
+                {v.user_name ? ` · ${v.user_name}` : ''}
+                {v.restored_from != null ? ` · из версии ${v.restored_from}` : ''}
               </div>
 
+              {rustScene && v.kind === 'SYSTEM' && v.comment?.trim() && (
+                <p className="mt-1 break-words">Источник версии — {v.comment.trim()}</p>
+              )}
               <div className="mt-1.5 flex gap-2">
                 <button
                   type="button"
-                  onClick={() => { void previewVersion(v.version_no); }}
+                  disabled={!!rustScene && isSaving}
+                  onClick={() => {
+                    void previewVersion(v.version_no);
+                  }}
                   className="flex items-center gap-1 rounded-md border border-input
                              px-2 py-0.5 hover:bg-accent"
                 >
                   <Eye size={12} />
                   Посмотреть
                 </button>
-                {canWrite && <button
-                  type="button"
-                  onClick={() => { void handleRestore(v.version_no); }}
-                  className="flex items-center gap-1 rounded-md border border-input
+                {canRestore && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleRestore(v.version_no);
+                    }}
+                    className="flex items-center gap-1 rounded-md border border-input
                              px-2 py-0.5 hover:bg-accent"
-                >
-                  <RotateCcw size={12} />
-                  Восстановить
-                </button>}
+                  >
+                    <RotateCcw size={12} />
+                    Восстановить
+                  </button>
+                )}
               </div>
             </li>
           ))}
         </ul>
 
-        {isVersionsLoading && (
-          <Spinner label="Загрузка…" className="justify-center p-3 text-xs" />
-        )}
+        {isVersionsLoading && <Spinner label="Загрузка…" className="justify-center p-3 text-xs" />}
 
         {!!versions.length && !versionsExhausted && !isVersionsLoading && (
           <button

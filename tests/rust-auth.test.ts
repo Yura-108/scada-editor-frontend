@@ -226,6 +226,22 @@ describe('BFF авторизации Rust', () => {
     );
   });
 
+  it('передаёт монитору только адрес WebSocket из политики страницы', async () => {
+    vi.stubEnv('RUST_RUNTIME_WS_URL', 'wss://public.test:9443');
+    fetchBackend.mockResolvedValueOnce(Response.json(user));
+    const result = await proxy(
+      request('/monitor', {
+        headers: {
+          cookie: 'rust_access_token=opaque-access',
+          'x-scada-monitor-origin': 'wss://other.test',
+        },
+      }),
+    );
+    const origin = result.headers.get('x-middleware-request-x-scada-monitor-origin');
+    expect(origin).toBe('wss://public.test:9443');
+    expect(result.headers.get('Content-Security-Policy')).toContain(origin);
+  });
+
   it('передаёт в рендер профиль шлюза и отбрасывает одноимённый заголовок пользователя', async () => {
     fetchBackend.mockResolvedValueOnce(Response.json(user));
     const response = await proxy(

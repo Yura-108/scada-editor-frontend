@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { createPagePolicy, CSP_HEADER } from '@/server/security/contentSecurityPolicy';
+import {
+  createPagePolicy,
+  CSP_HEADER,
+  MONITOR_ORIGIN_HEADER,
+} from '@/server/security/contentSecurityPolicy';
 import { resolveSession } from '@/server/auth/sessionRefresh';
 import { fetchRustUser } from '@/server/auth/rustAuthRoutes';
 import { readRustCookies } from '@/server/auth/rustCookies';
@@ -28,12 +32,14 @@ const protectedRoutes = [
 const authRoutes = ['/login'];
 
 function renderPage(request: NextRequest, rustUser?: SessionUser) {
-  const { nonce, policy, reportUrl } = createPagePolicy(request);
+  const { nonce, policy, reportUrl, wsOrigin } = createPagePolicy(request);
   // Next.js читает nonce из CSP запроса, next-themes получает его из x-nonce.
   const headers = new Headers(request.headers);
   headers.set(CSP_HEADER, policy);
   headers.set('x-nonce', nonce);
   // Заголовок внутренний. Внешнее значение никогда не передаётся в рендер.
+  headers.delete(MONITOR_ORIGIN_HEADER);
+  if (rustUser && wsOrigin) headers.set(MONITOR_ORIGIN_HEADER, wsOrigin);
   headers.delete(RUST_PAGE_USER_HEADER);
   if (rustUser) headers.set(RUST_PAGE_USER_HEADER, encodeURIComponent(JSON.stringify(rustUser)));
 

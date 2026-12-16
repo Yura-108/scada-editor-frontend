@@ -1,7 +1,28 @@
-// Контракт SCADA v1.15.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
+// Контракт SCADA v1.18.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
+
+/** Строк на странице журнала действий, если limit не задан. */
+export const ACTION_LOG_PAGE_DEFAULT = 100;
+
+/** Наибольшее число строк на странице журнала действий. */
+export const ACTION_LOG_PAGE_MAX = 1000;
 
 /** Префикс всех путей REST. */
 export const API_PREFIX = "/api/v1";
+
+/** Наибольшее число тегов в запросе тренда архива. */
+export const ARCHIVE_TAGS_MAX = 20;
+
+/** Наибольшее число точек серии тренда архива. */
+export const ARCHIVE_POINTS_MAX = 10000;
+
+/** Точек серии тренда архива, если maxPoints не задан. */
+export const ARCHIVE_POINTS_DEFAULT = 1000;
+
+/** Наибольшее число тегов перемотки архива. */
+export const REPLAY_TAGS_MAX = 5000;
+
+/** Изменений на странице перемотки архива. */
+export const REPLAY_PAGE_SIZE = 10000;
 
 /** Тип содержимого ответа с ошибкой. */
 export const PROBLEM_JSON = "application/problem+json";
