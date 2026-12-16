@@ -60,8 +60,11 @@ export const parseBackendErrorMessage = errorTextFromBody;
  * (ручные действия) остановиться здесь — бэкенд ответил бы 403 NO_EDIT.
  */
 export const canWriteCurrentProject = (): boolean => {
-  const { currentProject, projectList, scene } = editorStore().getState();
-  if (!currentProject || scene?.backend === 'rust') return false;
+  return editorStore().getState().scene?.backend !== 'rust' && canManageScenes();
+};
+export const canManageScenes = (): boolean => {
+  const { currentProject, projectList } = editorStore().getState();
+  if (!currentProject) return false;
   const fromList = projectList.find((p) => p.id === currentProject.id);
   return grantOf(fromList ?? currentProject, useSessionUserStore.getState().admin).edit;
 };

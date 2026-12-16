@@ -19,6 +19,8 @@ import { editorSession } from '../editorSession';
 import { editorStore } from '../editorStoreRef';
 import { runtimeInfoPatch, saveBeforeProjectAction } from '../projectActions';
 import {
+  renameRustProject,
+  deleteRustDocument,
   requestAutobind,
   requestCreateProject,
   requestProjectList,
@@ -71,6 +73,8 @@ export interface ProjectsSlice {
    * его показывает диалог. Ошибку действие рисует тостом само и отдаёт `null`.
    */
   autobindProject: (projectId: number, channelRoot: string) => Promise<AutobindReport | null>;
+  rustProjects: boolean;
+  renameProject: (id: number, name: string) => Promise<void>;
   createProject: (name: string) => Promise<EditorProject | void>;
   deleteProject: (id: number) => Promise<void>;
   setCurrentProject: (project: EditorProject | null) => void;
@@ -83,6 +87,7 @@ type EditorSet = (
 export const createProjectsSlice = (set: EditorSet, get: () => EditorState): ProjectsSlice => ({
   currentProject: null,
   projectList: [],
+  rustProjects: false,
   projectRuntimeFlags: {},
   projectProdVersions: {},
 
@@ -92,7 +97,7 @@ export const createProjectsSlice = (set: EditorSet, get: () => EditorState): Pro
       if (!result.ok) throw new Error(parseBackendErrorMessage(result.status, result.text));
 
       const projects = normalizeProjectList(result.data);
-      set({ projectList: projects });
+      set({ projectList: projects, rustProjects: !Array.isArray(result.data) });
       return projects;
     } catch (err: unknown) {
       console.error(err);
@@ -249,7 +254,7 @@ export const createProjectsSlice = (set: EditorSet, get: () => EditorState): Pro
   createProject: async (name: string) => {
     try {
       const result = await requestCreateProject(name);
-      if (!result.ok) throw new Error(result.text);
+      if (!result.ok) throw new Error(parseBackendErrorMessage(result.status, result.text));
 
       const newProject = toEditorProject(result.data);
       if (!newProject) {
@@ -263,14 +268,12 @@ export const createProjectsSlice = (set: EditorSet, get: () => EditorState): Pro
       toast.error(getErrorMessage(err, 'Ошибка создания проекта'));
     }
   },
+
+  renameProject: (id, name) => renameProject(set, id, name),
   deleteProject: async (id: number) => {
     try {
-      // Проект и сцена — один вид компонента, поэтому адрес общий.
-      // Схемы проекта удаляет каскадом бэкенд.
-      //
-      // `based_on_version` не шлём: он проверяется по каждой затронутой СЦЕНЕ, а
-      // проект каскадом уносит их все — одним номером их версии не описать.
-      await deleteComponentsRequest([id]);
+      if (get().rustProjects) await deleteRustDocument('project', id);
+      else await deleteComponentsRequest([id]);
 
       set((state) => ({ projectList: state.projectList.filter((p) => p.id !== id) }));
 
@@ -329,3 +332,18 @@ export const createProjectsSlice = (set: EditorSet, get: () => EditorState): Pro
     editorStore().temporal.getState().clear();
   },
 });
+
+async function renameProject(set: EditorSet, id: number, name: string) {
+  try {
+    const project = toEditorProject(await renameRustProject(id, name));
+    if (!project || project.id !== id)
+      throw new Error('Некорректный ответ при переименовании проекта');
+    set((state) => ({
+      projectList: state.projectList.map((item) => (item.id === id ? project : item)),
+      currentProject: state.currentProject?.id === id ? project : state.currentProject,
+    }));
+    toast.success('Проект переименован');
+  } catch (error) {
+    toast.error(getErrorMessage(error, 'Ошибка переименования проекта'));
+  }
+}
