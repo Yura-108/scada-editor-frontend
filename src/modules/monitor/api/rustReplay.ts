@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { readBackendError } from '@/core/access';
+import { errorTextFromJson, readBackendError } from '@/core/access';
 import type { ReplayPage, ReplayRequest } from '@/shared/contracts/rust';
 import { REPLAY_PAGE_SIZE } from '@/shared/contracts/rust/constants';
 const fields = {
@@ -25,7 +25,13 @@ export async function replayPage(project: number, request: ReplayRequest, signal
     if (response.status === 503)
       throw new Error('Архив недоступен. Проверьте подключение runtime.');
     if (response.status === 403)
-      throw new Error('Нет доступа к проекту или тег отсутствует в текущем выпуске.');
+      throw new Error(
+        errorTextFromJson(
+          response.status,
+          await response.json().catch(() => null),
+          'Нет доступа к проекту или тег отсутствует в текущем выпуске.',
+        ),
+      );
     throw new Error(await readBackendError(response));
   }
   const page = schema.safeParse(await response.json());

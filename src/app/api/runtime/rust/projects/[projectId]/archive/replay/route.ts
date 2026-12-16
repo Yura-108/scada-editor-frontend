@@ -24,7 +24,8 @@ export async function POST(
   { params }: { params: Promise<{ projectId: string }> },
 ) {
   if (!rustGatewayEnabled()) return new Response(null, { status: 404 });
-  if (!rustMutationAllowed(request)) return new Response(null, { status: 403 });
+  if (!rustMutationAllowed(request))
+    return Response.json({ message: 'Запрос с другого сайта запрещён' }, { status: 403 });
   const { projectId } = await params;
   if (!/^[1-9]\d*$/.test(projectId) || !Number.isSafeInteger(Number(projectId)))
     return badPath('Некорректный проект');

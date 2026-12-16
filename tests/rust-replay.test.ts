@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, it, expect, vi } from 'vitest';
 import { POST } from '@/app/api/runtime/rust/projects/[projectId]/archive/replay/route';
 import { replayReader, replayFrame } from '@/modules/monitor/model/rustReplay';
+import { replayPage } from '@/modules/monitor/api/rustReplay';
 import { replayScenes } from '@/modules/monitor/api/rustMonitor';
 const http = vi.fn<typeof fetch>();
 const ctx = { params: Promise.resolve({ projectId: '7' }) };
@@ -38,7 +39,9 @@ it('передаёт курсор и проект по маршруту runtime,
   expect(new Headers(http.mock.calls[0][1]?.headers).get('Authorization')).toBe('Bearer mock');
 });
 it('отклоняет чужой origin, неверные запросы и Java', async () => {
-  expect((await POST(req(body, 'https://other.test'), ctx)).status).toBe(403);
+  const response = await POST(req(body, 'https://other.test'), ctx);
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({ message: 'Запрос с другого сайта запрещён' });
   for (const patch of [
     { tags: [] },
     { tags: Array(5001).fill('a') },
@@ -52,6 +55,18 @@ it('отклоняет чужой origin, неверные запросы и Jav
   vi.stubEnv('RUST_GATEWAY_URL', '');
   expect((await POST(req(body), ctx)).status).toBe(404);
   expect(http).not.toHaveBeenCalled();
+});
+it('показывает причину 403 и сохраняет подсказку для пустого ответа', async () => {
+  const signal = new AbortController().signal;
+  http
+    .mockResolvedValueOnce(
+      Response.json({ message: 'Запрос с другого сайта запрещён' }, { status: 403 }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 403 }));
+  await expect(replayPage(7, body, signal)).rejects.toThrow('Запрос с другого сайта запрещён');
+  await expect(replayPage(7, body, signal)).rejects.toThrow(
+    'Нет доступа к проекту или тег отсутствует в текущем выпуске.',
+  );
 });
 it('чтение выпуска без WebSocket сверяет заголовок', async () => {
   http.mockResolvedValueOnce(
