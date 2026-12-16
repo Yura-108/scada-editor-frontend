@@ -78,19 +78,19 @@ export function ProjectRowActions({
 
   return (
     <div className="mx-2 space-y-0.5 border-l border-border pb-2 pl-2">
-      {!rustProjects && (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="w-full justify-start"
-          onClick={() => {
-            onClose();
-            openProcedureLevelsModal(project.id, project.name, canEdit);
-          }}
-        >
-          Уровни процедур
-        </Button>
-      )}
+      <Button
+        hidden={rustProjects}
+        disabled={rustProjects}
+        size="sm"
+        variant="ghost"
+        className="w-full justify-start"
+        onClick={() => {
+          onClose();
+          openProcedureLevelsModal(project.id, project.name, canEdit);
+        }}
+      >
+        Уровни процедур
+      </Button>
       {canEdit && (
         <>
           <Button

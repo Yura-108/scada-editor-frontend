@@ -71,7 +71,7 @@ export async function verifyRustEditor(browser, startServer, inspect) {
     await page.getByLabel('Проект: Тестовый проект', { exact: true }).click();
     await page.getByRole('button', { name: /Действия проекта/ }).click();
     await page.getByRole('button', { name: 'Переименовать проект' }).waitFor();
-    assert.equal(await page.getByText('Уровни процедур', { exact: true }).count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Уровни процедур' }).count(), 0);
     assert.deepEqual(unexpected, []);
     console.log('Rust: редактор и прямой адрес автоматизации без STOMP и 501.');
   } finally {
