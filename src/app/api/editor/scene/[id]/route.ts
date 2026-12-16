@@ -86,7 +86,9 @@ export async function PUT(
   if (projectId === null || projectId < 1) return invalidProjectId();
 
   const body = await readRustSaveBody(request);
-  return typeof body === 'string' ? proxyRustScene(request, projectId, id, body) : body;
+  return typeof body === 'string'
+    ? proxyRustScene(request, projectId, id, { document: body })
+    : body;
 }
 
 export async function DELETE(
