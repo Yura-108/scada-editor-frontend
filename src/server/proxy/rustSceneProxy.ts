@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { rustMutationAllowed } from '@/server/auth/rustAuthRoutes';
 import { RUST_ROUTE_UNAVAILABLE } from '@/shared/api/rustRouteStatus';
 import { badPath, buildVersionsQuery, parseId } from './editorHistoryProxy';
 import { requestWithRustSession, rustSessionResponse } from '@/server/auth/rustSession';
@@ -10,7 +11,11 @@ export async function proxyRustScene(
   request: NextRequest,
   projectId: number,
   sceneId: number,
-  { document, suffix = '' }: { document?: string; suffix?: string } = {},
+  {
+    document,
+    suffix = '',
+    method = document === undefined ? 'GET' : 'PUT',
+  }: { document?: string; suffix?: string; method?: 'GET' | 'PUT' | 'POST' } = {},
 ) {
   const session = await requestWithRustSession(request, async (token) => {
     const headers = { Authorization: `Bearer ${token}` };
@@ -27,7 +32,7 @@ export async function proxyRustScene(
     }
     return fetchRust(`/editor/scenes/${sceneId}${suffix}`, {
       headers,
-      ...(document !== undefined && { method: 'PUT', body: document }),
+      ...(method !== 'GET' && { method, body: document }),
     });
   });
 
@@ -39,6 +44,7 @@ export async function proxyRustScene(
 export async function proxyRustSceneHistory(
   request: NextRequest,
   params: Record<string, string | string[]>,
+  operation?: 'at' | 'restore',
 ) {
   if (params.docType !== 'scenes') {
     return NextResponse.json(
@@ -52,9 +58,30 @@ export async function proxyRustSceneHistory(
   const projectId = parseId(search.get('project_id'));
   if (projectId === null || projectId < 1) return badPath('Не указан корректный id проекта');
 
-  if (params.versionNo !== undefined) {
+  if (operation === 'at') {
+    const time = search.get('time') ?? '';
+    if (
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(time) ||
+      !Number.isFinite(Date.parse(time))
+    ) {
+      return badPath('Параметр time должен содержать дату, время и часовой пояс');
+    }
+    return proxyRustScene(request, projectId, sceneId, {
+      suffix: `/at?${new URLSearchParams({ time })}`,
+    });
+  }
+  if (operation === 'restore' || params.versionNo !== undefined) {
     const versionNo = parseId(params.versionNo);
     if (versionNo === null || versionNo < 1) return badPath('Неверный номер версии схемы');
+    if (operation === 'restore') {
+      if (!rustMutationAllowed(request)) {
+        return NextResponse.json({ message: 'Запрос с другого сайта запрещён' }, { status: 403 });
+      }
+      return proxyRustScene(request, projectId, sceneId, {
+        suffix: `/versions/${versionNo}/restore`,
+        method: 'POST',
+      });
+    }
     return proxyRustScene(request, projectId, sceneId, { suffix: `/versions/${versionNo}` });
   }
 

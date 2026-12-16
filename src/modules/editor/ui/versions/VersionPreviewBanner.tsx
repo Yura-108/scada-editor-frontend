@@ -19,8 +19,8 @@ import { formatVersionTime, VERSION_KIND_LABEL } from './formatVersion';
  */
 export default function VersionPreviewBanner() {
   // Восстановление пишет новую версию — только с правом правки проекта.
-  const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
-  const canRestore = useCurrentProjectGrant().edit && !isRustDraft;
+  const canRestore = useCurrentProjectGrant().edit;
+  const isRestoring = useEditorStore((s) => s.scene?.backend === 'rust' && s.isSaving);
   const { versionPreview, exitVersionPreview, restoreVersion } = useEditorStore(
     useShallow((s) => ({
       versionPreview: s.versionPreview,
@@ -69,6 +69,7 @@ export default function VersionPreviewBanner() {
             {versionNo != null && canRestore && (
               <Button
                 size="sm"
+                disabled={isRestoring}
                 onClick={() => {
                   void restoreVersion(versionNo);
                 }}
@@ -99,6 +100,9 @@ export default function VersionPreviewBanner() {
               Просмотр состояния на <b>{when || 'выбранный момент'}</b>
             </>
           )}
+          {versionNo != null && atTime && createdAt
+            ? ` на ${formatVersionTime(atTime)} · сохранение`
+            : ''}
           {versionNo != null && when ? ` от ${when}` : ''}
           {userName ? `, автор ${userName}` : ''}
           {versionNo != null ? ` · ${VERSION_KIND_LABEL[kind] ?? kind}` : ''}
