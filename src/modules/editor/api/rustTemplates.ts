@@ -5,6 +5,7 @@ import type { ComponentTemplateList } from '@/shared/contracts/rust/ComponentTem
 import type { VersionContent } from '@/shared/contracts/rust/VersionContent';
 import type { VersionList } from '@/shared/contracts/rust/VersionList';
 import type { UpgradeRequest } from '@/shared/contracts/rust/UpgradeRequest';
+import type { SkippedScene } from '@/shared/contracts/rust/SkippedScene';
 import type { UpgradeReport } from '@/shared/contracts/rust/UpgradeReport';
 import type { AutobindReport } from '@/shared/contracts/rust/AutobindReport';
 import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
@@ -74,7 +75,36 @@ export const restoreRustTemplate = (id: number, version: number) =>
   revision(`${library}/${id}/versions/${version}/restore`, 'POST');
 export const deleteRustTemplate = (id: number, basedOnVersion: number) =>
   request(`${library}/${id}?basedOnVersion=${basedOnVersion}`, 'DELETE');
-export const upgradeRustTemplate = (id: number, template: number, body: UpgradeRequest) =>
-  json<UpgradeReport>(`${project(id)}/templates/${template}/upgrade`, 'POST', body);
+export async function upgradeRustTemplate(
+  id: number,
+  template: number,
+  body: UpgradeRequest,
+): Promise<UpgradeReport> {
+  // До 1.19 шлюз не передавал поле skipped.
+  const report = await json<Partial<UpgradeReport>>(
+    `${project(id)}/templates/${template}/upgrade`,
+    'POST',
+    body,
+  );
+  const { scenes, droppedArgs, skipped = [] } = report ?? {};
+  if (
+    !Array.isArray(scenes) ||
+    !Array.isArray(droppedArgs) ||
+    !Array.isArray(skipped) ||
+    skipped.some(
+      (scene: SkippedScene) =>
+        !Number.isSafeInteger(scene?.id) ||
+        typeof scene.name !== 'string' ||
+        !Array.isArray(scene.errors) ||
+        scene.errors.some(
+          (error) => typeof error?.field !== 'string' || typeof error.message !== 'string',
+        ),
+    )
+  )
+    throw new Error(
+      'Шлюз вернул некорректный отчёт. Проверьте версии схем перед повторным обновлением.',
+    );
+  return { scenes, droppedArgs, skipped };
+}
 export const autobindRustProject = (id: number, channelRoot: string) =>
   json<AutobindReport>(`${project(id)}/autobind`, 'POST', { channelRoot });

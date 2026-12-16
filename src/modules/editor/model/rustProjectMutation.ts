@@ -24,12 +24,17 @@ export async function runRustProjectMutation<
     store.setState({ isSaving: true });
     try {
       result = await request();
+      // При полном пропуске схем не меняем список, кэш и историю открытого черновика.
+      if (!result.scenes.length) return true;
       const scenes = new Map(result.scenes.map((scene) => [scene.id, scene]));
       for (const { id } of scenes.values()) dropScene(projectId, id);
       const state = store.getState();
       if (state.currentProject?.id !== projectId || state.sceneSource !== 'draft') return true;
       store.setState({
-        sceneList: state.sceneList.map((item) => ({ ...item, ...scenes.get(item.id) })),
+        sceneList: state.sceneList.map((item) => {
+          const changed = scenes.get(item.id);
+          return changed ? { ...item, ...changed } : item;
+        }),
       });
       if (state.scene && scenes.has(state.scene.id) && !hasUnsavedWork() && !state.versionPreview) {
         const sceneId = state.scene.id;

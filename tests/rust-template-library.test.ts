@@ -86,7 +86,7 @@ describe('Rust библиотека и операции проекта', () => {
     ]);
   });
   it('сохраняет список сцен, camelCase корня и отчёты, блокирует запрос другого сайта', async () => {
-    const update = { toVersion: 3, scenes: [12] };
+    const update = { toVersion: 3, scenes: [12, 13] };
     const bind = { channelRoot: 'BN1.CIP' };
     expect((await upgrade(req('POST', '', update, 'https://other.test'), context)).status).toBe(
       403,
@@ -95,6 +95,9 @@ describe('Rust библиотека и операции проекта', () => {
     const report = {
       scenes: [{ id: 12, name: 'Сцена', versionNo: 9, instances: 2 }],
       droppedArgs: [],
+      skipped: [
+        { id: 13, name: 'Мойка', errors: [{ field: 'root', message: 'Нет версии шаблона' }] },
+      ],
     };
     upstream
       .mockResolvedValueOnce(Response.json(report))

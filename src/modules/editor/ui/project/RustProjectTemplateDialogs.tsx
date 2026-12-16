@@ -1,5 +1,6 @@
 'use client';
 
+import { RustUpgradeReport } from './RustUpgradeReport';
 import { useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import Modal from '@/shared/ui/dialog/Modal';
@@ -118,18 +119,13 @@ function RustAutobindDialog({
   );
 }
 
-function ChangedScenes({
-  scenes,
-}: {
-  scenes: { id: number; name: string; versionNo: number; instances?: number }[];
-}) {
+function ChangedScenes({ scenes }: { scenes: AutobindReport['scenes'] }) {
   if (!scenes.length) return <p>Изменений нет</p>;
   return (
     <ul className="list-disc space-y-1 pl-4">
       {scenes.map((scene) => (
         <li key={scene.id}>
           {scene.name} · версия {scene.versionNo}
-          {scene.instances !== undefined ? ` · экземпляров: ${scene.instances}` : ''}
         </li>
       ))}
     </ul>
@@ -198,21 +194,7 @@ export function RustTemplateUpgradeDialog({
       }
     >
       {report ? (
-        <div className="space-y-3">
-          <ChangedScenes scenes={report.scenes} />
-          {report.droppedArgs.length > 0 && (
-            <section>
-              <p className="font-medium">Удалённые аргументы</p>
-              <ul className="list-disc pl-4">
-                {report.droppedArgs.map((row, index) => (
-                  <li key={index}>
-                    Схема {row.sceneId}, экземпляр {row.instance} · {row.param}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
+        <RustUpgradeReport report={report} />
       ) : (
         <div className="space-y-3">
           <p>Выбранная версия заменит ссылки на шаблон. Несовместимые аргументы будут удалены.</p>
