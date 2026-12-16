@@ -146,6 +146,8 @@ npm run dev                     # http://localhost:3000
 | `BACKEND_URL_EDITOR` | сервер (BFF) | API редактора. Должен указывать на **gateway**: часть запросов требует заголовок `X-Username` | `http://localhost:8080` |
 | `BACKEND_URL_RUNTIME` | сервер (BFF) | Runtime: сессии монитора, запись тегов, процедуры, архив | `BACKEND_URL` |
 | `BACKEND_URL_AUTOMATION` | сервер (BFF) | Сервис automation: статусы задач, перечитывание данных | `BACKEND_URL` |
+| `RUST_GATEWAY_URL` | сервер | Внутренний HTTP-адрес Rust gateway без `/api/v1`. Включает режим Rust | выключен |
+| `RUST_RUNTIME_WS_URL` | сервер при запуске | Публичный адрес WebSocket монитора Rust без пути, например `wss://gateway.example:9443` | см. ниже |
 | `NEXT_PUBLIC_GATEWAY_PORT` | браузер | Порт gateway для живых соединений | `8080` |
 | `NEXT_PUBLIC_GATEWAY_URL` | браузер | Полный адрес gateway для STOMP (переопределение) | хост страницы + порт |
 | `NEXT_PUBLIC_RUNTIME_WS_URL` | браузер | Полный адрес WebSocket монитора (переопределение) | хост страницы + порт |
@@ -153,6 +155,18 @@ npm run dev                     # http://localhost:3000
 > `NEXT_PUBLIC_*` вшиваются в сборку, а Docker-образ общий для всех установок. Задавайте их
 > только для переопределения и никогда не прописывайте туда `localhost`: с другого компьютера
 > это будет сам клиент.
+
+### WebSocket монитора Rust
+
+В готовом Docker-образе задайте `RUST_RUNTIME_WS_URL` при запуске контейнера. Для страницы
+по HTTPS используйте `wss://`. Перезапустите контейнер и обновите страницу. Сервер передаст
+публичный адрес в монитор и добавит его в `connect-src` политики CSP. Путь сеанса выдаёт gateway.
+Внутренний адрес `RUST_GATEWAY_URL` может быть недоступен браузеру и для WebSocket не используется.
+
+Без явной настройки сервер использует по порядку `NEXT_PUBLIC_RUNTIME_WS_URL`,
+`NEXT_PUBLIC_GATEWAY_URL` с заменой протокола на WS/WSS, затем хост страницы с
+`NEXT_PUBLIC_GATEWAY_PORT` (обычно 8080). Прокси должен сохранять Host и передавать
+X-Forwarded-Proto. Разрешите Origin фронтенда на Rust gateway.
 
 ## Скрипты
 

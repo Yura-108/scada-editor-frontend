@@ -1,3 +1,5 @@
+import type { MonitorComponent } from '@/shared/contracts/rust/MonitorComponent';
+import type { TagFrame } from '@/shared/contracts/rust/TagFrame';
 import type { Component } from '@/shared/contracts/rust/Component';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
 import type { Shape } from '@/shared/contracts/rust/Shape';
@@ -82,17 +84,12 @@ function shapeElement(
 }
 
 function addDrawing(
-  component: Component,
+  component: Pick<Component, 'drawing' | 'key' | 'frames' | 'initialFrame'>,
   container: GroupElement,
   elements: DiagramElement[],
   editable: boolean,
+  defaults: Defaults,
 ) {
-  const defaults: Defaults = new Map(
-    [...component.properties, ...component.internalTags].map((property) => [
-      property.name,
-      property.default,
-    ]),
-  );
   const initialFrame = component.frames.find((frame) => frame.key === component.initialFrame);
   const overrides = new Map(initialFrame?.overrides.map((entry) => [entry.shape, entry.props]));
   const shapes = new Map(component.drawing.map((shape) => [shape.key, shape]));
@@ -133,6 +130,36 @@ function addDrawing(
   }
   elements.push(...drawing);
   container.composition = rootShapes;
+}
+
+/** В выпуске адреса развёрнуты. Не выдаём значение по умолчанию за показание. */
+export function renderMonitorDrawing(
+  component: MonitorComponent,
+  tags: ReadonlyMap<string, TagFrame>,
+) {
+  const values = new Map<string, Value>();
+  const valid = new Set<string>();
+  for (const property of [...component.properties, ...component.internalTags]) {
+    const tag = tags.get(property.path);
+    if (tag?.quality === 'good' && tag.value !== null) {
+      valid.add(property.name);
+      values.set(property.name, tag.value);
+    } else values.set(property.name, '—');
+  }
+  const drawing = component.drawing.map((shape) => {
+    const { source } = shape.props;
+    if (!source || shape.kind === 'group') return shape;
+    if (valid.has(source)) return shape;
+    return {
+      ...shape,
+      kind: 'text' as const,
+      props: { ...shape.props, text: '—', value: undefined, source: undefined },
+    };
+  });
+  const elements: DiagramElement[] = [];
+  const group: GroupElement = { ...baseElement(component.id, ''), type: 'group' };
+  addDrawing({ ...component, drawing }, group, elements, false, values);
+  return elements;
 }
 
 /** Представление документа для статического просмотра. Скрипты и реакции здесь не исполняются. */
@@ -181,7 +208,10 @@ export async function renderRustScene(
       },
     };
     elements.push(group);
-    addDrawing(component, group, elements, editable);
+    const defaults: Defaults = new Map(
+      [...component.properties, ...component.internalTags].map((p) => [p.name, p.default]),
+    );
+    addDrawing(component, group, elements, editable, defaults);
 
     for (const child of component.children) {
       const node = 'component' in child ? child.component : child.instance;

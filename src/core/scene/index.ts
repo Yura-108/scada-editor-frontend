@@ -67,7 +67,7 @@ export * from './sheet/zoomLimits';
 export * from './serialization/buildComponentTree';
 export { default as transformElements } from './serialization/transformElements';
 export * from './serialization/transformElements';
-export { renderRustScene } from './serialization/renderRustScene';
+export { renderRustScene, renderMonitorDrawing } from './serialization/renderRustScene';
 export {
   applyRustPositionEdits,
   collectRustPositionEdits,
