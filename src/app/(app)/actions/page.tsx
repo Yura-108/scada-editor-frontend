@@ -1,11 +1,13 @@
-"use client";
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
+import ActionsLoader from './ActionsLoader';
 
-import dynamic from "next/dynamic";
-
-const Actions = dynamic(() => import("./ActionsClient"), {
-  ssr: false,
-});
-
-export default function Page() {
-  return <Actions />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ projectId?: string | string[] }>;
+}) {
+  const rust = rustGatewayEnabled();
+  const id = rust ? (await searchParams).projectId : undefined;
+  const linkedProject = typeof id === 'string' ? id : undefined;
+  return <ActionsLoader key={linkedProject} rust={rust} linkedProject={linkedProject} />;
 }

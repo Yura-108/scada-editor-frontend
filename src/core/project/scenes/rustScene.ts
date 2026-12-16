@@ -1,5 +1,5 @@
 import type { CachedScene } from './sceneCache';
-import { renderRustScene } from '@/core/scene';
+import { renderRustScene, type DiagramElement } from '@/core/scene';
 import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
 import type { TemplateDocument } from '@/shared/contracts/rust/TemplateDocument';
@@ -41,7 +41,7 @@ export async function readRustScene(
   data: unknown,
   projectId: number,
   sceneId: number,
-): Promise<CachedScene> {
+): Promise<CachedScene & { elements: DiagramElement[]; version: number }> {
   const { document, version } = versionedDocument<SceneDocument>(data);
   const canvas = document.canvas;
   if (
