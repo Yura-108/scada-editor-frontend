@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { PageHeader } from '@/shared/ui/page/PageHeader';
 import type { SectionHelp } from '@/shared/ui/page/PageHelp';
 import { EditorStatusBadges } from './EditorStatusBadges';
+import { RustTemplateLibraryButton } from '../project/RustTemplateLibrary';
 import { ProjectPicker } from './ProjectPicker';
 import { RustDocumentActions } from './RustDocumentActions';
 import { ScenePicker } from './ScenePicker';
@@ -32,6 +33,7 @@ export function EditorHeader({
       help={help}
       helpSectionId={helpSectionId}
     >
+      <RustTemplateLibraryButton />
       <ProjectPicker
         open={projectOpen}
         onOpenChange={setProjectOpen}
