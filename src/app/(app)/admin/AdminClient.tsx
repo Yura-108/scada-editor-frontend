@@ -61,7 +61,7 @@ const ADMIN_HELP = {
  * Администрирование (только админ): пользователи, их права в проектах, ветки каталога
  * проектов и перепубликация прав. Регистрации нет — пользователей заводит администратор.
  */
-export default function AdminClient() {
+export default function AdminClient({ rust }: { rust: boolean }) {
   const [tab, setTab] = useState<Tab>('users');
   const [resyncing, setResyncing] = useState(false);
 
@@ -104,7 +104,9 @@ export default function AdminClient() {
           items={TABS}
         />
       </PageHeader>
-      <div className="flex-1 min-h-0">{tab === 'users' ? <UsersTab /> : <BranchesTab />}</div>
+      <div className="flex-1 min-h-0">
+        {tab === 'users' ? <UsersTab rust={rust} /> : <BranchesTab />}
+      </div>
     </PageFrame>
   );
 }
