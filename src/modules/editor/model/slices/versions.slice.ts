@@ -19,6 +19,7 @@ import {
 } from '@/core/project';
 import { editorSession } from '../editorSession';
 import { editorStore } from '../editorStoreRef';
+import { loadRustVersionHistory, previewRustVersion } from '../rustVersionHistory';
 import { replaceCanvasFromServer, withSaveLock } from '../saveFlow';
 import {
   loadPreviousVersion,
@@ -53,6 +54,8 @@ export interface VersionsSlice {
   isVersionsLoading: boolean;
   /** Больше строк в истории нет — «Показать ещё» прячется. */
   versionsExhausted: boolean;
+  /** Курсор следующей страницы, который вернул Rust gateway. */
+  rustVersionCursor: number | null;
   /**
    * Последний применённый фильтр по виду версий (то, что выбрано в панели истории).
    *
@@ -133,6 +136,7 @@ export const createVersionsSlice = (set: EditorSet, get: () => EditorState): Ver
   versions: [],
   isVersionsLoading: false,
   versionsExhausted: false,
+  rustVersionCursor: null,
   versionsKinds: null,
   versionPreview: null,
 
@@ -153,6 +157,7 @@ export const createVersionsSlice = (set: EditorSet, get: () => EditorState): Ver
     }
   },
   loadVersions: async (opts) => {
+    if (get().scene?.backend === 'rust') return loadRustVersionHistory(opts);
     const sceneId = get().scene?.id;
     if (sceneId == null) return;
 
@@ -187,6 +192,7 @@ export const createVersionsSlice = (set: EditorSet, get: () => EditorState): Ver
     }
   },
   previewVersion: async (versionNo) => {
+    if (get().scene?.backend === 'rust') return previewRustVersion(versionNo);
     const { scene } = get();
     if (!scene?.id) return;
 
@@ -206,6 +212,7 @@ export const createVersionsSlice = (set: EditorSet, get: () => EditorState): Ver
     }
   },
   previewVersionAt: async (time) => {
+    if (get().scene?.backend === 'rust') return;
     const { scene } = get();
     if (!scene?.id) return;
 
@@ -236,6 +243,7 @@ export const createVersionsSlice = (set: EditorSet, get: () => EditorState): Ver
     }
   },
   exitVersionPreview: () => {
+    editorSession.rustVersionPreviewSeq += 1;
     const wasPreviewing = get().versionPreview !== null;
 
     if (!wasPreviewing || !editorSession.versionPreviewStash) {
@@ -267,6 +275,7 @@ export const createVersionsSlice = (set: EditorSet, get: () => EditorState): Ver
     editorStore().temporal.getState().resume();
   },
   restoreVersion: async (versionNo, expectedServerVersion) => {
+    if (get().scene?.backend === 'rust') return false;
     const { scene, currentProject, sceneVersion } = get();
     if (!scene?.id) return false;
     if (!canWriteCurrentProject()) return refuseViewOnly();
@@ -365,5 +374,6 @@ export const createVersionsSlice = (set: EditorSet, get: () => EditorState): Ver
       }
     });
   },
-  restorePreviousManualVersion: () => restorePreviousVersion(get),
+  restorePreviousManualVersion: () =>
+    get().scene?.backend === 'rust' ? Promise.resolve(false) : restorePreviousVersion(get),
 });
