@@ -64,10 +64,13 @@ export function RustTemplateDocumentDialog({
     }
     setBusy(true);
     try {
+      if (!(await draft.confirmSave())) return;
       await save(value);
       close();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось сохранить шаблон');
+      setError(
+        cause instanceof Error ? draft.errorLabel(cause.message) : 'Не удалось сохранить шаблон',
+      );
     } finally {
       setBusy(false);
     }

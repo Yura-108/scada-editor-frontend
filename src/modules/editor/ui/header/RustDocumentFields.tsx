@@ -4,7 +4,13 @@ import dynamic from 'next/dynamic';
 import { Tabs, tabPanelProps } from '@/shared/ui/Tabs';
 import { Field } from '@/shared/ui/field/Field';
 import { Textarea } from '@/shared/ui/field/Textarea';
-import { applyScriptChanges } from '../../lib/rustScripts';
+import { confirmModal } from '@/shared/ui/dialog/confirmModal';
+import {
+  applyScriptChanges,
+  readScripts,
+  scriptErrorLabel,
+  type DocumentScript,
+} from '../../lib/rustScripts';
 
 const ScriptPanel = dynamic(() => import('./RustScriptPanel'), {
   ssr: false,
@@ -24,6 +30,26 @@ export function useRustDocument(initial: string) {
   function text() {
     return applyScriptChanges(json, changes);
   }
+  function scripts() {
+    try {
+      return readScripts(text()).scripts;
+    } catch {
+      return [] as DocumentScript[];
+    } // Структуру произвольного JSON проверит сервер.
+  }
+  async function confirmSave() {
+    const { firstSyntaxError } = await import('../../lib/rustScriptCheck');
+    const problem = firstSyntaxError(scripts());
+    return (
+      !problem ||
+      confirmModal({
+        title: 'Сохранить с синтаксической ошибкой?',
+        description: problem,
+        confirmLabel: 'Всё равно сохранить',
+        cancelLabel: 'Вернуться к правке',
+      })
+    );
+  }
   function commit() {
     if (!changes.size) return;
     setJson(text());
@@ -36,6 +62,8 @@ export function useRustDocument(initial: string) {
     edit,
     text,
     commit,
+    confirmSave,
+    errorLabel: (message: string) => scriptErrorLabel(message, scripts()),
     dirty: json !== initial || changes.size > 0,
   };
 }

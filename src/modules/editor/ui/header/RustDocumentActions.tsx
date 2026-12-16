@@ -47,10 +47,13 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
     }
     setSaving(true);
     try {
+      if (!(await draft.confirmSave())) return;
       await editor.save(document);
       close();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось сохранить документ');
+      setError(
+        cause instanceof Error ? draft.errorLabel(cause.message) : 'Не удалось сохранить документ',
+      );
     } finally {
       setSaving(false);
     }

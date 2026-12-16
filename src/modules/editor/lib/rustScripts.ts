@@ -22,6 +22,7 @@ export const api: Record<Kind, string[]> = {
 export type DocumentScript = {
   kind: Kind;
   label: string;
+  path: string;
   code: string;
   actions: Action[];
   writes?: string[];
@@ -33,10 +34,11 @@ export type DocumentScript = {
 export function readScripts(text: string) {
   const document: SceneDocument | ProjectDocument = JSON.parse(text);
   const scripts: DocumentScript[] = [];
-  function visit(node: Component | ProjectDocument, path: string) {
+  function visit(node: Component | ProjectDocument, path: string, key: string) {
     const actions = 'actions' in node ? node.actions : [];
     function add(
       kind: Kind,
+      field: string,
       name: string,
       code: string,
       set: DocumentScript['set'],
@@ -46,6 +48,7 @@ export function readScripts(text: string) {
         throw new Error('Проверьте имя и код скрипта');
       scripts.push({
         kind,
+        path: key + '.' + field,
         label: [path, titles[kind], name].join(' · '),
         code,
         actions,
@@ -53,21 +56,22 @@ export function readScripts(text: string) {
         writes,
       });
     }
-    for (const tag of node.internalTags) {
+    for (const [i, tag] of node.internalTags.entries()) {
       const storage = tag.storage;
       if (storage.kind === 'computed')
-        add('formula', tag.name, storage.formula, (v) => {
+        add('formula', `internalTags[${i}].storage.formula`, tag.name, storage.formula, (v) => {
           storage.formula = v;
         });
     }
     if (!('children' in node)) return;
-    for (const a of node.actions)
-      add('action', a.name, a.script, (v) => {
+    for (const [i, a] of node.actions.entries())
+      add('action', `actions[${i}].script`, a.name, a.script, (v) => {
         a.script = v;
       });
-    for (const r of node.reactions)
+    for (const [i, r] of node.reactions.entries())
       add(
         'reaction',
+        `reactions[${i}].script`,
         r.name,
         r.script,
         (v) => {
@@ -75,22 +79,36 @@ export function readScripts(text: string) {
         },
         r.writes,
       );
-    for (const b of node.bindings)
-      add('binding', b.name, b.code, (v) => {
+    for (const [i, b] of node.bindings.entries())
+      add('binding', `bindings[${i}].code`, b.name, b.code, (v) => {
         b.code = v;
       });
-    for (const { on, run } of node.gestures) {
+    for (const [i, { on, run }] of node.gestures.entries()) {
       if (run.kind === 'script')
-        add('click', on === 'click' ? 'Клик' : 'Двойной клик', run.code, (v) => {
-          run.code = v;
-        });
+        add(
+          'click',
+          `gestures[${i}].run.code`,
+          on === 'click' ? 'Клик' : 'Двойной клик',
+          run.code,
+          (v) => {
+            run.code = v;
+          },
+        );
     }
-    for (const child of node.children)
-      if ('component' in child) visit(child.component, path + ' / ' + child.component.name);
+    for (const [i, child] of node.children.entries())
+      if ('component' in child)
+        visit(child.component, path + ' / ' + child.component.name, `${key}.children[${i}]`);
   }
-  if ('root' in document) visit(document.root, document.root.name);
-  else visit(document, 'Проект');
+  if ('root' in document) visit(document.root, document.root.name, 'document.root');
+  else visit(document, 'Проект', 'document');
   return { scripts, document };
+}
+
+export function scriptErrorLabel(message: string, scripts: DocumentScript[]) {
+  return message.replace(/document(?:\.\w+|\[\d+\])+(?=:)/g, (path) => {
+    const key = path.replace(/(\.children\[\d+\])\.component\b/g, '$1');
+    return scripts.find((s) => s.path === key)?.label ?? path;
+  });
 }
 
 export function applyScriptChanges(text: string, changes: ReadonlyMap<number, string>) {

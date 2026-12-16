@@ -1,4 +1,5 @@
 import { parse, type Node, type MemberExpression } from 'acorn';
+import { guardedReads } from './rustScriptGuards';
 import { ancestor } from 'acorn-walk';
 import { analyze } from 'eslint-scope';
 import { SCRIPT_MAX_CHARS } from '@/shared/contracts/rust/constants';
@@ -30,13 +31,39 @@ function pathOf(member: MemberExpression) {
   return { root, parts, dynamic };
 }
 
+function parseScript(code: string) {
+  return parse('"use strict";\n' + code, {
+    ecmaVersion: 'latest',
+    allowReturnOutsideFunction: true,
+    locations: true,
+    ranges: true,
+  });
+}
+
+export function firstSyntaxError(scripts: DocumentScript[]) {
+  for (const script of scripts) {
+    try {
+      parseScript(script.code);
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        const line = (error as SyntaxError & { loc?: { line: number } }).loc?.line ?? 2;
+        return script.label + ', строка ' + Math.max(1, line - 1);
+      }
+    }
+  }
+}
+
 // Только статический анализ. Права записи, реальные пути и типы значений проверяет Rust при выпуске.
 export function checkRustScript(script: DocumentScript, code: string): Issue[] {
   const issues: Issue[] = [];
   const { kind } = script;
   function report(node: Node, message: string, warning = false) {
-    if (issues.length < 50)
-      issues.push({ message, warning, line: Math.max(1, (node.loc?.start.line ?? 2) - 1) });
+    const line = Math.max(1, (node.loc?.start.line ?? 2) - 1);
+    if (
+      issues.length < 50 &&
+      !issues.some((i) => i.line === line && i.message === message && i.warning === warning)
+    )
+      issues.push({ message, warning, line });
   }
   if (code.includes('\0') || Array.from(code).length > SCRIPT_MAX_CHARS)
     return [
@@ -47,21 +74,18 @@ export function checkRustScript(script: DocumentScript, code: string): Issue[] {
       },
     ];
   try {
-    const ast = parse('"use strict";\n' + code, {
-      ecmaVersion: 'latest',
-      allowReturnOutsideFunction: true,
-      locations: true,
-      ranges: true,
-    });
+    const ast = parseScript(code);
     const scope = analyze(ast as Parameters<typeof analyze>[0], {
       ecmaVersion: 2024,
       optimistic: true,
       ignoreEval: true,
     });
+    const guarded = kind === 'binding' ? guardedReads(ast) : undefined;
     const globals = new Set<number>();
     for (const ref of scope.globalScope.through) {
       const id = ref.identifier as unknown as import('acorn').Identifier;
       globals.add(id.start);
+      if (ref.isReadOnly() && guarded?.has(id.start)) continue;
       if (!builtins.has(id.name) && !api[kind].includes(id.name))
         report(id, 'Недоступное имя «' + id.name + '»', kind === 'binding');
       else if (ref.isWrite()) report(id, 'Нельзя переопределять «' + id.name + '»');

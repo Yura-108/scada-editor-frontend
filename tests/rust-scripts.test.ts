@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { api, readScripts, applyScriptChanges, type Kind } from '@/modules/editor/lib/rustScripts';
-import { checkRustScript } from '@/modules/editor/lib/rustScriptCheck';
+import {
+  scriptErrorLabel,
+  api,
+  readScripts,
+  applyScriptChanges,
+  type Kind,
+} from '@/modules/editor/lib/rustScripts';
+import { firstSyntaxError, checkRustScript } from '@/modules/editor/lib/rustScriptCheck';
 import { SCRIPT_MAX_CHARS } from '@/shared/contracts/rust/constants';
 
 const action = {
@@ -120,4 +126,40 @@ it('считает символы Unicode и запрещает нулевой �
   expect(check('formula', '//' + '🟦'.repeat(SCRIPT_MAX_CHARS - 2))).toEqual([]);
   expect(check('formula', ' '.repeat(SCRIPT_MAX_CHARS + 1))).toHaveLength(1);
   expect(check('action', '//\0')).toHaveLength(1);
+});
+it('объединяет предупреждения только на одной строке', () => {
+  expect(check('binding', 'BLINK + BLINK;\nBLINK')).toHaveLength(2);
+});
+it.each([
+  "typeof BLINK !== 'undefined' && BLINK",
+  "if (typeof BLINK != 'undefined') setState(BLINK)",
+  "typeof BLINK === 'undefined' ? 0 : BLINK",
+])('учитывает проверку имени %s', (code) => expect(check('binding', code)).toEqual([]));
+it.each([
+  "typeof BLINK !== 'undefined' || BLINK",
+  "if(typeof BLINK !== 'undefined'){} BLINK",
+  "typeof OTHER !== 'undefined' && BLINK",
+  "typeof BLINK !== 'undefined' && (BLINK=1)",
+])('сохраняет замечание %s', (code) => expect(check('binding', code)).toHaveLength(1));
+it('проверяет перед отправкой весь документ с правками', () => {
+  expect(
+    firstSyntaxError(readScripts(applyScriptChanges(text, new Map([[7, 'BLINK']]))).scripts),
+  ).toBeUndefined();
+  expect(
+    firstSyntaxError(
+      readScripts(applyScriptChanges(text, new Map([[7, '// ok\nlet a = ;']]))).scripts,
+    ),
+  ).toBe(scripts[7].label + ', строка 2');
+});
+it('показывает подпись вложенной привязки и сохраняет причину', () => {
+  for (const part of ['', '.component'])
+    expect(
+      scriptErrorLabel(
+        'document.root.children[1]' + part + '.bindings[0].code: строка 4: ошибка',
+        scripts,
+      ),
+    ).toBe('Узел / Узел · Привязка · Состояние: строка 4: ошибка');
+  expect(scriptErrorLabel('document.root.name: ошибка', scripts)).toBe(
+    'document.root.name: ошибка',
+  );
 });
