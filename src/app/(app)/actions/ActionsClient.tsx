@@ -14,6 +14,7 @@ import { ACTION_KIND_LABEL, type ActionKind } from '@/modules/monitor';
 import { Input } from '@/shared/ui/field/Input';
 import { Select } from '@/shared/ui/field/Select';
 import { ActionsTable } from './ActionsTable';
+import { linkedProjectId } from './linkedProjectId';
 import { useActionPages } from './useActionPages';
 
 function localTime(ts: number, rust: boolean) {
@@ -46,7 +47,13 @@ const ACTIONS_HELP = {
  * записи тегов из «Опций». Только чтение; фильтры применяются кнопкой, чтобы не слать запрос
  * на каждый символ имени пользователя.
  */
-export default function ActionsClient({ rust }: { rust: boolean }) {
+export default function ActionsClient({
+  rust,
+  linkedProject,
+}: {
+  rust: boolean;
+  linkedProject?: string;
+}) {
   const projectList = useEditorStore((s) => s.projectList);
   const loadProjectList = useEditorStore((s) => s.loadProjectList);
   useEffect(() => {
@@ -62,7 +69,9 @@ export default function ActionsClient({ rust }: { rust: boolean }) {
   const [openedAt] = useState(() => Date.now());
   const [draftFrom, setDraftFrom] = useState(() => localTime(openedAt - 24 * 3600_000, rust));
   const [draftTo, setDraftTo] = useState(() => localTime(openedAt, rust));
-  const [projectId, setProjectId] = useState<number | null>(null);
+  // После ручного выбора (включая сброс) ссылка больше не влияет на фильтр.
+  const [selected, setProjectId] = useState<number | null>();
+  const projectId = selected === undefined ? linkedProjectId(linkedProject, projectList) : selected;
   const [username, setUsername] = useState('');
   const [kind, setKind] = useState<ActionKind | ''>('');
 
@@ -129,11 +138,14 @@ export default function ActionsClient({ rust }: { rust: boolean }) {
           />
         </JournalField>
         <JournalField label="Проект">
+          {/* При загрузке вариантов Radix может сбросить значение через скрытое поле формы. */}
           <Select
+            key={linkedProjectId(linkedProject, projectList) ?? 'manual'}
             size="sm"
             className="w-44"
             value={projectId == null ? '' : String(projectId)}
             onValueChange={(v) => {
+              if (rust && !projectList.length) return;
               if (rust) clear();
               setProjectId(v ? Number(v) : null);
             }}

@@ -3,6 +3,19 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GET } from '@/app/api/runtime/actions/route';
 import { fetchActionLog } from '@/modules/monitor/api/actionLog';
 
+import { linkedProjectId } from '@/app/(app)/actions/linkedProjectId';
+
+it('подставляет проект ссылки только после загрузки доступных проектов', () => {
+  expect(linkedProjectId('10557', [])).toBeNull();
+  expect(linkedProjectId('10557', [{ id: 7 }, { id: 10557 }])).toBe(10557);
+});
+it.each([undefined, '', '0', '-1', '7.0', '07', '7e0', '8', '9007199254740992'])(
+  'не выбирает недоступный или некорректный проект %s',
+  (id) => {
+    expect(linkedProjectId(id, [{ id: 7 }])).toBeNull();
+  },
+);
+
 const gateway = vi.fn<typeof fetch>();
 const from = '2026-12-10T00:00:00.000Z',
   to = '2026-12-11T00:00:00.000Z';
