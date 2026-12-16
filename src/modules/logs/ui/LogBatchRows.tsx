@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { fetchLogBatch, logsKeys } from '../api/logs';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/IconButton';
 import { formatServerTime } from '@/shared/lib/serverTime';
 import { countOf } from '@/shared/lib/plural';
 import type { LogEntry } from '../types/logs.type';
-import type { ParamTypeName } from '../lib/describeLog';
+import { parseLogKind, type ParamTypeName } from '../lib/describeLog';
 import { journalTd } from './journalUi';
 import { LogRow, UndoCell } from './LogRow';
 
@@ -27,9 +29,18 @@ export function LogBatchRows({
 }) {
   const [open, setOpen] = useState(false);
   const first = logs[0];
-  const allUndone = logs.every((l) => l.undoneAt);
-  const head = logs.find((l) => !l.undoneAt) ?? first;
-  const users = [...new Set(logs.map((l) => l.userName).filter(Boolean))].join(', ');
+  const batchId = first.batchId ?? '';
+  const rustBatch = first.backend === 'rust' && Boolean(batchId);
+  const batch = useQuery({
+    queryKey: logsKeys.batch(batchId),
+    queryFn: () => fetchLogBatch(batchId),
+    enabled: open && rustBatch,
+  });
+  const entries = batch.data ?? logs;
+  const allUndone = entries.every((l) => l.undoneAt);
+  const head =
+    entries.find((entry) => !entry.undoneAt && (!rustBatch || !parseLogKind(entry).undo)) ?? first;
+  const users = [...new Set(entries.map((l) => l.userName).filter(Boolean))].join(', ');
 
   return (
     <>
@@ -52,7 +63,7 @@ export function LogBatchRows({
               className="font-medium text-foreground hover:underline underline-offset-4"
               onClick={() => setOpen((v) => !v)}
             >
-              Операция: {countOf(logs.length, 'изменение', 'изменения', 'изменений')}
+              Операция: {countOf(entries.length, 'изменение', 'изменения', 'изменений')}
             </button>
           </span>
         </td>
@@ -60,8 +71,21 @@ export function LogBatchRows({
           <UndoCell log={head} onUndo={onUndo} title="Отменить всю операцию — все её изменения" />
         </td>
       </tr>
+      {open && rustBatch && (batch.isLoading || batch.isError) && (
+        <tr>
+          <td className={journalTd} colSpan={7}>
+            {batch.isLoading ? (
+              'Загрузка операции…'
+            ) : (
+              <button type="button" className="text-primary" onClick={() => void batch.refetch()}>
+                Не удалось загрузить операцию. Повторить
+              </button>
+            )}
+          </td>
+        </tr>
+      )}
       {open &&
-        logs.map((log) => (
+        entries.map((log) => (
           <LogRow key={log.id} log={log} typeName={typeName} onUndo={onUndo} nested />
         ))}
     </>

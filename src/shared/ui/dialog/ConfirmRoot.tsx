@@ -1,17 +1,17 @@
-"use client";
+'use client';
 
-import { AlertTriangle, HelpCircle } from "lucide-react";
-import { useState } from "react";
-import { cn } from "@/shared/lib/cn";
-import { Button } from "@/shared/ui/Button";
-import { Field } from "@/shared/ui/field/Field";
-import { Input } from "@/shared/ui/field/Input";
-import { DialogFrame } from "./DialogFrame";
-import { DialogBody, DialogFooter, DialogHeader } from "./DialogParts";
-import { useConfirmStore, type ConfirmEntry } from "./confirmStore";
+import { AlertTriangle, HelpCircle } from 'lucide-react';
+import { useState } from 'react';
+import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui/Button';
+import { Field } from '@/shared/ui/field/Field';
+import { Input } from '@/shared/ui/field/Input';
+import { DialogFrame } from './DialogFrame';
+import { DialogBody, DialogFooter, DialogHeader } from './DialogParts';
+import { useConfirmStore, type ConfirmEntry } from './confirmStore';
 
-type EntryOf<K extends ConfirmEntry["kind"]> = Extract<ConfirmEntry, {kind: K}>;
-type DialogProps<K extends ConfirmEntry["kind"]> = { entry: EntryOf<K>; depth: number };
+type EntryOf<K extends ConfirmEntry['kind']> = Extract<ConfirmEntry, { kind: K }>;
+type DialogProps<K extends ConfirmEntry['kind']> = { entry: EntryOf<K>; depth: number };
 
 /**
  * Ответ вызывающему `await` и снятие окна со стека. Любое закрытие без выбора (Esc,
@@ -29,8 +29,8 @@ function QuestionIcon({ danger }: { danger: boolean }) {
   return (
     <div
       className={cn(
-        "mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
-        danger ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary",
+        'mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full',
+        danger ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary',
       )}
     >
       {danger ? <AlertTriangle className="h-5 w-5" /> : <HelpCircle className="h-5 w-5" />}
@@ -38,23 +38,34 @@ function QuestionIcon({ danger }: { danger: boolean }) {
   );
 }
 
-function ConfirmDialog({ entry, depth }: DialogProps<"confirm">) {
+function ConfirmDialog({ entry, depth }: DialogProps<'confirm'>) {
   const settle = useSettle(entry);
   const {
     title,
     description,
-    confirmLabel = "Подтвердить",
-    cancelLabel = "Отмена",
+    confirmLabel = 'Подтвердить',
+    cancelLabel = 'Отмена',
     danger = false,
     wide = false,
   } = entry.options;
 
   return (
-    <DialogFrame layer="confirm" depth={depth} size={wide ? "lg" : "sm"} showClose={false} onClose={() => settle(false)}>
-      <DialogHeader separated={false} icon={<QuestionIcon danger={danger} />} title={title} description={description} />
+    <DialogFrame
+      layer="confirm"
+      depth={depth}
+      size={wide ? 'lg' : 'sm'}
+      showClose={false}
+      onClose={() => settle(false)}
+    >
+      <DialogHeader
+        separated={false}
+        icon={<QuestionIcon danger={danger} />}
+        title={title}
+        description={description}
+      />
       <DialogFooter separated={false}>
         <Button onClick={() => settle(false)}>{cancelLabel}</Button>
-        <Button variant={danger ? "danger" : "primary"} autoFocus onClick={() => settle(true)}>
+        <Button variant={danger ? 'danger' : 'primary'} autoFocus onClick={() => settle(true)}>
           {confirmLabel}
         </Button>
       </DialogFooter>
@@ -62,12 +73,18 @@ function ConfirmDialog({ entry, depth }: DialogProps<"confirm">) {
   );
 }
 
-function ChoiceDialog({ entry, depth }: DialogProps<"choice">) {
+function ChoiceDialog({ entry, depth }: DialogProps<'choice'>) {
   const settle = useSettle(entry);
-  const { title, description, options, cancelLabel = "Отмена" } = entry.options;
+  const { title, description, options, cancelLabel = 'Отмена' } = entry.options;
 
   return (
-    <DialogFrame layer="confirm" depth={depth} size="sm" showClose={false} onClose={() => settle(null)}>
+    <DialogFrame
+      layer="confirm"
+      depth={depth}
+      size="sm"
+      showClose={false}
+      onClose={() => settle(null)}
+    >
       <DialogHeader separated={false} title={title} description={description} />
       {/* Варианты столбцом, а не в ряд: у каждого есть пояснение, и в строку они
           превращаются в кнопки без подписей — то есть в угадайку. */}
@@ -79,11 +96,15 @@ function ChoiceDialog({ entry, depth }: DialogProps<"choice">) {
             autoFocus={index === 0}
             onClick={() => settle(option.id)}
             className={cn(
-              "rounded-xl border px-4 py-3 text-left transition-colors",
-              option.danger ? "border-destructive/40 hover:bg-destructive/10" : "border-input hover:bg-accent",
+              'rounded-xl border px-4 py-3 text-left transition-colors',
+              option.danger
+                ? 'border-destructive/40 hover:bg-destructive/10'
+                : 'border-input hover:bg-accent',
             )}
           >
-            <div className={cn("font-medium", option.danger && "text-destructive")}>{option.label}</div>
+            <div className={cn('font-medium', option.danger && 'text-destructive')}>
+              {option.label}
+            </div>
             {option.description && (
               <div className="mt-0.5 text-xs text-muted-foreground">{option.description}</div>
             )}
@@ -97,25 +118,34 @@ function ChoiceDialog({ entry, depth }: DialogProps<"choice">) {
   );
 }
 
-function PromptDialog({ entry, depth }: DialogProps<"prompt">) {
+function PromptDialog({ entry, depth }: DialogProps<'prompt'>) {
   const settle = useSettle(entry);
   const {
     title,
     description,
-    label = "Значение",
-    placeholder = "Введите текст…",
-    defaultValue = "",
-    confirmLabel = "Сохранить",
+    label = 'Значение',
+    placeholder = 'Введите текст…',
+    defaultValue = '',
+    confirmLabel = 'Сохранить',
     allowEmpty = false,
+    password = false,
   } = entry.options;
 
   const [value, setValue] = useState(defaultValue);
 
   const canSubmit = allowEmpty || value.trim().length > 0;
-  const submit = () => { if (canSubmit) settle(value.trim()); };
+  const submit = () => {
+    if (canSubmit) settle(password ? value : value.trim());
+  };
 
   return (
-    <DialogFrame layer="confirm" depth={depth} size="sm" showClose={false} onClose={() => settle(null)}>
+    <DialogFrame
+      layer="confirm"
+      depth={depth}
+      size="sm"
+      showClose={false}
+      onClose={() => settle(null)}
+    >
       <DialogHeader separated={false} title={title} description={description} />
       <DialogBody>
         <Field label={label}>
@@ -124,10 +154,17 @@ function PromptDialog({ entry, depth }: DialogProps<"prompt">) {
               «Group (7)Проверка компонента» (#21 п. 5). */}
           <Input
             autoFocus
+            type={password ? 'password' : 'text'}
+            autoComplete={password ? 'new-password' : undefined}
             onFocus={(e) => e.currentTarget.select()}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                submit();
+              }
+            }}
             placeholder={placeholder}
           />
         </Field>
@@ -150,8 +187,9 @@ export function ConfirmRoot() {
   const stack = useConfirmStore((s) => s.stack);
 
   return stack.map((entry, depth) => {
-    if (entry.kind === "confirm") return <ConfirmDialog key={entry.id} entry={entry} depth={depth} />;
-    if (entry.kind === "choice") return <ChoiceDialog key={entry.id} entry={entry} depth={depth} />;
+    if (entry.kind === 'confirm')
+      return <ConfirmDialog key={entry.id} entry={entry} depth={depth} />;
+    if (entry.kind === 'choice') return <ChoiceDialog key={entry.id} entry={entry} depth={depth} />;
     return <PromptDialog key={entry.id} entry={entry} depth={depth} />;
   });
 }

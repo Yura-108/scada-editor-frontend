@@ -24,6 +24,7 @@ interface Props {
  */
 export default function ChannelsProjectPicker({ layout = 'toolbar' }: Props) {
   const loadNodes = useDeviceTreeStore((s) => s.loadNodes);
+  const catalogRevision = useDeviceTreeStore((s) => s.catalogRevision);
   const { selectedSites, setSelectedSites, selectedProjects, setSelectedProjects } =
     useProjectSelection();
   // После F5 — снова загрузить проекты этой вкладки (#16 п. 9).
@@ -41,23 +42,27 @@ export default function ChannelsProjectPicker({ layout = 'toolbar' }: Props) {
 
   // 1. Загрузка списка площадок
   useEffect(() => {
+    const controller = new AbortController();
     const fetchSites = async () => {
       setIsFetchingSites(true);
       try {
-        const res = await fetch('/api/device/site/');
+        const res = await fetch('/api/device/site/', { signal: controller.signal });
         if (!res.ok) throw new Error('Ошибка сети при загрузке площадок');
         const sites: string[] = await res.json();
+        if (controller.signal.aborted) return;
         setAvailableSites(sites.map((site) => ({ value: site, label: site })));
         setSitesLoaded(true);
       } catch (err) {
+        if (controller.signal.aborted) return;
         toast.error('Не удалось загрузить список площадок');
         console.error(err);
       } finally {
-        setIsFetchingSites(false);
+        if (!controller.signal.aborted) setIsFetchingSites(false);
       }
     };
     void fetchSites();
-  }, []);
+    return () => controller.abort();
+  }, [catalogRevision]);
 
   // 2. Загрузка проектов при изменении выбранных площадок
   useEffect(() => {
@@ -112,7 +117,7 @@ export default function ChannelsProjectPicker({ layout = 'toolbar' }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [selectedSites, setSelectedProjects]);
+  }, [selectedSites, setSelectedProjects, catalogRevision]);
 
   const handleLoad = async () => {
     if (isSubmitting || selectedProjects.length === 0) return;

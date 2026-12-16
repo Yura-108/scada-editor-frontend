@@ -1,3 +1,5 @@
+import { errorTextFromBody } from '@/core/access';
+import { readRustScene } from '@/core/project';
 import type { SceneType } from '@/core/scene';
 import type { SceneList } from '@/shared/contracts/rust/SceneList';
 // переедут в core/scene вместе с остальным lib (шаг 8)
@@ -6,6 +8,7 @@ import { releaseVersionOf, type SceneSource } from '@/core/project';
 export interface SceneListItem {
   id: number;
   name: string;
+  versionNo?: number;
 }
 
 export type SceneListResult =
@@ -19,7 +22,7 @@ function rustDraftScenes(body: unknown): SceneListItem[] {
 
   return items.flatMap((scene) =>
     scene && Number.isSafeInteger(scene.id) && scene.id > 0 && typeof scene.name === 'string'
-      ? [{ id: scene.id, name: scene.name }]
+      ? [{ id: scene.id, name: scene.name, versionNo: scene.versionNo }]
       : [],
   );
 }
@@ -65,8 +68,10 @@ export async function requestCreateScene(name: string, projectId: number): Promi
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`Ошибка ${res.status}: ${text}`);
+    throw new Error(errorTextFromBody(res.status, text));
   }
 
+  const id = res.headers.get('X-Rust-Scene-Id');
+  if (id) return (await readRustScene(await res.json(), projectId, Number(id))).scene;
   return res.json();
 }

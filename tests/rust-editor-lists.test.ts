@@ -65,7 +65,7 @@ describe('списки проектов и схем редактора', () => {
     const fetchApi = mockJson({ items: [scenes.items[0], null, { id: -1, name: 'Некорректная' }] });
     await expect(requestSceneList(7, 'draft')).resolves.toEqual({
       kind: 'list',
-      list: [{ id: 70, name: 'Мойка 1' }],
+      list: [{ id: 70, name: 'Мойка 1', versionNo: 4 }],
       releaseVersion: null,
     });
     expect(fetchApi).toHaveBeenCalledExactlyOnceWith('/api/editor/scene?project_id=7');

@@ -1,4 +1,4 @@
-import {create} from "zustand";
+import { create } from 'zustand';
 
 /**
  * Кто вошёл: логин и флаг администратора из JWT (claim `admin`).
@@ -11,11 +11,13 @@ import {create} from "zustand";
 interface SessionUserState {
   login: string;
   admin: boolean;
-  setUser: (user: {login: string; admin: boolean}) => void;
+  rustBackend: boolean;
+  setUser: (user: { login: string; admin: boolean; rustBackend?: boolean }) => void;
 }
 
-export const useSessionUserStore = create<SessionUserState>(set => ({
-  login: "",
+export const useSessionUserStore = create<SessionUserState>((set) => ({
+  login: '',
   admin: false,
-  setUser: user => set(user),
+  rustBackend: false,
+  setUser: (user) => set({ ...user, rustBackend: user.rustBackend ?? false }),
 }));

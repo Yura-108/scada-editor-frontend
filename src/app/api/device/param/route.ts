@@ -1,10 +1,11 @@
+import { rustCatalogUpdateParams, rustCatalogCreateParam } from '@/server/proxy/rustCatalog';
 import { NextRequest, NextResponse } from 'next/server';
-import {protectedRoute} from "@/server/auth/protected";
-import {backendErrorResponse} from "@/server/proxy/backendProxy";
+import { protectedRoute } from '@/server/auth/protected';
+import { backendErrorResponse } from '@/server/proxy/backendProxy';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
 
-export const PATCH = protectedRoute(async (request: NextRequest, {token})=> {
+export const PATCH = protectedRoute(async (request: NextRequest, { token }) => {
   let body;
 
   try {
@@ -16,7 +17,7 @@ export const PATCH = protectedRoute(async (request: NextRequest, {token})=> {
   if (
     !body ||
     !Array.isArray(body.value) ||
-    body.value.some((item: {key: string; value: string}) => item.value === undefined)
+    body.value.some((item: { key: string; value: string }) => item.value === undefined)
   ) {
     return NextResponse.json(
       { message: 'Ожидается { value: [{ key: string, value: string }] }' },
@@ -45,16 +46,13 @@ export const PATCH = protectedRoute(async (request: NextRequest, {token})=> {
     console.error('Proxy error:', error);
     return NextResponse.json({ message: 'Внутренняя ошибка сервера' }, { status: 500 });
   }
-})
+}, rustCatalogUpdateParams);
 
-export const POST = protectedRoute(async (req: NextRequest, {token}) => {
+export const POST = protectedRoute(async (req: NextRequest, { token }) => {
   const param = await req.json();
 
   if (!param) {
-    return NextResponse.json(
-      {error: "Неверный тип узла!"},
-      {status: 400}
-    );
+    return NextResponse.json({ error: 'Неверный тип узла!' }, { status: 400 });
   }
 
   const response = await fetch(`${BACKEND_URL}/api/channel/param`, {
@@ -72,5 +70,5 @@ export const POST = protectedRoute(async (req: NextRequest, {token}) => {
 
   const newParam = await response.json().catch(() => null);
 
-  return NextResponse.json(newParam, {status: 201});
-})
+  return NextResponse.json(newParam, { status: 201 });
+}, rustCatalogCreateParam);

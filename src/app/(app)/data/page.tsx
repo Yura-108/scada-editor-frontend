@@ -1,9 +1,6 @@
-"use client";
-
-import dynamic from "next/dynamic";
-
-const ProjectData = dynamic(() => import("./DataClient"), {ssr: false});
-
+import { rustGatewayEnabled } from '@/server/proxy/rustGateway';
+import DataClient from './DataClient';
+export const dynamic = 'force-dynamic';
 export default function Page() {
-  return <ProjectData />;
+  return <DataClient rust={rustGatewayEnabled()} />;
 }
