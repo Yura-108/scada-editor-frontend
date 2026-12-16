@@ -1,6 +1,7 @@
-import {protectedRoute} from "@/server/auth/protected";
-import {backendErrorResponse} from "@/server/proxy/backendProxy";
-import {NextRequest, NextResponse} from "next/server";
+import { rustChannelImport } from '@/server/proxy/rustChannelTransfer';
+import { protectedRoute } from '@/server/auth/protected';
+import { backendErrorResponse } from '@/server/proxy/backendProxy';
+import { NextRequest, NextResponse } from 'next/server';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
 
@@ -15,7 +16,7 @@ const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
  * (импорт умеет только создавать), `400` — не `.cdbx`, битый XML, нет каналов, пустое имя
  * или имя с точкой.
  */
-export const POST = protectedRoute(async (req: NextRequest, {token}) => {
+export const POST = protectedRoute(async (req: NextRequest, { token }) => {
   const form = await req.formData();
 
   const response = await fetch(`${BACKEND_URL}/api/channel/import/cdbx`, {
@@ -23,7 +24,7 @@ export const POST = protectedRoute(async (req: NextRequest, {token}) => {
     // `Content-Type` НЕ выставляем руками, в отличие от соседних роутов: у multipart в нём
     // едет `boundary`, который `fetch` генерирует сам под это тело. Скопировав заголовок
     // входящего запроса, мы отдали бы бэкенду чужой boundary, и тело не разобралось бы.
-    headers: {Authorization: `Bearer ${token}`},
+    headers: { Authorization: `Bearer ${token}` },
     body: form,
   });
 
@@ -31,4 +32,4 @@ export const POST = protectedRoute(async (req: NextRequest, {token}) => {
 
   const data = await response.json().catch(() => null);
   return NextResponse.json(data);
-});
+}, rustChannelImport);

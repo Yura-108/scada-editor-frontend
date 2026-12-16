@@ -2,7 +2,10 @@ export interface LogEntry {
   id: number;
   userName: string;
   entityType: string;
-  entityId: number;
+  entityId: number | null;
+  backend?: 'rust';
+  path?: string;
+  undoes?: number;
   /**
    * `CREATE_NODE`, `UPDATE_PARAM`, `DELETE_PARAM`…, у записи об отмене — с `UNDO_`. Разбирает
    * `parseLogKind` (lib/describeLog): раньше здесь стояло `'CREATE' | 'UPDATE' | 'DELETE'`, и

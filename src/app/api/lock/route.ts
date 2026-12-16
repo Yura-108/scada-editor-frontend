@@ -1,16 +1,14 @@
-import {NextRequest, NextResponse} from 'next/server';
-import {protectedRoute} from "@/server/auth/protected";
+import { rustCatalogLock } from '@/server/proxy/rustCatalog';
+import { NextRequest, NextResponse } from 'next/server';
+import { protectedRoute } from '@/server/auth/protected';
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:8080';
 
-export const POST = protectedRoute(async (req: NextRequest, {token}) => {
+export const POST = protectedRoute(async (req: NextRequest, { token }) => {
   const editingDevicesKeys = await req.json();
 
   if (!editingDevicesKeys) {
-    return NextResponse.json(
-      {error: "Массив пуст!"},
-      {status: 400}
-    );
+    return NextResponse.json({ error: 'Массив пуст!' }, { status: 400 });
   }
 
   const response = await fetch(`${BACKEND_URL}/api/channel/lock`, {
@@ -24,5 +22,5 @@ export const POST = protectedRoute(async (req: NextRequest, {token}) => {
 
   const lockedDevices = await response.json().catch(() => null);
 
-  return NextResponse.json(lockedDevices, {status: 201});
-})
+  return NextResponse.json(lockedDevices, { status: 201 });
+}, rustCatalogLock);

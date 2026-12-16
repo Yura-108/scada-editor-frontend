@@ -4,6 +4,7 @@ import { PageHeader } from '@/shared/ui/page/PageHeader';
 import type { SectionHelp } from '@/shared/ui/page/PageHelp';
 import { ChannelsProjectPicker } from '@/core/devices';
 import { openImportCdbxModal } from './OpenImportCdbxModal';
+import { RustCatalogAdminActions } from './RustCatalogAdminActions';
 
 const CHANNELS_HELP = {
   title: 'База каналов',
@@ -39,15 +40,18 @@ export default function ChannelsToolbar() {
         // Импорт создаёт НОВЫЙ проект: после отчёта он сам подгружается в дерево и появляется
         // в списке проектов слева.
         // На узком окне — только иконка: подпись в подсказке и для скринридера.
-        <Button
-          size="sm"
-          onClick={openImportCdbxModal}
-          title="Импорт .cdbx: создать базу каналов из файла"
-          aria-label="Импорт .cdbx"
-        >
-          <FileUp size={14} />
-          <span className="hidden lg:inline">Импорт .cdbx</span>
-        </Button>
+        <>
+          <RustCatalogAdminActions />
+          <Button
+            size="sm"
+            onClick={openImportCdbxModal}
+            title="Импорт .cdbx: создать базу каналов из файла"
+            aria-label="Импорт .cdbx"
+          >
+            <FileUp size={14} />
+            <span className="hidden lg:inline">Импорт .cdbx</span>
+          </Button>
+        </>
       }
     >
       <ChannelsProjectPicker />
