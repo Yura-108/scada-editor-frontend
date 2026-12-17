@@ -1,13 +1,21 @@
-import { useEffect, useRef, type RefObject } from "react";
-import Konva from "konva";
-import { readMonitorMenu } from "@/core/scene";
-import { isRuntimeLive, setRuntimeMenuHandler } from "@/core/runtime";
-import { buildChoiceMenu } from "../lib/buildMonitorMenu";
-import { useEditorStore } from "../../../model/editorStore";
-import type { SetCanvasMenu } from "../types";
-import { useMonitorPointer } from "./useMonitorPointer";
-import { usePendingMonitorMenu } from "./usePendingMonitorMenu";
+import { useEffect, useRef, type RefObject } from 'react';
+import Konva from 'konva';
+import { readMonitorMenu } from '@/core/scene';
+import { isRuntimeLive, setRuntimeMenuHandler } from '@/core/runtime';
+import { buildChoiceMenu } from '../lib/buildMonitorMenu';
+import { useEditorStore } from '../../../model/editorStore';
+import type { SetCanvasMenu } from '../types';
+import { useMonitorPointer } from './useMonitorPointer';
+import { usePendingMonitorMenu } from './usePendingMonitorMenu';
 
+import { placePendingRustShape } from './usePendingPlacement';
+
+// Черновик Rust использует холст без прямой правки узлов Konva.
+// В нём клики относятся к палитре, а не к навигации и меню монитора.
+function isRustDraft() {
+  const { scene, sceneSource } = useEditorStore.getState();
+  return scene?.backend === 'rust' && sceneSource === 'draft';
+}
 interface UseMonitorClicksArgs {
   stageRef: RefObject<Konva.Stage | null>;
   readOnly: boolean;
@@ -18,12 +26,25 @@ interface UseMonitorClicksArgs {
 }
 
 /** Монитор: меню по ПКМ, ЛКМ и касанию, вход в компонент двойным кликом, меню `showMenu`. */
-export function useMonitorClicks({ stageRef, readOnly, archive, closeMenu, setContextMenu, enterGroup }: UseMonitorClicksArgs) {
+export function useMonitorClicks({
+  stageRef,
+  readOnly,
+  archive,
+  closeMenu,
+  setContextMenu,
+  enterGroup,
+}: UseMonitorClicksArgs) {
   // Обработчики монитора не пересоздаются на смену режима — читают его через ref.
   const archiveRef = useRef(archive);
-  useEffect(() => { archiveRef.current = archive; }, [archive]);
+  useEffect(() => {
+    archiveRef.current = archive;
+  }, [archive]);
 
-  const { resolveMonitorMenu, containerAtPointer } = useMonitorPointer({ stageRef, archiveRef, closeMenu });
+  const { resolveMonitorMenu, containerAtPointer } = useMonitorPointer({
+    stageRef,
+    archiveRef,
+    closeMenu,
+  });
   const pendingMenu = usePendingMonitorMenu();
   const { cancel: cancelPendingMonitorMenu } = pendingMenu;
   // Метка последнего касания — чтобы эмулированный браузером `click` после `tap` не
@@ -36,12 +57,13 @@ export function useMonitorClicks({ stageRef, readOnly, archive, closeMenu, setCo
   useEffect(() => {
     if (!readOnly) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== 'Escape') return;
       const s = useEditorStore.getState();
+      if (s.pendingPlacement?.rustScene) return s.setPendingPlacement(null);
       if (s.activeGroupKey) s.exitGroup();
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [readOnly]);
 
   const handleMonitorContextMenu = (e: Konva.KonvaEventObject<PointerEvent>) => {
@@ -66,7 +88,7 @@ export function useMonitorClicks({ stageRef, readOnly, archive, closeMenu, setCo
    * меню (useStageInteractions), а click сошёл бы за второй клик.
    */
   const handleMonitorClick = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
-    const isTouch = e.type === "tap";
+    const isTouch = e.type === 'tap';
     if (isTouch) {
       lastTapAtRef.current = performance.now();
     } else {
@@ -74,24 +96,28 @@ export function useMonitorClicks({ stageRef, readOnly, archive, closeMenu, setCo
       if (performance.now() - lastTapAtRef.current < Konva.dblClickWindow) return;
     }
 
+    if (isRustDraft()) return placePendingRustShape(stageRef.current);
+
     // Второй клик в окне — это двойной клик, его разберёт handleMonitorDblClick.
     if (pendingMenu.isPending()) {
       cancelPendingMonitorMenu();
       return;
     }
 
-    const point = "changedTouches" in e.evt
-      ? e.evt.changedTouches[0]
-      : e.evt;
+    const point = 'changedTouches' in e.evt ? e.evt.changedTouches[0] : e.evt;
     if (!point) return;
     const menu = resolveMonitorMenu({ x: point.clientX, y: point.clientY });
     if (!menu) return;
     const open = () => setContextMenu({ x: point.clientX, y: point.clientY, ...menu });
 
-    const dblClickMatters = isTouch
-      || e.target !== e.target.getStage()   // область скрипта onDoubleClick
-      || containerAtPointer() !== null;
-    if (!dblClickMatters) { open(); return; }
+    const dblClickMatters =
+      isTouch ||
+      e.target !== e.target.getStage() || // область скрипта onDoubleClick
+      containerAtPointer() !== null;
+    if (!dblClickMatters) {
+      open();
+      return;
+    }
 
     pendingMenu.schedule(open);
   };
@@ -99,6 +125,7 @@ export function useMonitorClicks({ stageRef, readOnly, archive, closeMenu, setCo
   // Монитор: двойной клик входит внутрь составного компонента — та же механика уровня
   // (activeGroupKey), что и в редакторе, чтобы меню можно было вызвать у вложенного.
   const handleMonitorDblClick = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    if (isRustDraft()) return;
     // Двойной клик — не два одиночных: отложенное меню первого клика не показываем.
     cancelPendingMonitorMenu();
 
@@ -128,16 +155,22 @@ export function useMonitorClicks({ stageRef, readOnly, archive, closeMenu, setCo
         cancelPendingMonitorMenu();
         return;
       }
-      const el = useEditorStore.getState().elements.find(e => e.key === elementKey);
+      const el = useEditorStore.getState().elements.find((e) => e.key === elementKey);
       if (!el) return;
-      const open = () => setContextMenu({
-        x: point.x,
-        y: point.y,
-        items: buildChoiceMenu(el, items, { closeMenu, isLive: isRuntimeLive(), point }),
-        settings: readMonitorMenu(el.monitorMenu),
-      });
-      const dblClickMatters = el.events?.some(ev => ev.event_type === "onDoubleClick" && ev.handler?.code?.trim());
-      if (!dblClickMatters) { open(); return; }
+      const open = () =>
+        setContextMenu({
+          x: point.x,
+          y: point.y,
+          items: buildChoiceMenu(el, items, { closeMenu, isLive: isRuntimeLive(), point }),
+          settings: readMonitorMenu(el.monitorMenu),
+        });
+      const dblClickMatters = el.events?.some(
+        (ev) => ev.event_type === 'onDoubleClick' && ev.handler?.code?.trim(),
+      );
+      if (!dblClickMatters) {
+        open();
+        return;
+      }
       schedule(open);
     });
     return () => setRuntimeMenuHandler(null);

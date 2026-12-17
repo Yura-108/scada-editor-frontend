@@ -1,3 +1,4 @@
+import { collectInsertions, appendInsertions } from './rustInsertions';
 import isEqual from 'lodash/isEqual';
 import type { Component } from '@/shared/contracts/rust/Component';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
@@ -41,20 +42,24 @@ function drawingOf(components: Map<string, Component>, componentKey: string, sha
   return { shape, frame, override };
 }
 
-/** Сохраняются только координаты известных фигур. Остальной документ остаётся исходным. */
+type DrawingEdit = RustPositionEdit | { insertion: Shape; component: string };
+/** Кроме координат поддерживаем только добавление из палитры в конец рисунка корня. */
 export function collectRustPositionEdits(
   source: SceneDocument,
   baseline: DiagramElement[],
   elements: DiagramElement[],
-): RustPositionEdit[] {
+): DrawingEdit[] {
   const components = componentsOf(source.root);
   const unsupported = () =>
     new Error(
-      'В Rust пока сохраняются только координаты существующих фигур. Локальные правки остались на холсте.',
+      'Поддерживаются только вставка фигур и изменение координат. Локальные правки остались на холсте.',
     );
-  if (elements.length !== baseline.length) throw unsupported();
-  const edits: RustPositionEdit[] = [];
-  for (const [index, element] of elements.entries()) {
+  const { existing, additions } = collectInsertions(source, baseline, elements, unsupported);
+  const edits: DrawingEdit[] = additions.map((insertion) => ({
+    insertion,
+    component: source.root.key,
+  }));
+  for (const [index, element] of existing.entries()) {
     const original = baseline[index];
     if (element === original) continue;
     const ref = original.rustShape;
@@ -87,11 +92,18 @@ export function collectRustPositionEdits(
 /** При подтверждённом конфликте меняем только выбранные локальные поля в свежей версии. */
 export function applyRustPositionEdits(
   document: SceneDocument,
-  edits: RustPositionEdit[],
+  edits: DrawingEdit[],
 ): SceneDocument {
   const updated = structuredClone(document);
   const components = componentsOf(updated.root);
+  const additions: Shape[] = [];
   for (const edit of edits) {
+    if ('insertion' in edit) {
+      if (edit.component !== updated.root.key)
+        throw new Error('Корень схемы изменился. Вставка отменена.');
+      additions.push(edit.insertion);
+      continue;
+    }
     const { shape, frame, override } = drawingOf(components, edit.component, edit.shape);
     if (
       shape.kind !== edit.kind ||
@@ -106,5 +118,6 @@ export function applyRustPositionEdits(
     const props = edit.frame === undefined ? shape.props : override!.props;
     props[edit.axis] = edit.value;
   }
+  appendInsertions(updated.root, additions);
   return updated;
 }

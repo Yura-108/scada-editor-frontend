@@ -14,7 +14,16 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 const STATIC_ID_THRESHOLD = 10 ** 5;
 
 export default function Palette() {
-  const paletteItems = usePaletteItems();
+  return <PaletteList paletteItems={usePaletteItems()} />;
+}
+
+export function PaletteList({
+  paletteItems,
+  rust = false,
+}: {
+  paletteItems: PaletteItemType[];
+  rust?: boolean;
+}) {
   const [search, setSearch] = useState('');
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
 
@@ -123,7 +132,11 @@ export default function Palette() {
                 {isExpanded && (
                   <div className="grid gap-1.5 pl-1">
                     {items.map((item: PaletteItemType, index) => (
-                      <PaletteItem key={`${category}-${item.id}-${index}`} item={item} />
+                      <PaletteItem
+                        key={`${category}-${item.id}-${index}`}
+                        item={item}
+                        rust={rust}
+                      />
                     ))}
                   </div>
                 )}

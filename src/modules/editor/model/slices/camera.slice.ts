@@ -1,6 +1,6 @@
-import type {DiagramElement, ElementType} from "@/core/scene";
+import type { DiagramElement, ElementType, SceneType } from '@/core/scene';
 // переедут в core/scene вместе с геометрией (шаг 8)
-import {getElementIndex, getElementBoundsRendered, cameraToReveal} from "@/core/scene";
+import { getElementIndex, getElementBoundsRendered, cameraToReveal } from '@/core/scene';
 
 /**
  * Зона «Камера и холст» стора редактора: что видно на холсте и чем «вооружён» курсор.
@@ -12,7 +12,7 @@ import {getElementIndex, getElementBoundsRendered, cameraToReveal} from "@/core/
  * писать `camera` своим `set()` (например, при загрузке сцены), здесь — только свои экшены.
  */
 export interface CameraSlice {
-  camera: {x: number, y: number, zoom: number};
+  camera: { x: number; y: number; zoom: number };
   setCameraPan: (dx: number, dy: number) => void;
   setCameraZoom: (newZoom: number) => void;
   setCamera: (x: number, y: number, zoom: number) => void;
@@ -33,45 +33,51 @@ export interface CameraSlice {
    * подсветки именно его и toggle), `name` — подпись для подсказки над холстом.
    * Не попадает в историю undo (не меняет elements).
    */
-  pendingPlacement: { id: number; type: ElementType; template?: DiagramElement[]; name?: string } | null;
-  setPendingPlacement: (p: { id: number; type: ElementType; template?: DiagramElement[]; name?: string } | null) => void;
+  pendingPlacement: {
+    id: number;
+    type: ElementType;
+    template?: DiagramElement[];
+    name?: string;
+    rustScene?: SceneType;
+  } | null;
+  setPendingPlacement: (p: CameraSlice['pendingPlacement']) => void;
 }
 
 /** Что слайсу нужно от остального стора. */
-type CameraDeps = CameraSlice & {elements: DiagramElement[]};
+type CameraDeps = CameraSlice & { elements: DiagramElement[] };
 
 type CameraSet = (
   partial: Partial<CameraSlice> | ((state: CameraDeps) => Partial<CameraSlice>),
 ) => void;
 
 export const createCameraSlice = (set: CameraSet, get: () => CameraDeps): CameraSlice => ({
-  camera: {x: 0, y: 0, zoom: 1},
+  camera: { x: 0, y: 0, zoom: 1 },
   setCameraPan: (dx, dy) => {
-    set(state => ({
-      camera: {...state.camera, x: state.camera.x + dx, y: state.camera.y + dy}
-    }))
+    set((state) => ({
+      camera: { ...state.camera, x: state.camera.x + dx, y: state.camera.y + dy },
+    }));
   },
   setCameraZoom: (newZoom) => {
-    set(state => ({
-      camera: {...state.camera, zoom: newZoom}
-    }))
+    set((state) => ({
+      camera: { ...state.camera, zoom: newZoom },
+    }));
   },
-  setCamera: (x, y, zoom) => set({camera: {x, y, zoom}}),
+  setCamera: (x, y, zoom) => set({ camera: { x, y, zoom } }),
 
   ensureElementVisible: (key) => {
-    const {elements, canvasRect, camera} = get();
+    const { elements, canvasRect, camera } = get();
     if (!canvasRect) return;
     const el = getElementIndex(elements).byKey[key];
     if (!el) return;
     const next = cameraToReveal(getElementBoundsRendered(el, elements), camera, canvasRect);
     // null — элемент уже виден. Пишем только реальное движение: лишний set()
     // перерисовал бы холст на ровном месте.
-    if (next) set({camera: next});
+    if (next) set({ camera: next });
   },
 
   canvasRect: null,
-  setCanvasRect: (rect) => set({canvasRect: rect}),
+  setCanvasRect: (rect) => set({ canvasRect: rect }),
 
   pendingPlacement: null,
-  setPendingPlacement: (p) => set({pendingPlacement: p}),
+  setPendingPlacement: (p) => set({ pendingPlacement: p }),
 });

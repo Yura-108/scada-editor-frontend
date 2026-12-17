@@ -152,6 +152,8 @@ export type ComponentCreateDto = {
 };
 // Базовый интерфейс для всех элементов на холсте (листья + группы)
 export interface BaseCanvasElement {
+  /** Только для локальной вставки до первого ответа Rust. */
+  rustInsertion?: import('@/shared/contracts/rust/Shape').Shape;
   /** Ключи редактируемой фигуры в исходном документе Rust. */
   rustShape?: { component: string; shape: string };
   /** У фигур Rust надпись берётся только из text. */

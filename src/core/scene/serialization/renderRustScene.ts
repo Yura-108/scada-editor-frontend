@@ -39,7 +39,7 @@ function resolveText(text: string | undefined, defaults: Defaults) {
   });
 }
 
-function shapeElement(
+export function shapeElement(
   shape: Shape,
   props: ShapeProps,
   key: string,

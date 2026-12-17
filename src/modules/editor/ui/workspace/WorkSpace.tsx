@@ -121,6 +121,7 @@ export function WorkSpace({ rust = false }: { rust?: boolean }) {
         </div>
 
         <LeftPanel
+          rust={rust}
           width={leftWidth}
           shown={leftShown}
           visible={leftVisible}

@@ -116,7 +116,7 @@ export default function SaveConflictDialog() {
                 void saveOverConflict();
               }}
             >
-              {isRustDraft ? 'Применить мои координаты' : 'Сохранить поверх'}
+              {isRustDraft ? 'Применить мои правки' : 'Сохранить поверх'}
             </Button>
           )}
         </>
@@ -124,7 +124,7 @@ export default function SaveConflictDialog() {
     >
       {overwriteBlocked && isRustDraft && (
         <p className="mb-3 text-sm">
-          В новой версии удалена изменённая фигура. Ваши координаты остались в этой вкладке.
+          В новой версии удалена изменённая фигура. Ваши правки остались в этой вкладке.
         </p>
       )}
       {overwriteBlocked && !isRustDraft && (
@@ -201,7 +201,7 @@ export default function SaveConflictDialog() {
         !incomplete && (
           <p className="text-sm text-muted-foreground">
             {isRustDraft
-              ? 'Сервер не прислал список расхождений. Можно применить свои изменения координат к текущей версии.'
+              ? 'Сервер не прислал список расхождений. Можно применить свои фигуры и координаты к текущей версии.'
               : `Список расхождений сервер не прислал. Откройте версию ${current_version ?? '—'}, чтобы сравнить, и решите: сохранить своё поверх или отказаться и перенести правки вручную.`}
           </p>
         )

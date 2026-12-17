@@ -2,6 +2,7 @@ import { DragEvent, RefObject, useCallback, useEffect, useMemo } from 'react';
 import Konva from 'konva';
 import { useEditorStore } from '../../../model/editorStore';
 import { pickImageFile, fitImageSize } from '@/core/scene';
+import { placeRustShape } from '../../../model/placeRustShape';
 import { createUuid } from '@/shared/lib/createUuid';
 
 interface PendingPlacementDeps {
@@ -9,9 +10,21 @@ interface PendingPlacementDeps {
   pendingPlacement: ReturnType<typeof useEditorStore.getState>['pendingPlacement'];
 }
 
+export function placePendingRustShape(stage: Konva.Stage | null) {
+  const pending = getAllowedPlacement();
+  if (!pending?.rustScene) return;
+  const point = stage?.getRelativePointerPosition();
+  if (!point) return;
+  useEditorStore.getState().setPendingPlacement(null);
+  void placeRustShape(pending.rustScene, pending.type, point.x, point.y);
+}
+
 function getAllowedPlacement() {
   const { pendingPlacement, scene, versionPreview } = useEditorStore.getState();
-  return versionPreview || scene?.backend === 'rust' ? null : pendingPlacement;
+  if (versionPreview) return null;
+  if (pendingPlacement?.rustScene)
+    return pendingPlacement.rustScene === scene ? pendingPlacement : null;
+  return scene?.backend === 'rust' ? null : pendingPlacement;
 }
 
 /**
@@ -31,6 +44,7 @@ export function usePendingPlacement({ stageRef, pendingPlacement }: PendingPlace
     const pending = getAllowedPlacement();
     if (!pending) return;
     const stage = stageRef.current;
+    if (pending.rustScene) return placePendingRustShape(stage);
     const pos = stage?.getPointerPosition();
     if (!stage || !pos) return;
 
