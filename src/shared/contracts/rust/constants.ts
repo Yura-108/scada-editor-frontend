@@ -1,4 +1,4 @@
-// Контракт SCADA v1.18.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
+// Контракт SCADA v1.22.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
 
 /** Строк на странице журнала действий, если limit не задан. */
 export const ACTION_LOG_PAGE_DEFAULT = 100;
