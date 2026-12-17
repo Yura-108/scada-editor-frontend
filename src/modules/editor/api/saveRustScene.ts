@@ -1,3 +1,5 @@
+import { validateRustDocument } from '../lib/validateRustDocument';
+import type { MergeReport } from '@/shared/contracts/rust/MergeReport';
 import {
   readSaveConflict,
   readRustScene,
@@ -13,6 +15,7 @@ export async function requestSaveRustScene(
   projectId: number,
   body: SaveRequest<SceneDocument>,
 ): Promise<{ conflict: SaveConflict } | { entry: CachedScene; merged: boolean }> {
+  validateRustDocument(body.document);
   const response = await fetch(`/api/editor/scene/${sceneId}?project_id=${projectId}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -33,7 +36,26 @@ export async function requestSaveRustScene(
 
   try {
     const entry = await readRustScene(payload, projectId, sceneId);
-    return { entry, merged: Boolean((payload as { merge?: unknown }).merge) };
+    const { merge } = payload as { merge?: MergeReport };
+    if (
+      merge &&
+      Number.isSafeInteger(merge.baseVersion) &&
+      Number.isSafeInteger(merge.mergedWithVersion) &&
+      Array.isArray(merge.changes)
+    ) {
+      entry.scene.rustMerge = {
+        ...merge,
+        changes: merge.changes.filter(
+          (c) =>
+            c &&
+            typeof c.label === 'string' &&
+            typeof c.path === 'string' &&
+            (c.author === undefined || typeof c.author === 'string') &&
+            ['added', 'modified', 'deleted', 'reorder_dropped'].includes(c.change),
+        ),
+      };
+    }
+    return { entry, merged: Boolean(merge) };
   } catch (error) {
     throw new Error(
       'Шлюз подтвердил сохранение, но результат не удалось открыть. Откройте свежую версию схемы.',

@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { useCurrentProjectGrant } from '@/core/access';
 import { RUST_MAX_COORDINATE } from '@/core/scene';
+import { Button } from '@/shared/ui/Button';
 import { Field, useFieldContext } from '@/shared/ui/field/Field';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { PickerSelect } from '@/shared/ui/field/PickerSelect';
@@ -37,6 +38,13 @@ export function RustDraftProperties() {
   const selected = useEditorStore((state) => state.selectedIds[0]);
   const selectMultiple = useEditorStore((state) => state.selectMultiple);
   const isSaving = useEditorStore((state) => state.isSaving);
+  const scene = useEditorStore((state) => state.scene);
+  const merge = scene?.rustMerge;
+  const promote = useEditorStore(
+    (state) =>
+      !state.isDirty && !state.versionPreview && state.scene?.rustVersionKind === 'autosave',
+  );
+  const save = useEditorStore((state) => state.exportScene);
   const canEdit = useCurrentProjectGrant().edit;
   const items = useMemo(
     () =>
@@ -52,8 +60,43 @@ export function RustDraftProperties() {
     <div className="space-y-3 p-3">
       <div className="flex items-center justify-between gap-2 pr-9">
         <p className="text-sm font-medium">{canEdit ? 'Положение фигуры' : 'Только просмотр'}</p>
-        {canEdit && <SaveButton canSave />}
+        {canEdit && !promote && <SaveButton canSave />}
       </div>
+      {canEdit && promote && (
+        <Button size="sm" disabled={isSaving} onClick={() => void save()}>
+          Сохранить ручную версию
+        </Button>
+      )}
+      {merge && (
+        <section role="status" className="space-y-1 break-words text-sm">
+          <p>
+            Слияние версий {merge.baseVersion} и {merge.mergedWithVersion}
+          </p>
+          {merge.changes.some((c) => c.change === 'reorder_dropped') && (
+            <p className="font-medium">
+              Сохранён ваш порядок. Перестановка другого пользователя не применена.
+            </p>
+          )}
+          <details>
+            <summary className="cursor-pointer">Правки ({merge.changes.length})</summary>
+            <ul className="max-h-48 overflow-auto">
+              {merge.changes.map((c, i) => (
+                <li key={i}>
+                  {
+                    {
+                      added: 'Добавлено',
+                      deleted: 'Удалено',
+                      modified: 'Изменено',
+                      reorder_dropped: 'Пропущена перестановка',
+                    }[c.change]
+                  }{' '}
+                  — {c.label} {c.path} {c.author}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </section>
+      )}
       {canEdit && (
         <>
           <PickerSelect

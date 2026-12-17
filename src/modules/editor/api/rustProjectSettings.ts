@@ -1,3 +1,5 @@
+import { validateRustDocument } from '../lib/validateRustDocument';
+import { readSaveConflict, SaveConflictError } from '@/core/project';
 import { errorTextFromBody } from '@/core/access';
 import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
 import type { ProjectDocument } from '@/shared/contracts/rust/ProjectDocument';
@@ -8,6 +10,7 @@ async function settingsRequest(
   projectId: number,
   body?: SaveRequest<ProjectDocument>,
 ): Promise<VersionContent<ProjectDocument>> {
+  if (body) validateRustDocument(body.document);
   const response = await fetch(
     `/api/editor/projects/${projectId}/settings`,
     body && {
@@ -16,10 +19,13 @@ async function settingsRequest(
       body: JSON.stringify(body),
     },
   );
-  if (response.status === 409)
+  if (response.status === 409) {
+    const conflict = readSaveConflict(await response.json().catch(() => null));
+    if (conflict) throw new SaveConflictError(conflict);
     throw new Error(
       'Настройки изменились на сервере. Скопируйте свои правки и откройте актуальную версию настроек.',
     );
+  }
   if (!response.ok) throw new Error(errorTextFromBody(response.status, await response.text()));
   const result = (await response.json()) as Partial<VersionContent<ProjectDocument>> | null;
   if (

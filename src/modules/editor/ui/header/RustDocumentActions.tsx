@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { fetchSceneWithVersion, SaveConflictError, type SaveConflict } from '@/core/project';
+import { RustConflictReview } from './RustConflictReview';
 import { useCurrentProjectGrant } from '@/core/access';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
 import type { ProjectDocument } from '@/shared/contracts/rust/ProjectDocument';
@@ -19,7 +21,8 @@ type DocumentEditor = {
   title: string;
   document: SceneDocument | ProjectDocument;
   version: number;
-  save: (text: unknown) => Promise<unknown>;
+  latest: () => Promise<{ document: unknown; version: number | null | undefined }>;
+  save: (text: unknown, reviewedVersion?: number) => Promise<unknown>;
 };
 
 function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () => void }) {
@@ -27,6 +30,8 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
   const [text, setText] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [review, setReview] = useState<{ conflict: SaveConflict; reviewed?: number }>();
+  const { conflict, reviewed } = review ?? {};
   async function submit() {
     setError('');
     let document: unknown;
@@ -45,11 +50,26 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
       setError(`Укажите версию формата v = ${MODEL_FORMAT_VERSION}.`);
       return;
     }
+    if (
+      reviewed &&
+      !(await confirmModal({
+        title: 'Сохранить ваш JSON поверх версии ' + reviewed + '?',
+        description:
+          'Правки из этой версии, которые вы не перенесли в свой документ, будут потеряны.',
+        confirmLabel: 'Сохранить поверх',
+        danger: true,
+      }))
+    )
+      return;
     setSaving(true);
     try {
-      await editor.save(document);
+      await editor.save(document, reviewed);
       close();
     } catch (cause) {
+      if (cause instanceof SaveConflictError) {
+        setReview({ conflict: cause.conflict });
+        return;
+      }
       setError(cause instanceof Error ? cause.message : 'Не удалось сохранить документ');
     } finally {
       setSaving(false);
@@ -93,9 +113,23 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
           onChange={(event) => setText(event.target.value)}
           readOnly={saving}
           spellCheck={false}
-          className="h-[50vh] font-mono"
+          className={conflict ? 'h-40 font-mono' : 'h-[50vh] font-mono'}
         />
       </Field>
+      {conflict && (
+        <RustConflictReview
+          key={conflict.current_version}
+          conflict={conflict}
+          load={editor.latest}
+          reviewed={reviewed}
+          onReview={(version) =>
+            setReview((current) =>
+              current?.conflict === conflict ? { conflict, reviewed: version } : current,
+            )
+          }
+          busy={saving}
+        />
+      )}
       {error && (
         <p className="mt-2 text-sm text-destructive" role="alert">
           {error}
@@ -128,10 +162,18 @@ export function RustDocumentActions() {
         title: 'Настройки проекта',
         document: result.document,
         version: result.version.versionNo,
-        async save(document) {
+        async latest() {
+          const latest = await loadRustSettings(id);
+          return { document: latest.document, version: latest.version.versionNo };
+        },
+        async save(document, reviewed) {
           if (useEditorStore.getState().currentProject?.id !== id)
             throw new Error('Выбран другой проект');
-          await saveRustSettings(id, document as ProjectDocument, result.version.versionNo);
+          await saveRustSettings(
+            id,
+            document as ProjectDocument,
+            reviewed ?? result.version.versionNo,
+          );
           toast.success('Настройки проекта сохранены');
         },
       });
@@ -147,7 +189,12 @@ export function RustDocumentActions() {
       title: 'Документ схемы',
       document: scene.rustDocument,
       version: sceneVersion,
-      save: (document) => saveRustSceneDocument(scene, sceneVersion, document as SceneDocument),
+      async latest() {
+        const latest = await fetchSceneWithVersion(scene.project_id!, scene.id, { fresh: true });
+        return { document: latest.scene.rustDocument, version: latest.version };
+      },
+      save: (document, reviewed) =>
+        saveRustSceneDocument(scene, sceneVersion, document as SceneDocument, reviewed),
     });
   }
   return (

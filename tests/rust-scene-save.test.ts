@@ -1,3 +1,7 @@
+import { readRustScene } from '@/core/project';
+import { useEditorStore } from '@/modules/editor/model/editorStore';
+import { applyLoadedScene } from '@/modules/editor/model/editorStoreInternals';
+import { setRustShapePosition } from '@/modules/editor/model/saveRustDraft';
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -54,7 +58,64 @@ async function editsFromDocument() {
   return collectRustPositionEdits(scene, elements, next);
 }
 
+it('сохраняет ручную версию после авто с документом сервера и не дублирует её', async () => {
+  const entry = await readRustScene({ document: scene, version }, 7, 70);
+  useEditorStore.setState({
+    currentProject: {
+      id: 7,
+      name: 'Проект',
+      access: { edit: true, view: true, operate: false, level: 1 },
+    },
+    sceneSource: 'draft',
+  });
+  applyLoadedScene(entry.scene, 7, entry.elements);
+  setRustShapePosition(entry.elements.find((e) => e.rustShape?.shape === 'target')!.key, 'x', 55);
+  const document = structuredClone(scene);
+  document.name = 'После нормализации';
+  const merge = {
+    baseVersion: 8,
+    mergedWithVersion: 9,
+    changes: [
+      {
+        change: 'reorder_dropped',
+        label: 'Фигуры',
+        entity: 'drawing',
+        author: 'operator',
+        path: '/root/drawing',
+      },
+    ],
+  };
+  const fetchMock = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      Response.json({ version: { ...version, versionNo: 8, kind: 'autosave' }, document }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ version: { ...version, versionNo: 10 }, document, merge }),
+    );
+  vi.stubGlobal('fetch', fetchMock);
+  const save = useEditorStore.getState().exportScene;
+  const auto = { silent: true, kind: 'AUTOSAVE' } as const;
+  expect(await save(auto)).toBe(true);
+  expect(useEditorStore.getState().isDirty).toBe(false);
+  expect(await save(auto)).toBe(false);
+  expect(await save()).toBe(true);
+  expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
+    document,
+    basedOnVersion: 8,
+    saveKind: 'manual',
+  });
+  expect(useEditorStore.getState().scene).toMatchObject({
+    rustVersionKind: 'manual',
+    rustMerge: merge,
+    version: 10,
+  });
+  expect(await save()).toBe(false);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
 afterEach(() => {
+  useEditorStore.setState(useEditorStore.getInitialState());
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });

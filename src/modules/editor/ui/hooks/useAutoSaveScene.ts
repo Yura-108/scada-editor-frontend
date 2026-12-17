@@ -1,3 +1,4 @@
+import { isModalOpen } from '@/shared/ui/dialog/modalStore';
 import { useEffect } from 'react';
 import { useEditorStore } from '../../model/editorStore';
 import { canEditRustDraft } from '../../model/saveRustDraft';
@@ -26,6 +27,39 @@ function canSaveDraft() {
  */
 export function useAutoSaveScene(intervalMs: number = AUTOSAVE_INTERVAL_MS) {
   useEffect(() => {
+    // На холсте Rust клавиши редактирования отключены, но черновик можно сохранить.
+    function manualSave(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.code !== 'KeyS' ||
+        event.altKey ||
+        event.shiftKey ||
+        !canEditRustDraft()
+      )
+        return;
+      event.preventDefault();
+      if (
+        event.repeat ||
+        isModalOpen() ||
+        (event.target instanceof HTMLElement &&
+          event.target.closest('[role="dialog"], [role="alertdialog"]'))
+      )
+        return;
+      const { scene, isSaving } = useEditorStore.getState();
+      if (isSaving) return;
+      if (event.target instanceof HTMLInputElement) event.target.blur();
+      queueMicrotask(() => {
+        const state = useEditorStore.getState();
+        if (
+          state.scene === scene &&
+          !state.isSaving &&
+          (state.isDirty || scene?.rustVersionKind === 'autosave')
+        )
+          void state.exportScene();
+      });
+    }
+    window.addEventListener('keydown', manualSave);
     const timer = setInterval(() => {
       const state = useEditorStore.getState();
       const { isDirty, isSaving, scene, currentProject, versionPreview } = state;
@@ -45,7 +79,10 @@ export function useAutoSaveScene(intervalMs: number = AUTOSAVE_INTERVAL_MS) {
       void state.exportScene({ silent: true, keepView: true, kind: 'AUTOSAVE' });
     }, intervalMs);
 
-    return () => clearInterval(timer);
+    return () => {
+      window.removeEventListener('keydown', manualSave);
+      clearInterval(timer);
+    };
   }, [intervalMs]);
 }
 

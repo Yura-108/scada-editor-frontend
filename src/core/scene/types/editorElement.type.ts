@@ -14,6 +14,8 @@ export type SceneType = {
   project_id?: number;
   backend?: 'rust';
   rustDocument?: SceneDocument;
+  rustVersionKind?: import('@/shared/contracts/rust/VersionKind').VersionKind;
+  rustMerge?: import('@/shared/contracts/rust/MergeReport').MergeReport;
 };
 
 // export type Overrides = {
