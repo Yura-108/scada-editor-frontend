@@ -6,9 +6,9 @@
 
 ## Контракты Rust-бэкенда
 
-Типы, константы и объявления API скриптов версии `1.22.0` находятся в `src/shared/contracts/rust/`.
-Источник — [папка `ts/` в коммите `5e3b3314`](https://github.com/Bidway/scada-editor-backend/tree/5e3b3314a6ead7d564eb3012a2faa0d951bf03cb/rust/crates/contracts/ts).
-При обновлении замените папку целиком и сверьтесь с [журналом изменений контрактов](https://github.com/Bidway/scada-editor-backend/tree/rust-main/rust/crates/contracts/docs).
+Типы, константы и объявления API скриптов версии `1.24.0` находятся в `src/shared/contracts/rust/`.
+Источник — [папка `ts/` в коммите `06587874`](https://github.com/Bidway/scada-backend-rust/tree/06587874b665d6d412d61b718cc5654c5692f551/crates/contracts/ts).
+При обновлении замените папку целиком и сверьтесь с [журналом изменений контрактов](https://github.com/Bidway/scada-backend-rust/tree/main/crates/contracts/docs).
 Файлы генерируются на стороне бэкенда и копируются без форматирования.
 
 ### Авторизация на Rust-стенде
@@ -64,7 +64,7 @@ GET и POST /api/editor/rust/data/{projectId} работают с /api/v1/editor
 таблицы проекту и обращается к /api/v1/editor/data-tables/{tableId} с Rust-сессией.
 POST принимает сам документ и возвращает Location в адресах BFF. PUT передаёт SaveRequest
 с saveKind manual. DELETE требует basedOnVersion в строке запроса. При конфликте повторной записи нет.
-Для таблиц действуют контракты 2 (§11) и 6 (§4а) версии 1.22.0.
+Для таблиц действуют контракты 2 (§11) и 6 (§4а) версии 1.24.0.
 
 ## Backend & data flow
 

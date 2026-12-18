@@ -49,7 +49,17 @@ export async function requestSaveRustScene(
           (c) =>
             c &&
             typeof c.label === 'string' &&
-            typeof c.path === 'string' &&
+            (c.node === undefined || typeof c.node === 'string') &&
+            Array.isArray(c.items) &&
+            c.items.every(
+              (step, index) =>
+                step &&
+                typeof step.list === 'string' &&
+                step.list.length > 0 &&
+                (step.key === undefined
+                  ? index === c.items.length - 1
+                  : typeof step.key === 'string' && step.key.length > 0),
+            ) &&
             (c.author === undefined || typeof c.author === 'string') &&
             ['added', 'modified', 'deleted', 'reorder_dropped'].includes(c.change),
         ),

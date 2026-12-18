@@ -90,7 +90,7 @@ export function RustDraftProperties() {
                       reorder_dropped: 'Пропущена перестановка',
                     }[c.change]
                   }{' '}
-                  — {c.label} {c.path} {c.author}
+                  — {c.label} {c.author}
                 </li>
               ))}
             </ul>

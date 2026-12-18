@@ -6,7 +6,7 @@
 
 При заданном `RUST_GATEWAY_URL` страница `/admin` проверяет флаг `admin` профиля `/auth/me`.
 Окончательное решение по каждому запросу принимает сервис auth. BFF допускает только операции
-[контракта 4](https://github.com/Bidway/scada-editor-backend/blob/rust-main/rust/crates/contracts/docs/contract-4-auth-admin.md)
+[контракта 4](https://github.com/Bidway/scada-backend-rust/blob/main/crates/contracts/docs/contract-4-auth-admin.md)
 и отзыв сеансов. Изменения проходят проверку источника, ошибки сохраняют формат `problem+json`.
 
 BFF преобразует `userId` в `id`, список прав в объект по `projectId`, а список путей в `{branches}` при записи.

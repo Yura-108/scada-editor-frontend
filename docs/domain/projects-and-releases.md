@@ -96,4 +96,4 @@ BFF передаёт разрешённые операции `/api/runtime/insta
 Назначение не меняет prod-выпуск или флаг эксплуатации. Для запуска нужны все три условия.
 После успешной записи клиент заново запрашивает реестр. При `409 paths_uncovered` он показывает пути из `uncoveredPaths`.
 
-[Контракт монитора, раздел 2](https://github.com/Bidway/scada-editor-backend/blob/rust-main/rust/crates/contracts/docs/contract-7-monitor.md)
+[Контракт монитора, раздел 2](https://github.com/Bidway/scada-backend-rust/blob/main/crates/contracts/docs/contract-7-monitor.md)

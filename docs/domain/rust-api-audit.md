@@ -2,7 +2,7 @@
 
 **Состояние основной ветки и результат интеграции различаются.** В `dev-rust` на коммите
 `d0cd4f5d` используются контракты 1.15.0. В локальной сборке с PR №89–106 используются
-контракты 1.18.0 из №97. Сравнение проведено с [контрактами 1.22.0 в rust-main](https://github.com/Bidway/scada-editor-backend/tree/5e3b3314a6ead7d564eb3012a2faa0d951bf03cb/rust/crates/contracts/docs).
+контракты 1.18.0 из №97. Сравнение проведено с [контрактами 1.22.0 на момент аудита](https://github.com/Bidway/scada-backend-rust/tree/b19d7351addb9d5e857cfd05b371dc083a20d2b9/crates/contracts/docs).
 Обновление сгенерированных файлов в аудит не входит.
 
 ## Результат проверки BFF
@@ -69,9 +69,9 @@
 | 1.22 | Для изображений разрешены `data:image/…` и допустимые пути в `/images/`. Числа приводятся к объявленному типу. Явный `null` в отмеченных контрактом полях документа и кадров клиента недопустим | Проверить импорт старых документов, сериализацию жестов, подписки и действия WS. Не удалять все `null` без разбора типа поля |
 
 В контрактах администрирования и каталога каналов за эти версии изменений нет.
-См. [модель](https://github.com/Bidway/scada-editor-backend/blob/5e3b3314a6ead7d564eb3012a2faa0d951bf03cb/rust/crates/contracts/docs/contract-2-model.md),
-[редактор](https://github.com/Bidway/scada-editor-backend/blob/5e3b3314a6ead7d564eb3012a2faa0d951bf03cb/rust/crates/contracts/docs/contract-6-editor.md)
-и [монитор](https://github.com/Bidway/scada-editor-backend/blob/5e3b3314a6ead7d564eb3012a2faa0d951bf03cb/rust/crates/contracts/docs/contract-7-monitor.md).
+См. [модель](https://github.com/Bidway/scada-backend-rust/blob/b19d7351addb9d5e857cfd05b371dc083a20d2b9/crates/contracts/docs/contract-2-model.md),
+[редактор](https://github.com/Bidway/scada-backend-rust/blob/b19d7351addb9d5e857cfd05b371dc083a20d2b9/crates/contracts/docs/contract-6-editor.md)
+и [монитор](https://github.com/Bidway/scada-backend-rust/blob/b19d7351addb9d5e857cfd05b371dc083a20d2b9/crates/contracts/docs/contract-7-monitor.md).
 
 ## Следующие PR и критерии приёмки
 

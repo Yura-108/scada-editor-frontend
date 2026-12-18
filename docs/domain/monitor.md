@@ -6,6 +6,8 @@
 
 ## Монитор Rust
 
+[Контракт 7. Монитор](https://github.com/Bidway/scada-backend-rust/blob/main/crates/contracts/docs/contract-7-monitor.md)
+
 При заданном RUST_GATEWAY_URL сервер выбирает RustMonitor. Черновик редактора остаётся в своём
 сторе. Список раскрытых схем и экземпляр читаются через BFF в `/api/runtime/rust/projects/{id}`.
 Роуты scenes и scene сохраняют X-Release-Version. Полный строковый sceneId передаётся в query.
