@@ -1,7 +1,8 @@
 import { validateRustDocument } from '../lib/validateRustDocument';
 import type { MergeReport } from '@/shared/contracts/rust/MergeReport';
 import {
-  readSaveConflict,
+  isRustMergeAddress,
+  readRustSaveConflict,
   readRustScene,
   type CachedScene,
   type SaveConflict,
@@ -29,7 +30,7 @@ export async function requestSaveRustScene(
     // Не-JSON ошибки остаются доступны через общий разбор текста.
   }
   if (response.status === 409) {
-    const conflict = readSaveConflict(payload);
+    const conflict = readRustSaveConflict(payload);
     if (conflict) return { conflict };
   }
   if (!response.ok) throw new Error(errorTextFromBody(response.status, text));
@@ -49,17 +50,7 @@ export async function requestSaveRustScene(
           (c) =>
             c &&
             typeof c.label === 'string' &&
-            (c.node === undefined || typeof c.node === 'string') &&
-            Array.isArray(c.items) &&
-            c.items.every(
-              (step, index) =>
-                step &&
-                typeof step.list === 'string' &&
-                step.list.length > 0 &&
-                (step.key === undefined
-                  ? index === c.items.length - 1
-                  : typeof step.key === 'string' && step.key.length > 0),
-            ) &&
+            isRustMergeAddress(c, c.change === 'reorder_dropped') &&
             (c.author === undefined || typeof c.author === 'string') &&
             ['added', 'modified', 'deleted', 'reorder_dropped'].includes(c.change),
         ),

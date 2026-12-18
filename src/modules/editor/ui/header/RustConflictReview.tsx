@@ -1,3 +1,4 @@
+import { RustConflictDetails } from '../versions/RustConflictDetails';
 import { useState } from 'react';
 import type { SaveConflict } from '@/core/project';
 import { Button } from '@/shared/ui/Button';
@@ -38,16 +39,9 @@ export function RustConflictReview({ conflict, load, reviewed, onReview, busy }:
         Документ не сохранён. Базовая версия {conflict.base_version ?? 'неизвестна'}, на сервере{' '}
         {version ?? 'неизвестно'}.
       </p>
-      {conflict.conflicts?.map((row, i) => (
-        <details key={i}>
-          <summary className="cursor-pointer">
-            {row.label || row.entity} {row.path} {row.their_user}
-          </summary>
-          <p>Было — {row.base ?? 'отсутствует'}</p>
-          <p>Ваш вариант — {row.yours ?? 'отсутствует'}</p>
-          <p>На сервере — {row.theirs ?? 'отсутствует'}</p>
-        </details>
-      ))}
+      {conflict.conflicts?.map(
+        (row, i) => 'items' in row && <RustConflictDetails key={i} row={row} />,
+      )}
       {conflict.incomplete || !version ? (
         <p>Данные конфликта неполные. Скопируйте свои правки и заново откройте документ.</p>
       ) : reviewed ? (

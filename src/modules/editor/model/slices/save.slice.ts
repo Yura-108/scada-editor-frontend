@@ -249,7 +249,14 @@ export const createSaveSlice = (set: EditorSet, get: () => EditorState): SaveSli
   dismissStaleBaseVersion: () => set({ staleBaseVersion: null }),
   saveOverConflict: async () => {
     const conflict = get().saveConflict;
-    if (!conflict || conflict.incomplete || conflict.conflicts?.some(isDeletedServerComponent))
+    if (
+      !conflict ||
+      conflict.incomplete ||
+      conflict.conflicts?.some(
+        (row) =>
+          isDeletedServerComponent(row) || ('items' in row && row.kind === 'DELETED_BY_THEM'),
+      )
+    )
       return false;
 
     set({ saveConflict: null });

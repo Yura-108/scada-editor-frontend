@@ -150,6 +150,20 @@ describe('координаты черновика Rust', () => {
     expect(scene.root.drawing[1].props.y).toBe(50);
   });
 
+  it('после вставки на сервере переносит координаты по ключам фигуры и отличия кадра', async () => {
+    const edits = await editsFromDocument();
+    const latest = structuredClone(scene);
+    latest.root.drawing.unshift({ key: 'new', kind: 'rectangle', props: { x: 1, y: 2 } });
+    latest.root.frames[0].overrides.unshift({ shape: 'new', props: { x: 5 } });
+    const next = applyRustPositionEdits(latest, edits);
+    expect(next.root.drawing[0]).toEqual(latest.root.drawing[0]);
+    expect(next.root.frames[0].overrides[0]).toEqual(latest.root.frames[0].overrides[0]);
+    expect(next.root.frames[0].overrides[1].props.x).toBe(43);
+    expect(next.root.drawing[2].props.y).toBe(58);
+    latest.root.drawing[2].parent = undefined;
+    expect(() => applyRustPositionEdits(latest, edits)).toThrow('структура фигуры');
+  });
+
   it('оставляет параллельные правки и не воскрешает удалённую фигуру', async () => {
     const edits = await editsFromDocument();
     const latest = structuredClone(scene);

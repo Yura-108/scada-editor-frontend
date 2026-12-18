@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readRustSaveConflict } from '@/core/project';
 import { errorTextFromBody, errorTextFromJson } from '@/core/access';
 import { requestSaveScene, type SaveSceneRequest } from '@/modules/editor/api/saveScene';
 import { PROBLEM_JSON, PROBLEM_TYPE_PREFIX } from '@/shared/contracts/rust/constants';
@@ -70,7 +71,7 @@ describe('ошибки Rust в редакторе', () => {
     });
   });
 
-  it('передаёт данные ручного конфликта в сравнение версий, сохраняя подпись и указатель JSON', async () => {
+  it('передаёт данные ручного конфликта в сравнение версий, сохраняя подпись и ключ узла', async () => {
     mockSaveResponse(
       problem(409, 'merge_conflict', {
         baseVersion: 4,
@@ -80,7 +81,8 @@ describe('ошибки Rust в редакторе', () => {
             kind: 'deleted_by_them',
             entity: 'component',
             label: 'Мойка / Насос',
-            path: '/root/children/0',
+            node: 'pump',
+            items: [],
             base: { name: 'Насос 1' },
             yours: { name: 'Насос 2' },
             theirAuthor: 'operator',
@@ -101,7 +103,8 @@ describe('ошибки Rust в редакторе', () => {
             kind: 'DELETED_BY_THEM',
             entity: 'component',
             label: 'Мойка / Насос',
-            path: '/root/children/0',
+            node: 'pump',
+            items: [],
             base: '{"name":"Насос 1"}',
             yours: '{"name":"Насос 2"}',
             their_user: 'operator',
@@ -120,12 +123,13 @@ describe('ошибки Rust в редакторе', () => {
           { kind: 'unknown', path: '/root', entity: 'component' },
           {
             kind: 'both_modified',
-            path: '/root/drawing/0/props/x',
+            node: 'root',
+            items: [{ list: 'drawing', key: 'valve' }],
             entity: 'shape',
             label: 'Клапан',
-            base: 20,
-            yours: 40,
-            theirs: 60,
+            base: { x: 20 },
+            yours: { x: 40 },
+            theirs: { x: 60 },
           },
           null,
         ],
@@ -139,9 +143,79 @@ describe('ошибки Rust в редакторе', () => {
         base_version: 4,
         current_version: 5,
         incomplete: true,
-        conflicts: [expect.objectContaining({ label: 'Клапан', yours: '40', theirs: '60' })],
+        conflicts: [
+          expect.objectContaining({ label: 'Клапан', yours: '{"x":40}', theirs: '{"x":60}' }),
+        ],
       },
     });
+  });
+
+  const conflict = {
+    kind: 'both_modified',
+    label: 'Насос',
+    entity: 'item',
+    base: {},
+    yours: {},
+    theirs: {},
+  };
+  const parse = (rows: unknown[], currentVersion = 5) =>
+    readRustSaveConflict(
+      problem(409, 'merge_conflict', { baseVersion: 4, currentVersion, conflicts: rows }),
+    );
+
+  it('сохраняет адреса заголовка, жеста, отличия кадра и поддеревья при переносе', () => {
+    const items = [
+      { list: 'frames', key: 'stop' },
+      { list: 'overrides', key: 'valve' },
+    ];
+    const tree = { children: [{ key: 'pump' }] };
+    const result = parse([
+      { ...conflict, items: [] },
+      { ...conflict, node: 'root', items },
+      {
+        ...conflict,
+        node: 'root',
+        items: [{ list: 'gestures', key: 'click' }],
+        kind: 'both_added',
+        base: undefined,
+      },
+      {
+        ...conflict,
+        node: 'deleted',
+        items: [],
+        kind: 'deleted_by_you',
+        yours: undefined,
+        theirs: tree,
+      },
+      { ...conflict, node: 'cycle', items: [], base: tree, yours: tree, theirs: tree },
+    ]);
+    expect(result?.incomplete).toBeUndefined();
+    const subtree = JSON.stringify(tree);
+    expect(result?.conflicts).toMatchObject([
+      { items: [] },
+      { node: 'root', items },
+      { kind: 'BOTH_ADDED', items: [{ list: 'gestures', key: 'click' }] },
+      { kind: 'DELETED_BY_YOU', theirs: subtree },
+      { node: 'cycle', base: subtree, yours: subtree, theirs: subtree },
+    ]);
+  });
+
+  it('оставляет строку без items для просмотра и запрещает перезапись', () => {
+    expect(parse([conflict])).toMatchObject({ incomplete: true, conflicts: [{ label: 'Насос' }] });
+    expect(parse([{ ...conflict, items: [] }], 4)?.incomplete).toBe(true);
+    expect(readRustSaveConflict({ conflicts: [conflict] })).toBeNull();
+  });
+
+  it.each([
+    { items: null },
+    { items: [null] },
+    { items: [{ list: 'drawing' }] },
+    { items: [{ list: '', key: 'a' }] },
+    { items: [{ list: 'drawing', key: 0 }] },
+    { items: [], node: '' },
+    { items: [], yours: undefined },
+  ])('блокирует неполное сравнение %j', (bad) => {
+    expect(parse([{ ...conflict, ...bad }])).toMatchObject({ incomplete: true, conflicts: [] });
   });
 
   it.each([[], [null], undefined])(

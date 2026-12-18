@@ -1,5 +1,5 @@
 import { validateRustDocument } from '../lib/validateRustDocument';
-import { readSaveConflict, SaveConflictError } from '@/core/project';
+import { readRustSaveConflict, SaveConflictError } from '@/core/project';
 import { errorTextFromBody } from '@/core/access';
 import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
 import type { ProjectDocument } from '@/shared/contracts/rust/ProjectDocument';
@@ -20,7 +20,7 @@ async function settingsRequest(
     },
   );
   if (response.status === 409) {
-    const conflict = readSaveConflict(await response.json().catch(() => null));
+    const conflict = readRustSaveConflict(await response.json().catch(() => null));
     if (conflict) throw new SaveConflictError(conflict);
     throw new Error(
       'Настройки изменились на сервере. Скопируйте свои правки и откройте актуальную версию настроек.',

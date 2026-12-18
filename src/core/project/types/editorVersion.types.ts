@@ -1,3 +1,5 @@
+import type { MergeConflict } from '@/shared/contracts/rust/MergeConflict';
+
 /**
  * Контракт версионирования документов редактора (сцены и шаблоны).
  * Основание — «Изменения контракта для фронтенда: версии документов вместо отмены команд»
@@ -55,17 +57,17 @@ export type MergeReport = {
 
 export type ConflictKind = 'BOTH_MODIFIED' | 'DELETED_BY_THEM' | 'DELETED_BY_YOU' | 'BOTH_ADDED';
 
-export type ConflictEntry = {
+type ConflictValues = {
   kind: ConflictKind;
   entity: string;
-  path: string;
-  /** Подпись сущности в Rust. `path` в этом случае — указатель JSON. */
-  label?: string;
   base?: string;
   yours?: string;
   theirs?: string;
   their_user?: string;
 };
+
+export type RustConflictEntry = ConflictValues & Pick<MergeConflict, 'label' | 'node' | 'items'>;
+export type ConflictEntry = (ConflictValues & { path: string }) | RustConflictEntry;
 
 /**
  * Тело ответа 409.
