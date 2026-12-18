@@ -7,7 +7,9 @@ import { Field, useFieldContext } from '@/shared/ui/field/Field';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { PickerSelect } from '@/shared/ui/field/PickerSelect';
 import { useEditorStore } from '../../model/editorStore';
-import { setRustShapePosition } from '../../model/saveRustDraft';
+import { runRustAction } from '../../model/rustCanvas';
+import type { Box } from '../../lib/rustGeometry';
+const fields = { x: 'X', y: 'Y', w: 'Ширина', h: 'Высота', rotation: 'Поворот, °' } as const;
 import { SaveButton } from '../tools-panel/SaveButton';
 
 function CoordinateInput({
@@ -16,7 +18,7 @@ function CoordinateInput({
   value,
 }: {
   shapeKey: string;
-  axis: 'x' | 'y';
+  axis: keyof Box;
   value: number;
 }) {
   const field = useFieldContext();
@@ -25,16 +27,19 @@ function CoordinateInput({
       id={field?.id}
       className="min-w-0 w-full"
       value={value}
-      min={-RUST_MAX_COORDINATE}
+      min={axis === 'w' || axis === 'h' ? 1 : -RUST_MAX_COORDINATE}
       max={RUST_MAX_COORDINATE}
-      onCommit={(next) => setRustShapePosition(shapeKey, axis, next)}
+      onCommit={(next) => runRustAction({ [axis]: next }, [shapeKey])}
     />
   );
 }
 
 export function RustDraftProperties() {
   const elements = useEditorStore((state) => state.elements);
-  const selected = useEditorStore((state) => state.selectedIds[0]);
+  const selected = useEditorStore((state) =>
+    state.selectedIds.length === 1 ? state.selectedIds[0] : undefined,
+  );
+  const count = useEditorStore((state) => state.selectedIds.length);
   const selectMultiple = useEditorStore((state) => state.selectMultiple);
   const isSaving = useEditorStore((state) => state.isSaving);
   const canEdit = useCurrentProjectGrant().edit;
@@ -65,15 +70,22 @@ export function RustDraftProperties() {
             items={items}
             onValueChange={(key) => selectMultiple([key])}
           />
+          {count > 1 && <p className="text-sm">Выбрано фигур — {count}</p>}
+          {selected && (
+            <p className="text-xs text-muted-foreground">
+              Shift + клик добавляет к выделению. Потяните угол рамки для изменения размера или круг
+              для поворота.
+            </p>
+          )}
           {shape && (
             <fieldset disabled={isSaving} className="grid grid-cols-2 gap-2">
-              {(['x', 'y'] as const).map((axis) => (
-                <Field key={axis} label={axis.toUpperCase()} size="sm" className="min-w-0">
+              {(Object.keys(fields) as (keyof Box)[]).map((axis) => (
+                <Field key={axis} label={fields[axis]} size="sm" className="min-w-0">
                   <CoordinateInput
                     key={shape.key}
                     shapeKey={shape.key}
                     axis={axis}
-                    value={shape[axis]}
+                    value={axis === 'rotation' ? (shape.rustRotation ?? 0) : shape[axis]}
                   />
                 </Field>
               ))}

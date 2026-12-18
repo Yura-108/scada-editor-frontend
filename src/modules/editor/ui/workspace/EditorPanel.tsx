@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useRustPointer } from '../canvas/hooks/useRustPointer';
 import { Canvas } from '../canvas';
 import { PlacementHint } from '../canvas/PlacementHint';
 import { useEditorStore } from '../../model/editorStore';
@@ -30,12 +31,14 @@ export function EditorPanel() {
     },
     [scene, isVersionPreview],
   );
+  const { handlers, overlay } = useRustPointer(isRustDraft && !isVersionPreview);
   // Каждая сцена помнит своё положение камеры (у монитора память своя).
   useSceneCameraMemory('editor');
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full" {...handlers}>
       <Canvas readOnly={isVersionPreview || isRustDraft} archive={isRustDraft} />
+      {overlay}
       {!isVersionPreview && <PlacementHint />}
     </div>
   );

@@ -2,7 +2,9 @@ import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
 import type { SceneType } from '@/core/scene';
 import type { CachedScene } from '@/core/project';
 import { toast } from 'sonner';
-import { grantOf, useSessionUserStore } from '@/core/access';
+import { canEditRustDraft } from './rustEditAccess';
+import { runRustAction } from './rustCanvas';
+export { canEditRustDraft } from './rustEditAccess';
 import { dropScene, fetchSceneWithVersion } from '@/core/project';
 import {
   applyRustPositionEdits,
@@ -16,21 +18,6 @@ import { applyLoadedScene, getErrorMessage, markSceneSaved } from './editorStore
 import { withSaveLock } from './saveFlow';
 import { requestSaveRustScene } from '../api/saveRustScene';
 
-export function canEditRustDraft() {
-  const { currentProject, scene, sceneSource, versionPreview, projectList } =
-    editorStore().getState();
-  if (
-    !currentProject ||
-    !scene?.rustDocument ||
-    scene.project_id !== currentProject.id ||
-    sceneSource !== 'draft' ||
-    versionPreview
-  )
-    return false;
-  const project = projectList.find(({ id }) => id === currentProject.id) ?? currentProject;
-  return grantOf(project, useSessionUserStore.getState().admin).edit;
-}
-
 export function setRustShapePosition(key: string, axis: 'x' | 'y', value: number) {
   if (!canEditRustDraft() || !Number.isFinite(value) || Math.abs(value) > RUST_MAX_COORDINATE)
     return;
@@ -38,9 +25,7 @@ export function setRustShapePosition(key: string, axis: 'x' | 'y', value: number
   const { elements, isSaving } = store.getState();
   if (isSaving || !elements.some((el) => el.key === key && el.rustShape && el[axis] !== value))
     return;
-  store.setState({
-    elements: elements.map((el) => (el.key === key ? { ...el, [axis]: value } : el)),
-  });
+  runRustAction({ [axis]: value }, [key]);
 }
 
 export async function saveRustDraft(options?: Parameters<SaveSlice['exportScene']>[0]) {

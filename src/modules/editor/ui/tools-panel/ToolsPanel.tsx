@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useEditorStore } from '../../model/editorStore';
 import { useSceneFileImport } from './hooks/useSceneFileImport';
 import { useToolbarAccess } from './hooks/useToolbarAccess';
+import { RustCanvasTools } from './RustCanvasTools';
 import { ArrangeButtons } from './ArrangeButtons';
 import { HistoryButtons } from './HistoryButtons';
 import { SaveButton } from './SaveButton';
@@ -69,7 +70,7 @@ export function ToolsPanel() {
             historyOnly={isRustDraft}
             onToggleHistory={() => setHistoryOpen((v) => !v)}
           />
-          {!isRustDraft && <ToolbarDivider />}
+          {isRustDraft ? <RustCanvasTools /> : <ToolbarDivider />}
         </div>
 
         {!isRustDraft && (

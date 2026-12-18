@@ -7,6 +7,8 @@ import {
   type ElementType,
 } from '@/core/scene';
 import { makeRustShape, rustPalette } from '@/modules/editor/lib/rustPalette';
+import { runRustAction as act } from '@/modules/editor/model/rustCanvas';
+import { canvasLayout, dragChange } from '@/modules/editor/lib/rustCanvasLayout';
 import { placeRustShape } from '@/modules/editor/model/placeRustShape';
 import { useEditorStore as store } from '@/modules/editor/model/editorStore';
 import { applyLoadedScene } from '@/modules/editor/model/editorStoreInternals';
@@ -47,11 +49,120 @@ const open = async () => {
     sceneSource: 'draft',
   });
   applyLoadedScene(entry.scene, 7, entry.elements);
+  store.temporal.getState().clear();
   return entry;
 };
 afterEach(() => {
   vi.unstubAllGlobals();
   store.setState(store.getInitialState());
+});
+
+const drawing = () => store.getState().elements.find((el) => el.rustDrawing)!.rustDrawing!;
+it('группирует, перемещает, копирует с кадром и удаляет группу без осиротевших ссылок', async () => {
+  const { scene, elements } = await open();
+  await placeRustShape(scene, 'circle', 40, 100);
+  const keys = store
+    .getState()
+    .elements.filter((el) => el.rustShape)
+    .map((el) => el.key);
+  expect(act('group', keys)).toBe(true);
+  const group = drawing().drawing.at(-1)!;
+  expect(group.kind).toBe('group');
+  expect(act({ x: 100, y: 120 })).toBe(true);
+  expect(drawing().frames[0].overrides[0].props.x).toBe(100);
+  expect(act('copy')).toBe(true);
+  expect(act('paste')).toBe(true);
+  const duplicate = drawing().drawing.at(-1)!;
+  expect(duplicate.key).not.toBe(group.key);
+  expect(drawing().drawing.filter((s) => s.parent === duplicate.key)).toHaveLength(2);
+  expect(drawing().frames[0].overrides).toHaveLength(2);
+  expect(act('delete')).toBe(true);
+  expect(drawing().frames[0].overrides).toHaveLength(1);
+  expect(act('undo')).toBe(true);
+  expect(drawing().drawing).toHaveLength(6);
+  expect(act('redo')).toBe(true);
+  const changes = collectRustPositionEdits(document, elements, store.getState().elements);
+  const saved = applyRustPositionEdits(document, changes);
+  expect(saved.root.drawing).toEqual(drawing().drawing);
+  expect(saved.root.frames).toEqual(drawing().frames);
+  expect(document.root.drawing).toHaveLength(1);
+});
+
+it('меняет размер и угол, переносит правки через сохранение и отмену', async () => {
+  const { elements } = await open();
+  const key = elements.at(-1)!.key;
+  expect(act({ w: 120, h: 60, rotation: 90 }, [key])).toBe(true);
+  const send = vi.fn<typeof fetch>().mockImplementation(async (_, init) => {
+    const body = JSON.parse(String(init?.body));
+    return Response.json({
+      document: body.document,
+      version: { versionNo: body.basedOnVersion + 1, kind: 'manual' },
+    });
+  });
+  vi.stubGlobal('fetch', send);
+  expect(await store.getState().exportScene()).toBe(true);
+  expect(drawing().drawing[0].props).toMatchObject({ w: 120, h: 60, rotation: 90 });
+  expect(act('undo')).toBe(true);
+  expect(await store.getState().exportScene()).toBe(true);
+  expect(drawing().drawing).toEqual(document.root.drawing);
+  expect(act('redo')).toBe(true);
+  expect(drawing().drawing[0].props.rotation).toBe(90);
+});
+
+it('учитывает поворот компонента при перетаскивании, разгруппирует без потери фигур', async () => {
+  const { scene } = await open();
+  const [box] = canvasLayout(store.getState().elements);
+  expect(dragChange(box, 'move', { x: 0, y: 0 }, { x: 0, y: 40 }, false)).toEqual({ x: 60, y: 15 });
+  await placeRustShape(scene, 'rectangle', 40, 100);
+  expect(
+    act(
+      'group',
+      canvasLayout(store.getState().elements).map((b) => b.key),
+    ),
+  ).toBe(true);
+  expect(act({ rotation: 90 })).toBe(true);
+  expect(act('ungroup')).toBe(true);
+  expect(drawing().drawing.every((s) => !s.parent && s.props.rotation === 90)).toBe(true);
+  expect(store.getState().selectedIds).toHaveLength(2);
+});
+
+it('отклоняет изменения устаревшей группы и не затирает чужой стиль', async () => {
+  const { elements } = await open();
+  const key = elements.at(-1)!.key;
+  act({ w: 200 }, [key]);
+  const latest = structuredClone(document);
+  latest.root.drawing[0].props.color = 'red';
+  const patch = () => collectRustPositionEdits(document, elements, store.getState().elements);
+  expect(applyRustPositionEdits(latest, patch()).root.drawing[0].props).toMatchObject({
+    color: 'red',
+    w: 200,
+  });
+  act('delete', [key]);
+  expect(() => applyRustPositionEdits(latest, patch())).toThrow('структура');
+  store.setState({ isSaving: true });
+  expect(act('undo')).toBe(false);
+});
+
+it('восстанавливает место удалённой фигуры и кадр после записи и undo', async () => {
+  const { scene } = await open();
+  await placeRustShape(scene, 'circle', 20, 60);
+  const send = vi.fn<typeof fetch>().mockImplementation(async (_, init) => {
+    const body = JSON.parse(String(init?.body));
+    return Response.json({
+      document: body.document,
+      version: { versionNo: body.basedOnVersion + 1, kind: 'manual' },
+    });
+  });
+  vi.stubGlobal('fetch', send);
+  expect(await store.getState().exportScene()).toBe(true);
+  const original = structuredClone(drawing());
+  const key = store.getState().elements.find((el) => el.rustShape?.shape === 'old')!.key;
+  expect(act('delete', [key])).toBe(true);
+  expect(await store.getState().exportScene()).toBe(true);
+  expect(drawing().frames[0].overrides).toHaveLength(0);
+  expect(act('undo')).toBe(true);
+  expect(await store.getState().exportScene()).toBe(true);
+  expect(drawing()).toEqual(original);
 });
 
 it('ставит все встроенные фигуры и читает их из сохранённого документа', async () => {
@@ -75,7 +186,8 @@ it('ставит все встроенные фигуры и читает их �
   expect(document.root.drawing).toHaveLength(1);
   const result = await readRustScene({ document: saved, version: { versionNo: 8 } }, 1, 2);
   expect(result.elements.map((e) => e.key)).toEqual(elements.map((e) => e.key));
-  expect(result.elements.some((e) => e.rustInsertion)).toBe(false);
+  expect(JSON.stringify(saved)).not.toContain('rustDrawing');
+  expect(result.elements.find((e) => e.rustDrawing)?.rustDrawing?.drawing).toEqual(shapes);
 });
 
 it('сохраняет вставку вместе с координатами кадра и не дублирует при следующей записи', async () => {

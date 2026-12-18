@@ -54,12 +54,20 @@ export function shapeElement(
     ...visual,
     x: (props.x ?? 0) - (parentProps?.x ?? 0),
     y: (props.y ?? 0) - (parentProps?.y ?? 0),
+    ...(shape.kind === 'line' && {
+      ...(props.x1 !== undefined && { x1: props.x1 - (parentProps?.x ?? 0) }),
+      ...(props.y1 !== undefined && { y1: props.y1 - (parentProps?.y ?? 0) }),
+      ...(props.x2 !== undefined && { x2: props.x2 - (parentProps?.x ?? 0) }),
+      ...(props.y2 !== undefined && { y2: props.y2 - (parentProps?.y ?? 0) }),
+    }),
     type: shape.kind === 'progressBar' ? 'progress_bar' : shape.kind,
     label: shape.name,
     explicitShapeText: true,
     // Название фигуры не является её надписью в модели Rust.
     text: resolveText(text, defaults) ?? '',
-    rotate: props.rotate ?? rotation,
+    rustRotation: rotation,
+    rotate: props.rotate,
+    ...(shape.kind === 'group' && { groupTransform: { rotation: rotation ?? props.rotate } }),
     ...(typeof displayValue === 'boolean'
       ? { checked: displayValue, pressed: displayValue, value: Number(displayValue) }
       : { value: displayValue }),
@@ -83,7 +91,7 @@ export function shapeElement(
   };
 }
 
-function addDrawing(
+export function addDrawing(
   component: Pick<Component, 'drawing' | 'key' | 'frames' | 'initialFrame'>,
   container: GroupElement,
   elements: DiagramElement[],
@@ -118,7 +126,7 @@ function addDrawing(
       parent ? visual(parent) : undefined,
       defaults,
     );
-    if (editable && shape.kind !== 'group') {
+    if (editable) {
       el.rustShape = { component: component.key, shape: shape.key };
     }
     drawing.push(el);
@@ -223,6 +231,7 @@ export async function renderRustScene(
       ...placement,
       type: 'group',
       isComponent: true,
+      ...(editable && { rustDrawing: component }),
       label,
       zIndex,
       monitorMenu: component.monitorMenu,
