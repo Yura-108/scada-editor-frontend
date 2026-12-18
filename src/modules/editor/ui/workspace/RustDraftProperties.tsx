@@ -1,6 +1,10 @@
 'use client';
 
-import { useMemo } from 'react';
+import { Tabs, tabPanelProps } from '@/shared/ui/Tabs';
+import { RustAppearance } from './RustAppearance';
+import { RustTagBinding } from './RustTagBinding';
+import { RustEvents } from './RustEvents';
+import { useMemo, useState } from 'react';
 import { useCurrentProjectGrant } from '@/core/access';
 import { RUST_MAX_COORDINATE } from '@/core/scene';
 import { Field, useFieldContext } from '@/shared/ui/field/Field';
@@ -35,6 +39,7 @@ function CoordinateInput({
 }
 
 export function RustDraftProperties() {
+  const [tab, setTab] = useState<'view' | 'tags' | 'events'>('view');
   const elements = useEditorStore((state) => state.elements);
   const selected = useEditorStore((state) =>
     state.selectedIds.length === 1 ? state.selectedIds[0] : undefined,
@@ -53,10 +58,13 @@ export function RustDraftProperties() {
     [elements],
   );
   const shape = elements.find((element) => element.key === selected && element.rustShape);
+  const component =
+    shape && elements.find((e) => e.rustDrawing?.key === shape.rustShape?.component)?.rustDrawing;
+  const item = component?.drawing.find((s) => s.key === shape?.rustShape?.shape);
   return (
     <div className="space-y-3 p-3">
       <div className="flex items-center justify-between gap-2 pr-9">
-        <p className="text-sm font-medium">{canEdit ? 'Положение фигуры' : 'Только просмотр'}</p>
+        <p className="text-sm font-medium">{canEdit ? 'Свойства фигуры' : 'Только просмотр'}</p>
         {canEdit && <SaveButton canSave />}
       </div>
       {canEdit && (
@@ -71,25 +79,53 @@ export function RustDraftProperties() {
             onValueChange={(key) => selectMultiple([key])}
           />
           {count > 1 && <p className="text-sm">Выбрано фигур — {count}</p>}
-          {selected && (
-            <p className="text-xs text-muted-foreground">
-              Shift + клик добавляет к выделению. Потяните угол рамки для изменения размера или круг
-              для поворота.
-            </p>
-          )}
-          {shape && (
-            <fieldset disabled={isSaving} className="grid grid-cols-2 gap-2">
-              {(Object.keys(fields) as (keyof Box)[]).map((axis) => (
-                <Field key={axis} label={fields[axis]} size="sm" className="min-w-0">
-                  <CoordinateInput
-                    key={shape.key}
-                    shapeKey={shape.key}
-                    axis={axis}
-                    value={axis === 'rotation' ? (shape.rustRotation ?? 0) : shape[axis]}
-                  />
-                </Field>
-              ))}
-            </fieldset>
+          {shape && component && item && (
+            <>
+              <Tabs
+                id="rust-properties"
+                aria-label="Свойства фигуры"
+                value={tab}
+                onValueChange={setTab}
+                stretch
+                items={[
+                  { value: 'view', label: 'Вид' },
+                  { value: 'tags', label: 'Теги' },
+                  { value: 'events', label: 'События' },
+                ]}
+              />
+              <fieldset
+                {...tabPanelProps('rust-properties', tab)}
+                key={shape.key}
+                disabled={isSaving}
+                className="min-w-0 space-y-3"
+              >
+                {tab === 'tags' ? (
+                  <RustTagBinding component={component} shape={item} id={shape.key} />
+                ) : tab === 'events' ? (
+                  <RustEvents component={component} id={shape.key} />
+                ) : (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      Shift + клик добавляет к выделению. Потяните угол рамки для изменения размера
+                      или круг для поворота.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(Object.keys(fields) as (keyof Box)[]).map((axis) => (
+                        <Field key={axis} label={fields[axis]} size="sm" className="min-w-0">
+                          <CoordinateInput
+                            key={shape.key}
+                            shapeKey={shape.key}
+                            axis={axis}
+                            value={axis === 'rotation' ? (shape.rustRotation ?? 0) : shape[axis]}
+                          />
+                        </Field>
+                      ))}
+                    </div>
+                    <RustAppearance component={component} shape={item} id={shape.key} />
+                  </>
+                )}
+              </fieldset>
+            </>
           )}
         </>
       )}

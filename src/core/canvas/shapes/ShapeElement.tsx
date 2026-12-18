@@ -175,8 +175,17 @@ function ShapeElementBase({
 export const ShapeElement = React.memo(function ShapeElement(props: ShapeElementProps) {
   const { el } = props;
   const node = <ShapeElementBase {...props} />;
-  return el.rustRotation ? (
-    <Group x={el.x} y={el.y} offsetX={el.x} offsetY={el.y} rotation={el.rustRotation}>
+  const opacity =
+    el.explicitShapeText && el.type !== 'image' && 'opacity' in el ? el.opacity : undefined;
+  return el.rustRotation || (opacity !== undefined && opacity !== 1) ? (
+    <Group
+      x={el.x}
+      y={el.y}
+      offsetX={el.x}
+      offsetY={el.y}
+      rotation={el.rustRotation}
+      opacity={opacity}
+    >
       {node}
     </Group>
   ) : (

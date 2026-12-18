@@ -63,7 +63,12 @@ export function collectRustPositionEdits(
       if (after === drawing) after = structuredClone(drawing);
       positionChange(after, expected[j], actual);
     }
-    if (!isEqual(before.drawing, after.drawing) || !isEqual(before.frames, after.frames))
+    if (
+      !isEqual(before.drawing, after.drawing) ||
+      !isEqual(before.frames, after.frames) ||
+      !isEqual(before.properties, after.properties) ||
+      !isEqual(before.gestures, after.gestures)
+    )
       changes.push({ before, after });
     offset += drawing.drawing.length - before.drawing.length;
     i += before.drawing.length;
@@ -91,12 +96,66 @@ function patchShape(before: Shape, after: Shape, current: Shape) {
   for (const key of new Set([...Object.keys(before.props), ...Object.keys(after.props)])) {
     const field = key as keyof Shape['props'];
     if (isEqual(before.props[field], after.props[field])) continue;
+    if (
+      (field === 'source' || field === 'text') &&
+      !isEqual(current.props[field], before.props[field]) &&
+      !isEqual(current.props[field], after.props[field])
+    )
+      return mismatch();
     if (after.props[field] === undefined) delete current.props[field];
     else Object.assign(current.props, { [field]: after.props[field] });
   }
 }
+// Привязка и изменение жеста должны остаться согласованными с адресами и действиями.
+function patchBehavior(target: Component, before: Component, after: Component) {
+  const byKey = new Map(before.drawing.map((s) => [s.key, s.props]));
+  const bindingChanged =
+    !isEqual(before.properties, after.properties) ||
+    after.drawing.some((shape) => {
+      const previous = byKey.get(shape.key);
+      return (
+        (shape.props.source && previous?.source !== shape.props.source) ||
+        (shape.props.text?.includes('{') && previous?.text !== shape.props.text)
+      );
+    }) ||
+    !isEqual(before.frames, after.frames);
+  if (
+    bindingChanged &&
+    (!isEqual(target.properties, before.properties) ||
+      !isEqual(target.internalTags, before.internalTags) ||
+      !isEqual(target.device, before.device))
+  )
+    throw new Error('В компоненте изменились теги. Проверьте привязки перед сохранением.');
+  if (!isEqual(before.properties, after.properties)) {
+    // Отмена добавления после сохранения не должна удалить тег, который уже используется в другой правке.
+    if (
+      before.properties.some((p) => !after.properties.some((a) => a.key === p.key)) &&
+      !isEqual(target, before)
+    )
+      return mismatch();
+    target.properties = structuredClone(after.properties);
+  }
+  for (const on of ['click', 'doubleClick'] as const) {
+    const previous = before.gestures.find((g) => g.on === on),
+      edited = after.gestures.find((g) => g.on === on);
+    if (isEqual(previous, edited)) continue;
+    if (
+      !isEqual(
+        previous,
+        target.gestures.find((g) => g.on === on),
+      ) ||
+      !isEqual(target.actions, before.actions)
+    )
+      throw new Error('В компоненте изменились события или действия. Проверьте настройки.');
+    if (!edited) target.gestures = target.gestures.filter((g) => g.on !== on);
+    else if (previous)
+      target.gestures = target.gestures.map((g) => (g.on === on ? structuredClone(edited) : g));
+    else target.gestures.push(structuredClone(edited));
+  }
+}
 function patchComponent(target: Component, { before, after }: DrawingEdit) {
   if (target.initialFrame !== before.initialFrame) return mismatch();
+  patchBehavior(target, before, after);
   // Без параллельной записи сохраняем также порядок после отмены удаления.
   if (isEqual(target.drawing, before.drawing) && isEqual(target.frames, before.frames)) {
     target.drawing = structuredClone(after.drawing);
