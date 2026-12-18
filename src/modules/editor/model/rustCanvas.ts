@@ -6,6 +6,7 @@ import {
   pasteDrawing,
   type DrawingAction,
 } from '../lib/rustDrawingActions';
+import { editRustNode } from './rustNodes';
 import { editorStore } from './editorStoreRef';
 import { canEditRustDraft } from './rustEditAccess';
 
@@ -27,6 +28,14 @@ export function runRustAction(action: RustAction, ids?: string[]) {
   }
   try {
     const wanted = new Set(ids ?? selectedIds);
+    const node =
+      wanted.size === 1 &&
+      elements.find((e) => wanted.has(e.key) && (e.rustDrawing || e.rustInstance));
+    if (node && action !== 'paste') {
+      if (typeof action === 'object') return editRustNode(node.key, { place: action });
+      if (action === 'delete' || action === 'duplicate') return editRustNode(node.key, action);
+      throw new Error('Для копии компонента используйте Ctrl+D.');
+    }
     const refs = elements.filter((e) => wanted.has(e.key) && e.rustShape).map((e) => e.rustShape!);
     if (
       action === 'paste' &&

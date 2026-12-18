@@ -7,12 +7,19 @@ import {
   type SceneType,
 } from '@/core/scene';
 import { IMAGE_SRC_MAX_CHARS } from '@/shared/contracts/rust/constants';
+import { placementFrame } from '../lib/rustNodes';
 import { makeRustShape, type RustImage } from '../lib/rustPalette';
 import { editorStore } from './editorStoreRef';
 import { editorSession } from './editorSession';
 import { canEditRustDraft } from './saveRustDraft';
 
-export async function placeRustShape(scene: SceneType, type: ElementType, x: number, y: number) {
+export async function placeRustShape(
+  scene: SceneType,
+  type: ElementType,
+  x: number,
+  y: number,
+  parent?: string,
+) {
   const store = editorStore();
   const generation = editorSession.documentGeneration;
   const allowed = () =>
@@ -35,13 +42,13 @@ export async function placeRustShape(scene: SceneType, type: ElementType, x: num
       image = { src, ...(await fitImageSize(src)) };
       if (!allowed()) return false;
     }
-    const root = scene.rustDocument.root;
-    const shape = makeRustShape(type, root.place, x, y, image);
     const { elements } = store.getState();
+    const { owner, frame } = placementFrame(elements, parent);
+    const shape = makeRustShape(type, frame, x, y, image);
     const names = new Set(elements.map((el) => el.label));
     const base = shape.name;
     for (let i = 2; names.has(shape.name); i++) shape.name = base + ' ' + i;
-    store.setState(insertRustShape(root, scene.id, elements, shape));
+    store.setState(insertRustShape(scene.rustDocument.root, scene.id, elements, shape, owner.key));
     return true;
   } catch (error) {
     toast.error(error instanceof Error ? error.message : 'Не удалось добавить фигуру');

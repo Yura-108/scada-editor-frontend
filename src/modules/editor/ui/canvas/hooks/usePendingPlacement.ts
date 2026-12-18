@@ -2,6 +2,7 @@ import { DragEvent, RefObject, useCallback, useEffect, useMemo } from 'react';
 import Konva from 'konva';
 import { useEditorStore } from '../../../model/editorStore';
 import { pickImageFile, fitImageSize } from '@/core/scene';
+import { placeRustNode } from '../../../model/rustNodes';
 import { placeRustShape } from '../../../model/placeRustShape';
 import { createUuid } from '@/shared/lib/createUuid';
 
@@ -16,7 +17,9 @@ export function placePendingRustShape(stage: Konva.Stage | null) {
   const point = stage?.getRelativePointerPosition();
   if (!point) return;
   useEditorStore.getState().setPendingPlacement(null);
-  void placeRustShape(pending.rustScene, pending.type, point.x, point.y);
+  if (pending.rustNode)
+    void placeRustNode(pending.rustScene, pending.rustNode, point, pending.rustParent);
+  else void placeRustShape(pending.rustScene, pending.type, point.x, point.y, pending.rustParent);
 }
 
 function getAllowedPlacement() {

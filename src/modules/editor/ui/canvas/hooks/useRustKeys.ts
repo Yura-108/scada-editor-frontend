@@ -46,7 +46,7 @@ export function useRustKeys(enabled: boolean) {
         const parent =
           items.find((b) => state.selectedIds.includes(b.key))?.parent ??
           state.elements.find((e) => e.rustDrawing)?.key;
-        state.selectMultiple(items.filter((b) => b.parent === parent).map((b) => b.key));
+        state.selectMultiple(items.filter((b) => !b.node && b.parent === parent).map((b) => b.key));
         return;
       }
       if (keys[e.code]) {

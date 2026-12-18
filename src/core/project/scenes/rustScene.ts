@@ -25,7 +25,7 @@ function versionedDocument<T extends SceneDocument | TemplateDocument>(
   return { version, document };
 }
 
-async function loadTemplate({ id, version }: TemplateRef): Promise<TemplateDocument> {
+export async function loadTemplate({ id, version }: TemplateRef): Promise<TemplateDocument> {
   if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(version) || version < 1) {
     throw new Error('В документе Rust указана неверная версия шаблона');
   }

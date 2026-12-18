@@ -96,7 +96,7 @@ export function useRustPointer(enabled: boolean) {
       let group: HandleBox[] = [];
       if (hit) {
         const { box } = hit;
-        const same = selected.filter((b) => b.parent === box.parent);
+        const same = selected.filter((b) => b.parent === box.parent && !b.node && !box.node);
         const included = same.includes(box);
         group =
           e.shiftKey || e.ctrlKey || e.metaKey
@@ -146,6 +146,7 @@ export function useRustPointer(enabled: boolean) {
       } else {
         const r = rect(drag.start, end);
         const inside = boxes.filter((box) => {
+          if (box.node) return false;
           const b = bounds([box]);
           return b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h;
         });
@@ -168,6 +169,18 @@ export function useRustPointer(enabled: boolean) {
       fill="none"
       strokeWidth={1.6}
     >
+      {boxes
+        .filter((b) => b.node && !ids.includes(b.key))
+        .map((b) => (
+          <rect
+            key={b.key}
+            transform={`translate(${x + b.x * zoom} ${y + b.y * zoom}) rotate(${b.rotation})`}
+            width={b.w * zoom}
+            height={b.h * zoom}
+            strokeOpacity={0.45}
+            strokeDasharray="4 4"
+          />
+        ))}
       {selected.map((item) => {
         const box = preview(item, drag?.source === elements ? drag : null);
         const w = box.w * zoom,

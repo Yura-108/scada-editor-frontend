@@ -1,6 +1,7 @@
 'use client';
 
 import { Tabs, tabPanelProps } from '@/shared/ui/Tabs';
+import { RustNodeProperties } from './RustNodeProperties';
 import { RustAppearance } from './RustAppearance';
 import { RustTagBinding } from './RustTagBinding';
 import { RustEvents } from './RustEvents';
@@ -48,14 +49,27 @@ export function RustDraftProperties() {
   const selectMultiple = useEditorStore((state) => state.selectMultiple);
   const isSaving = useEditorStore((state) => state.isSaving);
   const canEdit = useCurrentProjectGrant().edit;
+  const root = elements.find((e) => e.rustDrawing);
   const items = useMemo(
     () =>
       elements.flatMap((element) =>
-        element.rustShape
-          ? [{ value: element.key, label: element.label || element.rustShape.shape }]
-          : [],
+        element.rustInstance || (element.rustDrawing && element !== root)
+          ? [
+              {
+                value: element.key,
+                label:
+                  (element.rustInstance ? 'Экземпляр · ' : 'Компонент · ') +
+                  (element.label || element.key),
+              },
+            ]
+          : element.rustShape
+            ? [{ value: element.key, label: element.label || element.rustShape.shape }]
+            : [],
       ),
-    [elements],
+    [elements, root],
+  );
+  const node = elements.find(
+    (e) => e !== root && e.key === selected && (e.rustInstance || e.rustDrawing),
   );
   const shape = elements.find((element) => element.key === selected && element.rustShape);
   const component =
@@ -64,7 +78,9 @@ export function RustDraftProperties() {
   return (
     <div className="space-y-3 p-3">
       <div className="flex items-center justify-between gap-2 pr-9">
-        <p className="text-sm font-medium">{canEdit ? 'Свойства фигуры' : 'Только просмотр'}</p>
+        <p className="text-sm font-medium">
+          {canEdit ? (node ? 'Свойства компонента' : 'Свойства фигуры') : 'Только просмотр'}
+        </p>
         {canEdit && <SaveButton canSave />}
       </div>
       {canEdit && (
@@ -72,12 +88,28 @@ export function RustDraftProperties() {
           <PickerSelect
             aria-label="Фигура"
             className="w-full"
-            placeholder="Выберите фигуру"
+            placeholder="Фигура или компонент"
             emptyText="В схеме нет доступных для правки фигур"
-            value={shape?.key ?? null}
+            value={node?.key ?? shape?.key ?? null}
             items={items}
             onValueChange={(key) => selectMultiple([key])}
           />
+          {node && (
+            <fieldset key={node.key} disabled={isSaving} className="min-w-0 space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(fields) as (keyof Box)[]).map((axis) => (
+                  <Field key={axis} label={fields[axis]} size="sm" className="min-w-0">
+                    <CoordinateInput
+                      shapeKey={node.key}
+                      axis={axis}
+                      value={(node.rustInstance ?? node.rustDrawing)!.place[axis] ?? 0}
+                    />
+                  </Field>
+                ))}
+              </div>
+              <RustNodeProperties node={node} />
+            </fieldset>
+          )}
           {count > 1 && <p className="text-sm">Выбрано фигур — {count}</p>}
           {shape && component && item && (
             <>

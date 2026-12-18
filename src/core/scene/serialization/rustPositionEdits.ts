@@ -1,3 +1,5 @@
+import { loadedTemplates } from './rustTree';
+import { renderLoadedRustScene } from './renderRustScene';
 import isEqual from 'lodash/isEqual';
 import type { Component } from '@/shared/contracts/rust/Component';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
@@ -7,7 +9,7 @@ import { replaceRustDrawing } from './rustInsertions';
 import { SHAPES_MAX } from '@/shared/contracts/rust/constants';
 
 export const RUST_MAX_COORDINATE = 10_000_000;
-type DrawingEdit = { before: Component; after: Component };
+type DrawingEdit = { before: Component; after: Component; tree?: boolean };
 
 function unsupported(): never {
   throw new Error('Изменилась неподдерживаемая часть схемы. Локальные правки остались на холсте.');
@@ -38,6 +40,19 @@ export function collectRustPositionEdits(
   elements: DiagramElement[],
 ): DrawingEdit[] {
   const changes: DrawingEdit[] = [];
+  const currentRoot = elements.find((e) => e.rustDrawing)?.rustDrawing;
+  if (!currentRoot || currentRoot.key !== source.root.key || elements[0]?.key !== baseline[0]?.key)
+    return unsupported();
+  if (!isEqual(source.root.children, currentRoot.children)) {
+    // Восстанавливаем базу для проверки плоских фигур после вставки или удаления поддерева.
+    const root = { ...source.root, children: currentRoot.children };
+    baseline = renderLoadedRustScene(
+      { ...source, root },
+      Number(baseline[0].parentKey),
+      loadedTemplates(elements),
+    );
+    changes.push({ before: source.root, after: root, tree: true });
+  }
   let offset = 0;
   for (let i = 0; i < baseline.length; i++) {
     const parent = baseline[i],
@@ -229,8 +244,17 @@ export function applyRustPositionEdits(
     components.set(component.key, component);
     for (const child of component.children) if ('component' in child) visit(child.component);
   }
+  const tree = edits.find((edit) => edit.tree);
+  if (tree) {
+    if (!isEqual(updated.root.children, tree.before.children))
+      throw new Error(
+        'Вложенные компоненты изменились на сервере. Локальные правки остались на холсте.',
+      );
+    updated.root.children = structuredClone(tree.after.children);
+  }
   visit(updated.root);
   for (const edit of edits) {
+    if (edit.tree) continue;
     const component = components.get(edit.before.key);
     if (!component) return mismatch();
     patchComponent(component, edit);

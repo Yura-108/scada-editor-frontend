@@ -1,33 +1,44 @@
-import {create} from "zustand/react";
-import {temporal} from "zundo";
-import type {EditorProject} from "@/core/project";
-import {bindEditorStore} from "./editorStoreRef";
-import {bindActiveStateReader, bindSceneViewStore} from "@/core/scene";
-import {bindCurrentProjectStore} from "@/core/access";
-import {bindOpenSceneStore} from "@/core/project";
-import {editorSession} from "./editorSession";
-import {createCameraSlice, type CameraSlice} from "./slices/camera.slice";
-import {createSelectionSlice, type SelectionSlice} from "./slices/selection.slice";
-import {createSaveSlice, type SaveSlice} from "./slices/save.slice";
-import {createVersionsSlice, type VersionsSlice} from "./slices/versions.slice";
-import {createProjectsSlice, type ProjectsSlice} from "./slices/projects.slice";
-import {createScenesSlice, type ScenesSlice} from "./slices/scenes.slice";
-import {createLayoutSlice, type LayoutSlice} from "./slices/layout.slice";
-import {createStatesSlice, type StatesSlice} from "./slices/states.slice";
-import {createPropertiesSlice, type PropertiesSlice} from "./slices/properties.slice";
-import {createElementsSlice, type ElementsSlice} from "./slices/elements.slice";
-import {createClipboardSlice, type ClipboardSlice} from "./slices/clipboard.slice";
-import {createGroupsSlice, type GroupsSlice} from "./slices/groups.slice";
+import { create } from 'zustand/react';
+import { temporal } from 'zundo';
+import type { EditorProject } from '@/core/project';
+import { bindEditorStore } from './editorStoreRef';
+import { bindActiveStateReader, bindSceneViewStore } from '@/core/scene';
+import { bindCurrentProjectStore } from '@/core/access';
+import { bindOpenSceneStore } from '@/core/project';
+import { editorSession } from './editorSession';
+import { createCameraSlice, type CameraSlice } from './slices/camera.slice';
+import { createSelectionSlice, type SelectionSlice } from './slices/selection.slice';
+import { createSaveSlice, type SaveSlice } from './slices/save.slice';
+import { createVersionsSlice, type VersionsSlice } from './slices/versions.slice';
+import { createProjectsSlice, type ProjectsSlice } from './slices/projects.slice';
+import { createScenesSlice, type ScenesSlice } from './slices/scenes.slice';
+import { createLayoutSlice, type LayoutSlice } from './slices/layout.slice';
+import { createStatesSlice, type StatesSlice } from './slices/states.slice';
+import { createPropertiesSlice, type PropertiesSlice } from './slices/properties.slice';
+import { createElementsSlice, type ElementsSlice } from './slices/elements.slice';
+import { createClipboardSlice, type ClipboardSlice } from './slices/clipboard.slice';
+import { createGroupsSlice, type GroupsSlice } from './slices/groups.slice';
 
-export type {EditorProject};
+export type { EditorProject };
 
 // Стор режется на слайсы по зонам (docs/architecture.md, шаг 6); поля слайса описаны в его файле.
-export type EditorState = CameraSlice & SelectionSlice & SaveSlice & VersionsSlice & ProjectsSlice & ScenesSlice
-  & LayoutSlice & StatesSlice & PropertiesSlice & ElementsSlice & ClipboardSlice & GroupsSlice & {
-  // removeElements: (ids: string[]) => void;
-}
+export type EditorState = CameraSlice &
+  SelectionSlice &
+  SaveSlice &
+  VersionsSlice &
+  ProjectsSlice &
+  ScenesSlice &
+  LayoutSlice &
+  StatesSlice &
+  PropertiesSlice &
+  ElementsSlice &
+  ClipboardSlice &
+  GroupsSlice & {
+    // removeElements: (ids: string[]) => void;
+  };
 
-export const useEditorStore = create<EditorState>()(temporal(
+export const useEditorStore = create<EditorState>()(
+  temporal(
     (set, get) => ({
       ...createCameraSlice(set, get),
       ...createSelectionSlice(set, get),
@@ -41,7 +52,6 @@ export const useEditorStore = create<EditorState>()(temporal(
       ...createElementsSlice(set, get),
       ...createClipboardSlice(set, get),
       ...createGroupsSlice(set, get),
-
     }),
     {
       limit: 50,
@@ -53,8 +63,8 @@ export const useEditorStore = create<EditorState>()(temporal(
       // и стек заполняется «пустыми» дублями — Ctrl+Z приходится жать много раз.
       // Все мутации элементов создают новый массив, поэтому сравнения по ссылке достаточно.
       equality: (a, b) => a.elements === b.elements,
-    }
-  )
+    },
+  ),
 );
 
 // Общие хелперы (editorStoreInternals) берут стор отсюда — импортировать его сами не могут.
@@ -98,20 +108,26 @@ useEditorStore.subscribe((state, prev) => {
   // редактора, уход в монитор, чужая схема) кладут НОВЫЙ `[]`, а снимка у пустого листа нет —
   // по одной ссылке он выходил «изменённым», и выбор схемы спрашивал «Схема не сохранена»
   // (#10 п. 3). Открытая схема без элементов и нарисованное на пустом листе — по-прежнему правки.
-  const dirty = state.elements !== editorSession.savedElementsSnapshot
-    && (state.scene != null || state.elements.length > 0);
-  if (dirty !== state.isDirty) useEditorStore.setState({isDirty: dirty});
+  const dirty =
+    state.elements !== editorSession.savedElementsSnapshot &&
+    (state.scene != null || state.elements.length > 0);
+  if (dirty !== state.isDirty) useEditorStore.setState({ isDirty: dirty });
 
+  if (
+    state.rustParent &&
+    !state.elements.some((el) => el.key === state.rustParent && el.rustDrawing)
+  )
+    useEditorStore.setState({ rustParent: undefined });
   if (state.selectedIds.length === 0 && state.activeGroupKey === null) return;
 
-  const keys = new Set(state.elements.map(el => el.key));
-  const nextSelected = state.selectedIds.filter(k => keys.has(k));
+  const keys = new Set(state.elements.map((el) => el.key));
+  const nextSelected = state.selectedIds.filter((k) => keys.has(k));
   const activeGone = state.activeGroupKey !== null && !keys.has(state.activeGroupKey);
 
   if (nextSelected.length === state.selectedIds.length && !activeGone) return;
 
   useEditorStore.setState({
     selectedIds: nextSelected,
-    ...(activeGone ? {activeGroupKey: null} : {}),
+    ...(activeGone ? { activeGroupKey: null } : {}),
   });
 });

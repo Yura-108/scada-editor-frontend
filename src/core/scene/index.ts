@@ -68,7 +68,17 @@ export * from './serialization/buildComponentTree';
 export { default as transformElements } from './serialization/transformElements';
 export * from './serialization/transformElements';
 export { insertRustShape, replaceRustDrawing } from './serialization/rustInsertions';
-export { renderRustScene, renderMonitorDrawing } from './serialization/renderRustScene';
+export {
+  prepareTemplates,
+  loadedTemplates,
+  treeRoot,
+  templateParams,
+} from './serialization/rustTree';
+export {
+  renderRustScene,
+  renderMonitorDrawing,
+  renderLoadedRustScene,
+} from './serialization/renderRustScene';
 export {
   applyRustPositionEdits,
   collectRustPositionEdits,

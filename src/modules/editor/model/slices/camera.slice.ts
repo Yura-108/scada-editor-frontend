@@ -12,6 +12,7 @@ import { getElementIndex, getElementBoundsRendered, cameraToReveal } from '@/cor
  * писать `camera` своим `set()` (например, при загрузке сцены), здесь — только свои экшены.
  */
 export interface CameraSlice {
+  rustParent?: string;
   camera: { x: number; y: number; zoom: number };
   setCameraPan: (dx: number, dy: number) => void;
   setCameraZoom: (newZoom: number) => void;
@@ -39,6 +40,8 @@ export interface CameraSlice {
     template?: DiagramElement[];
     name?: string;
     rustScene?: SceneType;
+    rustNode?: 'component' | import('@/shared/contracts/rust/TemplateRef').TemplateRef;
+    rustParent?: string;
   } | null;
   setPendingPlacement: (p: CameraSlice['pendingPlacement']) => void;
 }

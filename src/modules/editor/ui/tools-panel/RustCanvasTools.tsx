@@ -22,7 +22,9 @@ export function RustCanvasTools() {
   );
   const count = useEditorStore((s) => s.selectedIds.length);
   const selected = useEditorStore((s) =>
-    s.elements.find((e) => e.key === s.selectedIds[0] && e.rustShape),
+    s.elements.find(
+      (e) => e.key === s.selectedIds[0] && (e.rustShape || e.rustInstance || e.rustDrawing),
+    ),
   );
   const undo = useStore(useEditorStore.temporal, (s) => s.pastStates.length > 0);
   const redo = useStore(useEditorStore.temporal, (s) => s.futureStates.length > 0);
@@ -30,7 +32,7 @@ export function RustCanvasTools() {
   const tools = [
     [Undo2, 'Отменить (Ctrl+Z)', 'undo', !undo],
     [Redo2, 'Повторить (Ctrl+Y)', 'redo', !redo],
-    [Copy, 'Копировать (Ctrl+C)', 'copy', !selected],
+    [Copy, 'Копировать (Ctrl+C)', 'copy', !selected?.rustShape],
     [ClipboardPaste, 'Вставить (Ctrl+V)', 'paste', false],
     [CopyPlus, 'Дублировать (Ctrl+D)', 'duplicate', !selected],
     [Group, 'Сгруппировать (Ctrl+G)', 'group', count < 2],
@@ -38,12 +40,20 @@ export function RustCanvasTools() {
       Ungroup,
       'Разгруппировать (Ctrl+Shift+G)',
       'ungroup',
-      count !== 1 || selected?.type !== 'group',
+      count !== 1 || !selected?.rustShape || selected.type !== 'group',
     ],
     [
       RotateCw,
       'Повернуть на 90°',
-      { rotation: ((selected?.rustRotation ?? 0) + 90) % 360 },
+      {
+        rotation:
+          ((selected?.rustRotation ??
+            selected?.rustDrawing?.place.rotation ??
+            selected?.rustInstance?.place.rotation ??
+            0) +
+            90) %
+          360,
+      },
       !selected || count !== 1,
     ],
     [Trash2, 'Удалить (Delete)', 'delete', !selected],

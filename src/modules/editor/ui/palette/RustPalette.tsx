@@ -1,3 +1,4 @@
+import { RustNodePalette } from './RustNodePalette';
 import { useCurrentProjectGrant } from '@/core/access';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { rustPalette } from '../../lib/rustPalette';
@@ -14,9 +15,12 @@ export function RustPalette() {
   if (!draft || !edit)
     return <EmptyState size="sm" title="Схема открыта только для просмотра" className="p-4" />;
   return (
-    <fieldset disabled={saving} className="h-full min-w-0">
+    <fieldset disabled={saving} className="flex h-full min-w-0 flex-col">
       <legend className="sr-only">Фигуры схемы</legend>
-      <PaletteList paletteItems={rustPalette} rust />
+      <RustNodePalette />
+      <div className="min-h-0 flex-1">
+        <PaletteList paletteItems={rustPalette} rust />
+      </div>
     </fieldset>
   );
 }

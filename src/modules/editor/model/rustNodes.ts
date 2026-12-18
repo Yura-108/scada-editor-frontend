@@ -1,0 +1,119 @@
+import { toast } from 'sonner';
+import { loadRustTemplate } from '@/core/project';
+import {
+  treeRoot,
+  loadedTemplates,
+  prepareTemplates,
+  renderLoadedRustScene,
+  snap,
+  type SceneType,
+} from '@/core/scene';
+import type { TemplateRef } from '@/shared/contracts/rust/TemplateRef';
+import { createUuid } from '@/shared/lib/createUuid';
+import { turn } from '../lib/rustGeometry';
+import {
+  placementFrame,
+  changeNode,
+  findParent,
+  validateTree,
+  type NodeChange,
+} from '../lib/rustNodes';
+import { editorStore } from './editorStoreRef';
+import { canEditRustDraft } from './rustEditAccess';
+
+function snapshot(scene: SceneType) {
+  const { elements } = editorStore().getState();
+  const root = structuredClone(treeRoot(elements));
+  const templates = loadedTemplates(elements);
+  function commit(key?: string) {
+    const store = editorStore();
+    const state = store.getState();
+    if (
+      !canEditRustDraft() ||
+      state.scene !== scene ||
+      state.elements !== elements ||
+      state.isSaving ||
+      !scene.rustDocument
+    )
+      throw new Error('Схема изменилась. Повторите операцию.');
+    validateTree(root);
+    const next = renderLoadedRustScene({ ...scene.rustDocument, root }, scene.id, templates);
+    const selected =
+      key && next.find((e) => e.rustDrawing?.key === key || e.rustInstance?.key === key);
+    store.setState({
+      elements: next,
+      selectedIds: selected ? [selected.key] : [],
+      pendingPlacement: null,
+    });
+    return true;
+  }
+  return { root, templates, elements, commit };
+}
+
+export function editRustNode(id: string, change: NodeChange) {
+  const { scene, isSaving } = editorStore().getState();
+  if (!scene || isSaving || !canEditRustDraft()) return false;
+  try {
+    const { root, elements, commit } = snapshot(scene);
+    const el = elements.find((e) => e.key === id);
+    const parent = elements.find((e) => e.key === el?.parentKey)?.rustDrawing;
+    const data = el?.rustInstance ?? el?.rustDrawing;
+    if (!parent || !data) return false;
+    return commit(changeNode(root, parent.key, data.key, change));
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : 'Не удалось изменить компонент.');
+    return false;
+  }
+}
+
+export async function placeRustNode(
+  scene: SceneType,
+  type: 'component' | TemplateRef,
+  point: { x: number; y: number },
+  parentKey?: string,
+) {
+  const state = editorStore().getState();
+  if (!canEditRustDraft() || state.isSaving || scene !== state.scene) return false;
+  try {
+    const { root, templates, elements, commit } = snapshot(scene);
+    const { owner, frame } = placementFrame(elements, parentKey);
+    const parent = findParent(root, owner.rustDrawing!.key);
+    const local = turn(point.x - frame.x, point.y - frame.y, -frame.rotation);
+    const key = createUuid(),
+      place = { x: snap(local.x), y: snap(local.y), w: 200, h: 140 };
+    if (type === 'component') {
+      const names = new Set(
+        parent.children.flatMap((n) => ('component' in n ? [n.component.name] : [])),
+      );
+      let name = 'Компонент';
+      for (let n = 2; names.has(name); n++) name = 'Компонент ' + n;
+      parent.children.push({
+        component: {
+          key,
+          name,
+          place,
+          children: [],
+          properties: [],
+          internalTags: [],
+          links: [],
+          actions: [],
+          reactions: [],
+          bindings: [],
+          gestures: [],
+          drawing: [],
+          frames: [],
+        },
+      });
+    } else {
+      parent.children.push({ instance: { key, place, template: type, args: [] } });
+      await prepareTemplates(root, templates, loadRustTemplate);
+      const size = templates.get(type.id + ':' + type.version)!.root.place;
+      place.w = size.w;
+      place.h = size.h;
+    }
+    return commit(key);
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : 'Не удалось добавить компонент.');
+    return false;
+  }
+}

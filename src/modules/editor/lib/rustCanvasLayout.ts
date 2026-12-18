@@ -8,6 +8,7 @@ export type HandleBox = Box & {
   localY: number;
   parent: string | null;
   round: boolean;
+  node?: boolean;
 };
 export const localPoint = (box: Box, p: Point) => turn(p.x - box.x, p.y - box.y, -box.rotation);
 
@@ -25,9 +26,11 @@ export function canvasLayout(elements: DiagramElement[]) {
     const rotation =
       angle +
       ('groupTransform' in view ? (view.groupTransform?.rotation ?? 0) : (view.rustRotation ?? 0));
-    if (el.rustShape) {
+    const node = !!el.rustInstance || (!!el.rustDrawing && el !== root);
+    if (el.rustShape || node) {
       result.push({
         key: el.key,
+        node,
         parent: el.parentKey,
         localX: view.x,
         localY: view.y,
@@ -39,7 +42,7 @@ export function canvasLayout(elements: DiagramElement[]) {
         h: Math.max(view.h || 40, 1),
         round: el.type === 'circle' || el.type === 'arc',
       });
-      return;
+      if (!node) return;
     }
     if (!el.rustDrawing) return;
     const children = [...el.composition, ...el.children]
@@ -59,6 +62,8 @@ export function hitBox(items: HandleBox[], selected: string[], point: Point, zoo
     if (Math.hypot(p.x - box.w, p.y - box.h) * zoom <= 10) return { box, mode: 'size' } as const;
     if (Math.hypot(p.x - box.w / 2, p.y + 26 / zoom) * zoom <= 10)
       return { box, mode: 'turn' } as const;
+    if (box.node && p.x >= 0 && p.y >= 0 && p.x <= box.w && p.y <= box.h)
+      return { box, mode: 'move' } as const;
   }
   for (let i = items.length - 1; i >= 0; i--) {
     const box = items[i],

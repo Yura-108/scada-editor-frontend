@@ -23,6 +23,7 @@ export default function PaletteItem({ item, rust }: PaletteItemProps) {
   const armed = useEditorStore((s) => s.pendingPlacement?.id === item.id);
 
   const placement = () => ({
+    rustParent: rust ? useEditorStore.getState().rustParent : undefined,
     rustScene: rust ? (useEditorStore.getState().scene ?? undefined) : undefined,
     id: item.id,
     type: item.type as ElementType,

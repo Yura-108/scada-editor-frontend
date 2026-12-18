@@ -36,8 +36,9 @@ export function insertRustShape(
   sceneId: number,
   elements: DiagramElement[],
   shape: Shape,
+  containerKey?: string,
 ) {
-  const key = 'rust:' + sceneId + '/root/' + root.key;
+  const key = containerKey ?? 'rust:' + sceneId + '/root/' + root.key;
   const current = elements.find((el) => el.key === key)?.rustDrawing;
   if (!current) throw new Error('Не найден корень открытой схемы.');
   if (current.drawing.some((s) => s.key === shape.key)) throw new Error('Ключ фигуры уже занят.');
