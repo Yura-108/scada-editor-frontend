@@ -31,6 +31,10 @@ function pathOf(member: MemberExpression) {
   return { root, parts, dynamic };
 }
 
+function stringLiteral(node: Node | undefined) {
+  return node?.type === 'Literal' && typeof (node as import('acorn').Literal).value === 'string';
+}
+
 function parseScript(code: string) {
   return parse('"use strict";\n' + code, {
     ecmaVersion: 'latest',
@@ -114,6 +118,22 @@ export function checkRustScript(script: DocumentScript, code: string): Issue[] {
       )
         report(target, 'Путь не объявлен в writes реакции');
     }
+    function checkPath(node: Node, root: Node, literal: boolean) {
+      if (root.type !== 'Identifier' || !globals.has(root.start)) return;
+      const name = (root as import('acorn').Identifier).name;
+      if (name !== 'self' && name !== 'project') return;
+      if (kind === 'formula' && !literal)
+        report(node, 'В формуле путь должен быть известен заранее');
+      if (kind !== 'binding' && kind !== 'click') return;
+      if (literal && name === 'project') return;
+      report(
+        node,
+        name === 'self'
+          ? 'В браузере укажите путь через точку, например self.V11.ST.'
+          : 'В браузере укажите постоянный путь, например project["CIP.V101"].ST.',
+        kind === 'binding',
+      );
+    }
     ancestor(ast, {
       Function(node) {
         if (node.async) report(node, 'Асинхронные функции недоступны');
@@ -128,14 +148,8 @@ export function checkRustScript(script: DocumentScript, code: string): Issue[] {
           report(node, 'Используйте ' + node.name + ' только в начале пути');
       },
       MemberExpression(node) {
-        if (kind !== 'formula' || !node.computed || node.property.type === 'Literal') return;
-        const { root } = pathOf(node);
-        if (
-          root.type === 'Identifier' &&
-          globals.has(root.start) &&
-          ['self', 'project'].includes(root.name)
-        )
-          report(node, 'В формуле путь должен быть известен заранее');
+        if (!node.computed) return;
+        checkPath(node, pathOf(node).root, stringLiteral(node.property));
       },
       AssignmentExpression(node) {
         checkWrite(node.left);
@@ -147,6 +161,24 @@ export function checkRustScript(script: DocumentScript, code: string): Issue[] {
         if (node.operator === 'delete') checkWrite(node.argument);
       },
       CallExpression(node) {
+        const callee = node.callee;
+        if (
+          callee.type === 'MemberExpression' &&
+          !callee.computed &&
+          callee.property.type === 'Identifier' &&
+          callee.property.name === '$quality' &&
+          callee.object.type === 'Identifier' &&
+          callee.object.name === 'self' &&
+          globals.has(callee.object.start) &&
+          !stringLiteral(node.arguments[0])
+        ) {
+          if (kind === 'formula' || kind === 'click' || kind === 'binding')
+            report(
+              node,
+              "Укажите постоянный путь в кавычках, например self.$quality('V11.ST').",
+              kind === 'binding',
+            );
+        }
         if (kind !== 'click' || !globals.has(node.callee.start)) return;
         const issue = checkClick(node, script.actions);
         if (issue) report(node, issue);

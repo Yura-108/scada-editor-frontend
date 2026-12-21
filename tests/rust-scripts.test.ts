@@ -163,3 +163,40 @@ it('показывает подпись вложенной привязки и �
     'document.root.name: ошибка',
   );
 });
+
+it.each(['binding', 'click'] as const)('различает статические и вычисляемые пути в %s', (kind) => {
+  for (const code of [
+    "self['V11'].ST",
+    "self.$parent['V11'].ST",
+    'self[project.key].ST',
+    'project[project.key].ST',
+    'self.$quality(project.key)',
+    'self[0]',
+  ]) {
+    expect(check(kind, '// путь\n' + code)).toEqual([
+      expect.objectContaining({ line: 2, warning: kind === 'binding' }),
+    ]);
+  }
+  for (const code of [
+    'self.V11.ST',
+    "self.$quality('V11.ST')",
+    "project['CIP.V101'].ST",
+    'const a = [1]; a[0]',
+    'function f(self,project){return self[project.k]+project[self.x]+self.$quality(self.x)}',
+  ]) {
+    expect(check(kind, code)).toEqual([]);
+  }
+});
+it.each(['action', 'reaction', 'formula'] as const)(
+  'принимает постоянные строковые ключи на сервере в %s',
+  (kind) => {
+    expect(check(kind, "return self['V11'].ST + project['CIP.V101'].ST")).toEqual([]);
+    for (const code of ['self[project.k]', 'project[self.k]', 'self.$quality(project.k)']) {
+      expect(check(kind, code)).toHaveLength(kind === 'formula' ? 1 : 0);
+    }
+  },
+);
+it('сверяет строковый путь записи с writes реакции', () => {
+  expect(check('reaction', "self['v'].ST=1")).toEqual([]);
+  expect(check('reaction', "self['other'].ST=1")[0].message).toContain('writes');
+});

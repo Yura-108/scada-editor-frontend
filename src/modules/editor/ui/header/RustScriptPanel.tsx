@@ -16,11 +16,23 @@ const hints: Record<Kind, string> = {
   click: 'Имена действий укажите в кавычках. Меню задайте массивом прямо в showMenu.',
   binding: 'Для смены кадра вызовите setState с именем кадра.',
 };
+function pathHint(kind: Kind) {
+  if (kind === 'click' || kind === 'binding')
+    return "Браузер · Только чтение по постоянным путям, например self.V11.ST или project['CIP.V101'].ST.";
+  if (kind === 'formula') return "Сервер · Только чтение. Допустимы self.V11.ST и self['V11'].ST.";
+  return "Сервер · Доступны self.V11.ST, self['V11'].ST и вычисляемые пути.";
+}
 function extensionsFor(kind: Kind) {
   return [
     javascript(),
     javascriptLanguage.data.of({
-      autocomplete: completeFromList(api[kind].map((label) => ({ label, type: 'variable' }))),
+      autocomplete: completeFromList(
+        api[kind].map((label) => ({
+          label,
+          type: 'variable',
+          info: label === 'self' || label === 'project' ? pathHint(kind) : undefined,
+        })),
+      ),
     }),
     EditorView.contentAttributes.of({ 'aria-label': 'Код скрипта' }),
   ];
@@ -100,6 +112,7 @@ export default function RustScriptPanel({ text, changes, edit, readOnly }: Props
       </div>
       <div className="space-y-1">
         <p>{hints[kind]}</p>
+        <p className="text-xs text-muted-foreground">{pathHint(kind)}</p>
         <p className="font-mono text-xs text-primary">{api[kind].join(' · ')}</p>
       </div>
       <CodeMirror
