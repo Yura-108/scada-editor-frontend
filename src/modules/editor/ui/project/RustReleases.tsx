@@ -1,4 +1,6 @@
 'use client';
+import { RustSettingsButton } from '../header/RustDocumentActions';
+
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@/shared/ui/Badge';
@@ -141,7 +143,13 @@ export function RustReleases({
         {create.error && (
           <Banner tone="destructive" title={create.error.message}>
             {create.error instanceof RejectedRelease && (
-              <ReleaseReport projectId={projectId} items={create.error.issues} />
+              <>
+                <ReleaseReport projectId={projectId} items={create.error.issues} />
+                {editable &&
+                  create.error.issues.some((item) => item.code === 'address_prefix_missing') && (
+                    <RustSettingsButton id={projectId} onSaved={() => create.reset()} />
+                  )}
+              </>
             )}
           </Banner>
         )}

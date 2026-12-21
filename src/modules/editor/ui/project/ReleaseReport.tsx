@@ -30,7 +30,9 @@ export function ReleaseReport({ items, projectId }: { items: Issues; projectId: 
             <Badge tone={item.severity === 'error' ? 'destructive' : 'warning'}>
               {item.severity === 'error' ? 'Ошибка' : 'Предупреждение'}
             </Badge>{' '}
-            {item.detail}
+            {item.code === 'address_prefix_missing'
+              ? 'Выберите префикс адресов в настройках проекта, сохраните настройки и повторите выпуск.'
+              : item.detail}
             <div className="text-xs text-muted-foreground">
               {[
                 item.code,

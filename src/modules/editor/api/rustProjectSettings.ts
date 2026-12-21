@@ -1,3 +1,4 @@
+import { rustProblemOf } from '@/shared/api/rustProblem';
 import { validateRustDocument } from '../lib/validateRustDocument';
 import { readRustSaveConflict, SaveConflictError } from '@/core/project';
 import { errorTextFromBody } from '@/core/access';
@@ -5,6 +6,24 @@ import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
 import type { ProjectDocument } from '@/shared/contracts/rust/ProjectDocument';
 import type { VersionContent } from '@/shared/contracts/rust/VersionContent';
 import type { SaveRequest } from '@/shared/contracts/rust/SaveRequest';
+
+export class AddressPrefixError extends Error {}
+
+export async function loadProjectBranches(id: number): Promise<string[]> {
+  const response = await fetch('/api/auth/admin/projects/' + id + '/branches', {
+    cache: 'no-store',
+  });
+  if (response.status === 403)
+    throw new Error('Для выбора ветки обратитесь к администратору проекта.');
+  if (!response.ok) throw new Error('Не удалось загрузить ветки проекта.');
+  const branches: unknown = await response.json();
+  if (
+    !Array.isArray(branches) ||
+    !branches.every((b) => typeof b === 'string' && b.length > 0 && !/[{}]/.test(b))
+  )
+    throw new Error('Некорректный список веток проекта.');
+  return branches;
+}
 
 async function settingsRequest(
   projectId: number,
@@ -26,7 +45,35 @@ async function settingsRequest(
       'Настройки изменились на сервере. Скопируйте свои правки и откройте актуальную версию настроек.',
     );
   }
-  if (!response.ok) throw new Error(errorTextFromBody(response.status, await response.text()));
+  if (!response.ok) {
+    const text = await response.text();
+    let payload: unknown;
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      /* Ошибки шлюза могут быть текстовыми. */
+    }
+    const problem = rustProblemOf(payload);
+    if (
+      response.status === 400 &&
+      problem?.code === 'validation_failed' &&
+      Array.isArray(problem.errors)
+    ) {
+      const issue = problem.errors.find((item) => item?.field === 'document.addressPrefix');
+      if (issue)
+        throw new AddressPrefixError(
+          typeof issue.message === 'string' && issue.message
+            ? issue.message
+            : 'Выберите ветку проекта.',
+        );
+    }
+    if (
+      response.status === 503 &&
+      (problem?.reason === 'access_not_ready' || problem?.code === 'access_not_ready')
+    )
+      throw new Error('Права проекта ещё не загружены. Повторите попытку позже.');
+    throw new Error(errorTextFromBody(response.status, text));
+  }
   const result = (await response.json()) as Partial<VersionContent<ProjectDocument>> | null;
   if (
     !result?.version ||
