@@ -9,10 +9,20 @@ import type { TagFrame } from '@/shared/contracts/rust/TagFrame';
 
 type Values = ReadonlyMap<string, TagFrame>;
 const noop = () => {};
-type DrawingProps = { node: MonitorComponent; values: Values; ctx: EditorRenderContext };
-function Drawing({ node, values, ctx }: DrawingProps) {
+type Frames = ReadonlyMap<string, string>;
+type DrawingProps = {
+  frames?: Frames;
+  node: MonitorComponent;
+  values: Values;
+  ctx: EditorRenderContext;
+};
+function Drawing({ node, values, frames, ctx }: DrawingProps) {
   const { x, y, rotation } = node.place;
-  const elements = renderMonitorDrawing(node, values);
+  const frame = frames?.get(node.id);
+  const elements = renderMonitorDrawing(
+    frame === undefined ? node : { ...node, initialFrame: frame },
+    values,
+  );
   const byKey = new Map(elements.map((el) => [el.key, el]));
   function shape(el: DiagramElement): React.ReactNode {
     if (el.visible === false) return null;
@@ -47,7 +57,9 @@ function Drawing({ node, values, ctx }: DrawingProps) {
       .map((el) => ({ z: el.zIndex ?? 0, element: shape(el) })),
     ...node.children.map((child) => ({
       z: child.zIndex ?? 0,
-      element: <MemoDrawing key={child.id} node={child} values={values} ctx={ctx} />,
+      element: (
+        <MemoDrawing frames={frames} key={child.id} node={child} values={values} ctx={ctx} />
+      ),
     })),
   ];
   return (
@@ -60,6 +72,7 @@ function Drawing({ node, values, ctx }: DrawingProps) {
 // Большинство компонентов листовые. Не пересобираем их рисунок из-за чужого тега.
 const MemoDrawing = memo(Drawing, (before, after) => {
   const { node } = after;
+  if (before.frames?.get(node.id) !== after.frames?.get(node.id)) return false;
   if (node !== before.node || before.ctx !== after.ctx || node.children.length) return false;
   return [...node.properties, ...node.internalTags].every(
     ({ path }) => before.values.get(path) === after.values.get(path),
@@ -115,7 +128,9 @@ export function RustMonitorCanvas({
   scene,
   values,
   gesture,
+  frames,
 }: {
+  frames?: Frames;
   scene: MonitorScene;
   values: Values;
   gesture?: GestureHandler;
@@ -164,7 +179,7 @@ export function RustMonitorCanvas({
             clipHeight={h}
           >
             <Rect width={w} height={h} fill={background || themeColors.canvasBg} />
-            <MemoDrawing node={scene.root} values={values} ctx={ctx} />
+            <MemoDrawing frames={frames} node={scene.root} values={values} ctx={ctx} />
           </Group>
         </Layer>
         {gesture && (

@@ -23,10 +23,12 @@ export function describeTags(root: MonitorComponent) {
 }
 export function RustTagPanel({
   archive = false,
+  warning,
   paths,
   scripts,
   values,
 }: {
+  warning?: string;
   archive?: boolean;
   paths: string[];
   scripts: boolean;
@@ -46,9 +48,9 @@ export function RustTagPanel({
         <strong>Теги схемы</strong>
         {archive ? <Badge tone="warning">Архив</Badge> : <Badge tone="success">На связи</Badge>}
       </div>
-      {scripts && (
+      {(warning || (archive && scripts)) && (
         <Banner tone="warning">
-          Скрипты привязок не выполняются. Сверяйте значения по списку тегов.
+          {warning ?? 'В архиве привязки не выполняются.'} Сверяйте значения по списку тегов.
         </Banner>
       )}
       <SearchInput

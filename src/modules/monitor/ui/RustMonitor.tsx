@@ -21,6 +21,7 @@ import { Badge } from '@/shared/ui/Badge';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { monitorProjects, monitorScene, monitorScenes } from '../api/rustMonitor';
 import { connectMonitor, type ConnectionState, type Feed } from '../model/rustMonitorConnection';
+import { useRustBindings } from './useRustBindings';
 import { RustMonitorCanvas } from './RustMonitorCanvas';
 import { describeTags, RustTagPanel } from './RustTagPanel';
 
@@ -63,6 +64,7 @@ function Release({
   useEffect(() => {
     if (id) select(id, tags?.paths);
   }, [id, select, tags]);
+  const active = useRustBindings(tags?.scripts ? scene.data?.root : undefined, values);
   const error = list.error || scene.error;
   if (error)
     return (
@@ -122,8 +124,13 @@ function Release({
       </div>
       {scene.data && tags ? (
         <div className="flex min-h-0 flex-1 max-md:flex-col">
-          <RustMonitorCanvas gesture={gesture} scene={scene.data} values={values} />
-          <RustTagPanel {...tags} values={values} />
+          <RustMonitorCanvas
+            frames={active?.frames}
+            gesture={gesture}
+            scene={scene.data}
+            values={values}
+          />
+          <RustTagPanel warning={active?.warning} {...tags} values={values} />
         </div>
       ) : (
         <Spinner label="Загрузка схемы…" />
