@@ -9,8 +9,8 @@ import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
 import { Button } from '@/shared/ui/Button';
 import Modal from '@/shared/ui/dialog/Modal';
 import { confirmModal } from '@/shared/ui/dialog/confirmModal';
-import { Field } from '@/shared/ui/field/Field';
-import { Textarea } from '@/shared/ui/field/Textarea';
+import { RustDocumentFields, useRustDocument } from './RustDocumentFields';
+
 import { loadRustSettings, saveRustSettings } from '../../api/rustProjectSettings';
 import { useEditorStore } from '../../model/editorStore';
 import { saveRustSceneDocument } from '../../model/saveRustDraft';
@@ -24,14 +24,14 @@ type DocumentEditor = {
 
 function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () => void }) {
   const initial = JSON.stringify(editor.document, null, 2);
-  const [text, setText] = useState(initial);
+  const draft = useRustDocument(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   async function submit() {
     setError('');
     let document: unknown;
     try {
-      document = JSON.parse(text);
+      document = JSON.parse(draft.text());
     } catch {
       setError('Исправьте синтаксис JSON.');
       return;
@@ -47,10 +47,13 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
     }
     setSaving(true);
     try {
+      if (!(await draft.confirmSave())) return;
       await editor.save(document);
       close();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось сохранить документ');
+      setError(
+        cause instanceof Error ? draft.errorLabel(cause.message) : 'Не удалось сохранить документ',
+      );
     } finally {
       setSaving(false);
     }
@@ -58,7 +61,7 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
   async function dismiss() {
     if (saving) return;
     if (
-      text !== initial &&
+      draft.dirty &&
       !(await confirmModal({
         title: 'Закрыть без сохранения?',
         confirmLabel: 'Закрыть',
@@ -81,21 +84,13 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
           <Button variant="secondary" disabled={saving} onClick={() => void dismiss()}>
             Отмена
           </Button>
-          <Button disabled={saving || text === initial} onClick={() => void submit()}>
+          <Button disabled={saving || !draft.dirty} onClick={() => void submit()}>
             {saving ? 'Сохранение…' : 'Сохранить'}
           </Button>
         </>
       }
     >
-      <Field label="Документ JSON">
-        <Textarea
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          readOnly={saving}
-          spellCheck={false}
-          className="h-[50vh] font-mono"
-        />
-      </Field>
+      <RustDocumentFields draft={draft} label="Документ JSON" readOnly={saving} />
       {error && (
         <p className="mt-2 text-sm text-destructive" role="alert">
           {error}
