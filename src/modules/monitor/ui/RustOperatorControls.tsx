@@ -1,4 +1,8 @@
-import { useState, useContext, useMemo, useCallback } from 'react';
+import { clickResult, type MenuChoice } from '../model/rustClick';
+import type { ClickPoint } from '../model/rustGestures';
+import type { monitorBindings } from '../model/rustBindings';
+import { RustClickMenu } from './RustClickMenu';
+import { useRef, useState, useContext, useMemo, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/shared/ui/Button';
 import { DialogFrame } from '@/shared/ui/dialog/DialogFrame';
@@ -64,23 +68,48 @@ export function useSceneActions(
   scene: MonitorScene | undefined,
   openScene: (link: SceneLink) => void,
   warn: (message?: string) => void,
+  click: ReturnType<typeof monitorBindings>['click'],
 ) {
   const operator = useContext(OperatorContext);
   const items = useMemo(() => (scene ? choices(scene.root) : []), [scene]);
+  const serial = useRef(0);
   const [selection, set] = useState<{
     scene: MonitorScene;
     choice?: Choice;
+    menu?: { point: ClickPoint; items: MenuChoice[] };
     node?: MonitorComponent;
   }>();
   const show = selection?.scene === scene ? selection : undefined;
   const close = () => set(undefined);
   const gesture = useCallback(
-    (node: MonitorComponent, kind: GestureKind) => {
+    (node: MonitorComponent, kind: GestureKind, point: ClickPoint) => {
+      const token = ++serial.current;
       if (!scene) return;
       const run = node.gestures?.find((g) => g.on === kind)?.run;
       warn();
       if (run?.kind === 'openScene') return openScene(run);
-      if (run?.kind === 'script') return warn('Скрипты нажатия пока не поддерживаются.');
+      if (run?.kind === 'script') {
+        click(node, run.code, (data, error) => {
+          if (token !== serial.current) return;
+          if (error) return warn(error);
+          try {
+            const result = clickResult(node, data);
+            if (!result) return;
+            if (result.kind === 'scene') return openScene(result.link);
+            if (!operator) return warn('Для управления нужно право «Управление».');
+            if (result.kind === 'menu') return set({ scene, menu: { point, items: result.items } });
+            const { choice } = result;
+            if (!(choice.action.level >= 1 && choice.action.level <= operator.level))
+              return warn(
+                'Недостаточный уровень управления для действия «' + choice.action.name + '».',
+              );
+            set({ scene, choice });
+          } catch (e) {
+            warn((e as Error).message);
+          }
+        });
+        return;
+      }
       if (!operator) return warn('Для управления нужно право «Управление».');
       if (run?.kind === 'menu') {
         if (!items.some((item) => item.node === node && !item.gesture))
@@ -94,9 +123,9 @@ export function useSceneActions(
         return warn('Недостаточный уровень управления для действия «' + choice.action.name + '».');
       set({ scene, choice });
     },
-    [scene, items, operator, openScene, warn],
+    [scene, items, operator, openScene, warn, click],
   );
-  if (!scene || !operator || !items.length) return { gesture };
+  if (!scene || !operator) return { gesture };
   const selected = show?.choice;
   const allowed = (item: Choice) => item.action.level >= 1 && item.action.level <= operator.level;
   const list = show?.node ? items.filter((c) => c.node === show.node && !c.gesture) : items;
@@ -108,6 +137,13 @@ export function useSceneActions(
         fields={selected.action.args}
         id={selected.action.id}
         fixed={selected.args}
+        close={close}
+      />
+    ) : show?.menu ? (
+      <RustClickMenu
+        {...show.menu}
+        allowed={allowed}
+        select={(choice) => set({ scene, choice })}
         close={close}
       />
     ) : show ? (
@@ -145,9 +181,17 @@ export function useSceneActions(
     gesture,
     controls: (
       <>
-        <Button size="sm" onClick={() => set({ scene })}>
-          Действия
-        </Button>
+        {items.length > 0 && (
+          <Button
+            size="sm"
+            onClick={() => {
+              serial.current++;
+              set({ scene });
+            }}
+          >
+            Действия
+          </Button>
+        )}
         {dialog}
       </>
     ),

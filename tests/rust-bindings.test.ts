@@ -48,7 +48,7 @@ function setup() {
     actions: [],
     drawing: [],
     children: [],
-    gestures: [],
+    gestures: [{ on: 'click', run: { kind: 'script', code: '' } }],
     frames: [{ key: 'f', name: 'B', overrides: [] }],
     reads: job.reads,
     bindings: [binding, { ...binding, key: 'off', enabled: false }],
@@ -68,7 +68,7 @@ function setup() {
   update(1, 'good');
   const worker = FakeWorker.all[0];
   worker.send('ready');
-  return { update, worker, publish, engine };
+  return { node, update, worker, publish, engine };
 }
 it('фильтрует триггеры и сохраняет последнее хорошее значение', () => {
   const { update, worker } = setup();
@@ -111,4 +111,36 @@ it('останавливает зависший воркер, продолжае
   vi.advanceTimersByTime(1000);
   expect(publish).toHaveBeenCalledTimes(2);
   expect(next.terminate).toHaveBeenCalledOnce();
+});
+
+it('сохраняет снимок клика до конца пачки и продолжает привязки после таймаута', () => {
+  const { node, engine, worker, update } = setup();
+  const reply = vi.fn();
+  engine.click(node, 'while(true){}', reply);
+  update(9, 'good');
+  worker.send({});
+  worker.send({});
+  expect(worker.postMessage.mock.calls[1][0]).toMatchObject({
+    inputs: job.inputs.map((_, i) => expect.objectContaining(i === 0 ? { value: 1 } : {})),
+  });
+  vi.advanceTimersByTime(999);
+  expect(reply).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(reply).toHaveBeenCalledWith(null, expect.stringContaining('1 с'));
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  const next = FakeWorker.all[1];
+  next.send('ready');
+  expect(next.postMessage.mock.calls[0][0][0].inputs[0].value).toBe(9);
+  worker.send({ kind: 'action' });
+  expect(reply).toHaveBeenCalledOnce();
+});
+it('не принимает ответ клика после выхода из схемы', () => {
+  const { node, engine, worker } = setup();
+  worker.send({});
+  worker.send({});
+  const reply = vi.fn();
+  engine.click(node, 'openScene("A")', reply);
+  engine.dispose();
+  worker.send({ kind: 'scene' });
+  expect(reply).not.toHaveBeenCalled();
 });

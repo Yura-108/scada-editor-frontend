@@ -53,6 +53,7 @@ const node: MonitorComponent = {
     { on: 'doubleClick', run: { kind: 'openScene', ...link } },
   ],
 };
+const point = { x: 22, y: 45 };
 function setup() {
   vi.useFakeTimers();
   const fire = vi.fn();
@@ -63,25 +64,25 @@ afterEach(() => {
 });
 it.each([true, false])('двойное нажатие отменяет одиночное, касание %s', (touch) => {
   const { press, fire } = setup();
-  press(node, touch);
+  press(node, touch, point);
   vi.advanceTimersByTime(180);
-  press(node, touch);
+  press(node, touch, point);
   vi.advanceTimersByTime(600);
-  expect(fire.mock.calls).toEqual([[node, 'doubleClick']]);
+  expect(fire.mock.calls).toEqual([[node, 'doubleClick', point]]);
 });
 it('различает устройства ввода и экземпляры', () => {
   const { press, fire } = setup();
   const other = { ...node, id: 'pump2' };
-  press(node, false);
-  press(other, false);
-  press(other, true);
+  press(node, false, point);
+  press(other, false, point);
+  press(other, true, point);
   expect(fire).not.toHaveBeenCalled();
   vi.advanceTimersByTime(400);
-  expect(fire.mock.calls).toEqual([[other, 'click']]);
+  expect(fire.mock.calls).toEqual([[other, 'click', point]]);
 });
 it('не переносит таймер на другую схему', () => {
   const { press, cancel, fire } = setup();
-  press(node, false);
+  press(node, false, point);
   cancel();
   vi.advanceTimersByTime(500);
   expect(fire).not.toHaveBeenCalled();
@@ -89,16 +90,16 @@ it('не переносит таймер на другую схему', () => {
 it('срабатывает сразу при единственном одиночном жесте', () => {
   const { press, fire } = setup();
   const single = { ...node, gestures: node.gestures.slice(0, 1) };
-  press(single, false);
-  expect(fire.mock.calls).toEqual([[single, 'click']]);
+  press(single, false, point);
+  expect(fire.mock.calls).toEqual([[single, 'click', point]]);
 });
 it('не заменяет двойной жест одинарным', () => {
   const { press, fire } = setup();
   const double = { ...node, gestures: node.gestures.slice(1) };
-  press(double, true);
+  press(double, true, point);
   vi.advanceTimersByTime(500);
   expect(fire).not.toHaveBeenCalled();
-  press(double, true);
-  press(double, true);
-  expect(fire.mock.calls).toEqual([[double, 'doubleClick']]);
+  press(double, true, point);
+  press(double, true, point);
+  expect(fire.mock.calls).toEqual([[double, 'doubleClick', point]]);
 });

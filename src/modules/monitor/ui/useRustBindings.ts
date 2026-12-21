@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { monitorBindings, type BindingView } from '../model/rustBindings';
 import type { MonitorComponent } from '@/shared/contracts/rust/MonitorComponent';
 import type { TagFrame } from '@/shared/contracts/rust/TagFrame';
@@ -21,5 +21,9 @@ export function useRustBindings(
   useEffect(() => {
     bindings.current?.update(values);
   }, [root, values]);
-  return view?.root === root ? view : undefined;
+  const click = useCallback<ReturnType<typeof monitorBindings>['click']>((node, code, reply) => {
+    if (!bindings.current) return reply(null, 'Схема ещё загружается.');
+    bindings.current.click(node, code, reply);
+  }, []);
+  return { active: view?.root === root ? view : undefined, click };
 }

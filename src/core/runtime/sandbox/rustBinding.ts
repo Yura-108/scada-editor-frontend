@@ -12,7 +12,7 @@ export type BindingReply = { frame?: string; failed?: boolean };
 type Scope = Record<string, unknown>;
 
 // Собираем только объявленные выпуском пути. Сегмент с точкой остаётся одним ключом.
-function scopeTree({ devices, reads, inputs }: BindingJob) {
+export function scopeTree({ devices, reads, inputs }: BindingJob) {
   const scopes: Scope[] = [];
   function branch(): Scope {
     const scope = Object.create(null);

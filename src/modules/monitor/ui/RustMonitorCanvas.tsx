@@ -96,9 +96,12 @@ function Targets({
           height={h}
           fill="transparent"
           onClick={(e) => {
-            if (e.evt.button === 0) press(node, false);
+            if (e.evt.button === 0) press(node, false, { x: e.evt.clientX, y: e.evt.clientY });
           }}
-          onTap={() => press(node, true)}
+          onTap={(e) => {
+            const touch = e.evt.changedTouches[0];
+            if (touch) press(node, true, { x: touch.clientX, y: touch.clientY });
+          }}
         />
       )}
       {[...node.children]

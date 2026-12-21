@@ -18,7 +18,8 @@ export function resolveSceneLink(scenes: readonly SceneEntry[], link: SceneLink)
   return matches.length === 1 ? matches[0].id : undefined;
 }
 
-export type GestureHandler = (node: MonitorComponent, kind: GestureKind) => void;
+export type ClickPoint = { x: number; y: number };
+export type GestureHandler = (node: MonitorComponent, kind: GestureKind, point: ClickPoint) => void;
 
 // Один таймер на холст. Пара нажатий должна относиться к одному экземпляру
 // и одному устройству ввода, даже если на схеме несколько копий шаблона.
@@ -30,16 +31,16 @@ export function scenePresses(gesture: GestureHandler) {
     clearTimeout(pending?.timer);
     pending = undefined;
   }
-  function press(node: MonitorComponent, touch: boolean) {
+  function press(node: MonitorComponent, touch: boolean, point: ClickPoint) {
     const twice = pending?.node === node && pending.touch === touch;
     cancel();
     const single = node.gestures.some((g) => g.on === 'click');
     if (!node.gestures.some((g) => g.on === 'doubleClick')) {
-      if (single) gesture(node, 'click');
+      if (single) gesture(node, 'click', point);
       return;
     }
     if (twice) {
-      gesture(node, 'doubleClick');
+      gesture(node, 'doubleClick', point);
       return;
     }
     pending = {
@@ -47,7 +48,7 @@ export function scenePresses(gesture: GestureHandler) {
       touch,
       timer: setTimeout(() => {
         pending = undefined;
-        if (single) gesture(node, 'click');
+        if (single) gesture(node, 'click', point);
       }, 400),
     };
   }

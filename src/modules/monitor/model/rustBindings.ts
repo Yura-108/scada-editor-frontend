@@ -1,5 +1,5 @@
 import type { BindingJob, BindingReply } from '@/core/runtime';
-import { BINDING_TIMEOUT_MS } from '@/shared/contracts/rust/constants';
+import { BINDING_TIMEOUT_MS, CLICK_TIMEOUT_MS } from '@/shared/contracts/rust/constants';
 import type { MonitorComponent } from '@/shared/contracts/rust/MonitorComponent';
 import type { TagFrame } from '@/shared/contracts/rust/TagFrame';
 
@@ -13,10 +13,12 @@ type Task = {
 };
 
 export function monitorBindings(root: MonitorComponent, publish: (view: BindingView) => void) {
+  const contexts = new Map<MonitorComponent, Task['devices']>();
   const tasks: Task[] = [];
   const fallback = new Map<string, TagFrame['value']>();
   function visit(node: MonitorComponent, parents: Task['devices']) {
     const devices = [node.device ?? null, ...parents];
+    if (node.gestures?.some((g) => g.run.kind === 'script')) contexts.set(node, devices);
     const tags = [...node.properties, ...node.internalTags];
     for (const { path, valueType } of tags)
       fallback.set(path, valueType === 'bool' ? false : valueType === 'string' ? '' : 0);
@@ -36,6 +38,13 @@ export function monitorBindings(root: MonitorComponent, publish: (view: BindingV
   const pending = new Set<Task>();
   let batch: Task[] = [];
   let index = 0;
+  type Reply = (data: unknown, error?: string) => void;
+  let click: { job: BindingJob; reply: Reply; running: boolean } | undefined;
+  function finish(data: unknown, error?: string) {
+    const current = click;
+    click = undefined;
+    current?.reply(data, error);
+  }
   let worker: Worker | undefined;
   let ready = false;
   let stopped = false;
@@ -57,7 +66,8 @@ export function monitorBindings(root: MonitorComponent, publish: (view: BindingV
   function unavailable() {
     stop();
     stopped = true;
-    publish({ frames: new Map(), warning: 'Не удалось запустить привязки.' });
+    finish(null, 'Не удалось запустить скрипт нажатия.');
+    if (tasks.length) publish({ frames: new Map(), warning: 'Не удалось запустить привязки.' });
   }
   function timeout() {
     stop();
@@ -100,21 +110,18 @@ export function monitorBindings(root: MonitorComponent, publish: (view: BindingV
           clearTimeout(timer);
           ready = true;
           dispatch();
+        } else if (click?.running) {
+          clearTimeout(timer);
+          finish(data);
+          dispatch();
         } else if (ready && index < batch.length) receive(data);
       };
     } catch {
       unavailable();
     }
   }
-  function dispatch() {
-    if (stopped || index < batch.length || !pending.size) return;
-    if (!worker) return start();
-    if (!ready) return;
-    batch = tasks.filter((task) => pending.has(task) && !blocked.has(task));
-    pending.clear();
-    index = 0;
-    if (!batch.length) return;
-    const jobs: BindingJob[] = batch.map(({ node, code, devices }) => ({
+  function snapshot({ node, code, devices }: Pick<Task, 'node' | 'code' | 'devices'>): BindingJob {
+    return {
       code,
       devices,
       reads: node.reads,
@@ -125,13 +132,40 @@ export function monitorBindings(root: MonitorComponent, publish: (view: BindingV
           value: lastGood.get(path) ?? fallback.get(path) ?? null,
         };
       }),
-    }));
+    };
+  }
+  function dispatch() {
+    if (stopped || index < batch.length || click?.running || (!click && !pending.size)) return;
+    if (!worker) return start();
+    if (!ready) return;
+    if (click) {
+      click.running = true;
+      timer = setTimeout(() => {
+        stop();
+        finish(null, 'Скрипт нажатия не завершился за 1 с. Команда не отправлена.');
+        dispatch();
+      }, CLICK_TIMEOUT_MS);
+      worker.postMessage(click.job);
+      return;
+    }
+    batch = tasks.filter((task) => pending.has(task) && !blocked.has(task));
+    pending.clear();
+    index = 0;
+    if (!batch.length) return;
+    const jobs = batch.map(snapshot);
     timer = setTimeout(timeout, BINDING_TIMEOUT_MS);
     worker.postMessage(jobs);
   }
   return {
+    click(node: MonitorComponent, code: string, reply: Reply) {
+      const devices = contexts.get(node);
+      if (stopped || !devices) return reply(null, 'Скрипт нажатия недоступен.');
+      if (click) return reply(null, 'Предыдущий скрипт ещё выполняется.');
+      click = { job: snapshot({ node, code, devices }), reply, running: false };
+      dispatch();
+    },
     update(next: Values) {
-      if (stopped || !tasks.length) return;
+      if (stopped || (!tasks.length && !contexts.size)) return;
       const changed = new Set<string>();
       for (const [path, tag] of next) {
         if (tag.quality !== 'good' || tag.value === null) continue;
@@ -152,6 +186,7 @@ export function monitorBindings(root: MonitorComponent, publish: (view: BindingV
     },
     dispose() {
       stopped = true;
+      click = undefined;
       stop();
     },
   };

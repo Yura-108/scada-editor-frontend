@@ -51,12 +51,12 @@ function Release({
     gcTime: 0,
     retry: 2,
   });
-  const { gesture, controls } = useSceneActions(scene.data, openScene, warn);
   const tags = useMemo(() => (scene.data ? describeTags(scene.data.root) : null), [scene.data]);
   useEffect(() => {
     if (id) select(id, tags?.paths);
   }, [id, select, tags]);
-  const active = useRustBindings(tags?.scripts ? scene.data?.root : undefined, values);
+  const { active, click } = useRustBindings(scene.data?.root, values);
+  const { gesture, controls } = useSceneActions(scene.data, openScene, warn, click);
   const error = list.error || scene.error;
   if (error)
     return (
