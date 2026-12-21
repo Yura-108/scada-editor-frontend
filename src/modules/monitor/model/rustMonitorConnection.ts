@@ -4,7 +4,7 @@ import { logoutToLogin } from '@/core/access';
 import type { TagFrame } from '@/shared/contracts/rust/TagFrame';
 import type { ServerFrame } from '@/shared/contracts/rust/ServerFrame';
 import { publishTrends } from './rustTrendFeed';
-import type { ClientFrame } from '@/shared/contracts/rust/ClientFrame';
+import { encodeClientFrame } from './rustClientFrame';
 import {
   KEEPALIVE_MS,
   WS_CLOSE_ACCESS_REVOKED,
@@ -30,7 +30,24 @@ function validTag(t: TagFrame) {
       typeof t.value === 'string' ||
       typeof t.value === 'boolean' ||
       Number.isFinite(t.value)) &&
+    (t.internal === undefined || typeof t.internal === 'boolean') &&
     (t.ts === undefined || Number.isSafeInteger(t.ts))
+  );
+}
+
+function validSelection(id: string, paths?: string[]) {
+  return (
+    typeof id === 'string' &&
+    id.length > 0 &&
+    (paths === undefined ||
+      (Array.isArray(paths) && paths.every((path) => typeof path === 'string' && path.length > 0)))
+  );
+}
+
+function validTags(frame: ServerFrame) {
+  return (
+    (frame?.type !== 'snapshot' && frame?.type !== 'update') ||
+    (Array.isArray(frame.tags) && frame.tags.every(validTag))
   );
 }
 
@@ -75,9 +92,7 @@ export function connectMonitor(
     throw new Error('Нет подключения');
   };
   let disconnect = () => {};
-  let select: (id: string, paths?: string[]) => void = (id) => {
-    sceneId = id;
-  };
+  let select: (id: string, paths?: string[]) => void;
   let sceneId = '';
   function pause(message: string, minimum = 0) {
     if (disposed) return;
@@ -109,8 +124,8 @@ export function connectMonitor(
       pending.clear();
     }
     disconnect = stop;
-    const send = (frame: ClientFrame) => {
-      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(frame));
+    const send = (frame: string) => {
+      if (socket?.readyState === WebSocket.OPEN) socket.send(frame);
     };
     const channel = actionChannel(send);
     active = (expected) =>
@@ -133,10 +148,10 @@ export function connectMonitor(
       animation = 0;
     }
     function subscribe() {
-      if (sceneId) send({ type: 'subscribeScene', sceneId });
+      if (sceneId) send(encodeClientFrame({ type: 'subscribeScene', sceneId }));
     }
     select = (id, paths) => {
-      if (!ready || closed) return;
+      if (!ready || closed || !validSelection(id, paths)) return;
       if (sceneId !== id) {
         // После смены фильтра значения вне прежней схемы устарели.
         if (sceneId) {
@@ -183,7 +198,7 @@ export function connectMonitor(
           return;
         }
         if (now - ping >= 20000) {
-          send({ type: 'ping' });
+          send(encodeClientFrame({ type: 'ping' }));
           ping = now;
         }
       }, 1000);
@@ -199,6 +214,7 @@ export function connectMonitor(
           channel.receive(frame);
           return;
         }
+        if (!validTags(frame)) return invalid();
         if (frame?.type === 'releaseChanged' || frame?.type === 'snapshot') {
           if (!Number.isSafeInteger(frame.releaseNo) || frame.releaseNo < 1) return invalid();
           reset();
@@ -214,7 +230,6 @@ export function connectMonitor(
           subscribe();
         }
         if (!ready || (frame?.type !== 'snapshot' && frame?.type !== 'update')) return;
-        if (!Array.isArray(frame.tags) || !frame.tags.every(validTag)) return invalid();
         last = Date.now();
         publishTrends(projectId, frame.tags);
         for (const tag of frame.tags)

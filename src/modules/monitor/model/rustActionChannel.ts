@@ -1,11 +1,12 @@
-import type { ActionArg, ClientFrame, ServerFrame } from '@/shared/contracts/rust';
+import { encodeClientFrame } from './rustClientFrame';
+import type { ActionArg, ServerFrame } from '@/shared/contracts/rust';
 import { COMMAND_TIMEOUT_MS, WRITE_VALUES_MAX } from '@/shared/contracts/rust/constants';
 
 export type ActionReply = Extract<ServerFrame, { type: 'actionResult' }>;
 export const uncertain =
   'Результат не подтверждён. Команда могла выполниться. Проверьте состояние перед повтором.';
 
-export function actionChannel(send: (frame: ClientFrame) => void) {
+export function actionChannel(send: (frame: string) => void) {
   let pending:
     | {
         id: string;
@@ -34,6 +35,7 @@ export function actionChannel(send: (frame: ClientFrame) => void) {
       const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
         b.toString(16).padStart(2, '0'),
       ).join('');
+      const frame = encodeClientFrame({ type: 'action', requestId: id, actionId, args });
       return new Promise<ActionReply>((resolve, reject) => {
         pending = {
           id,
@@ -42,7 +44,7 @@ export function actionChannel(send: (frame: ClientFrame) => void) {
           timer: setTimeout(cancel, COMMAND_TIMEOUT_MS * WRITE_VALUES_MAX + 10000),
         };
         try {
-          send({ type: 'action', requestId: id, actionId, args });
+          send(frame);
         } catch {
           cancel();
         }
