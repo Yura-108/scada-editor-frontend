@@ -1,4 +1,6 @@
 'use client';
+import { componentAt } from '../model/rustComponentMenu';
+
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { scenePresses, type GestureHandler } from '../model/rustGestures';
 import { Layer, Group, Stage, Rect } from 'react-konva';
@@ -117,11 +119,13 @@ export function RustMonitorCanvas({
   scene,
   values,
   gesture,
+  contextMenu,
   frames,
 }: {
   frames?: Frames;
   scene: MonitorScene;
   values: Values;
+  contextMenu?: (node: MonitorComponent, point: { x: number; y: number }) => void;
   gesture?: GestureHandler;
 }) {
   const presses = useMemo(() => gesture && scenePresses(gesture), [gesture]);
@@ -155,6 +159,19 @@ export function RustMonitorCanvas({
   return (
     <div
       ref={ref}
+      onContextMenu={(event) => {
+        if (!contextMenu || !scale) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const point = { x: event.clientX, y: event.clientY };
+        const x = (point.x - bounds.left - (size.width - w * scale) / 2) / scale;
+        const y = (point.y - bounds.top - (size.height - h * scale) / 2) / scale;
+        if (x < 0 || y < 0 || x >= w || y >= h) return;
+        const node = componentAt(scene.root, { x, y });
+        if (!node) return;
+        event.preventDefault();
+        presses?.cancel();
+        contextMenu(node, point);
+      }}
       className="min-h-0 min-w-0 flex-1 overflow-hidden bg-muted"
       role="img"
       aria-label={scene.name}

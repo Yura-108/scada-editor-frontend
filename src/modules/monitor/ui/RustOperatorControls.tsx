@@ -1,3 +1,4 @@
+import { sceneWrites } from '../model/rustComponentMenu';
 import { clickResult, type MenuChoice } from '../model/rustClick';
 import type { ClickPoint } from '../model/rustGestures';
 import type { monitorBindings } from '../model/rustBindings';
@@ -9,6 +10,7 @@ import { DialogFrame } from '@/shared/ui/dialog/DialogFrame';
 import { DialogHeader, DialogBody } from '@/shared/ui/dialog/DialogParts';
 import type {
   InspectorObject,
+  ArgDecl,
   MonitorComponent,
   MonitorScene,
   GestureKind,
@@ -72,15 +74,37 @@ export function useSceneActions(
 ) {
   const operator = useContext(OperatorContext);
   const items = useMemo(() => (scene ? choices(scene.root) : []), [scene]);
+  const writes = useMemo(
+    () =>
+      scene && operator
+        ? sceneWrites(scene.root, operator.level)
+        : new Map<MonitorComponent, ArgDecl[]>(),
+    [scene, operator],
+  );
   const serial = useRef(0);
   const [selection, set] = useState<{
     scene: MonitorScene;
     choice?: Choice;
-    menu?: { point: ClickPoint; items: MenuChoice[] };
-    node?: MonitorComponent;
+    menu?: { node: MonitorComponent; options?: boolean; point: ClickPoint; items: MenuChoice[] };
+    write?: MonitorComponent;
   }>();
   const show = selection?.scene === scene ? selection : undefined;
   const close = () => set(undefined);
+  const contextMenu = useCallback(
+    (node: MonitorComponent, point: ClickPoint) => {
+      if (!scene || !operator) return;
+      serial.current++;
+      const entries = items
+        .filter((c) => c.node === node && !c.gesture)
+        .map((choice) => ({ label: choice.action.name, choice }));
+      const options = writes.has(node);
+      if (!entries.length && !options)
+        return warn('У компонента «' + node.name + '» нет доступных пунктов меню.');
+      warn();
+      set({ scene, menu: { node, point, items: entries, options } });
+    },
+    [scene, operator, items, writes, warn],
+  );
   const gesture = useCallback(
     (node: MonitorComponent, kind: GestureKind, point: ClickPoint) => {
       const token = ++serial.current;
@@ -97,7 +121,8 @@ export function useSceneActions(
             if (!result) return;
             if (result.kind === 'scene') return openScene(result.link);
             if (!operator) return warn('Для управления нужно право «Управление».');
-            if (result.kind === 'menu') return set({ scene, menu: { point, items: result.items } });
+            if (result.kind === 'menu')
+              return set({ scene, menu: { node, point, items: result.items } });
             const { choice } = result;
             if (!(choice.action.level >= 1 && choice.action.level <= operator.level))
               return warn(
@@ -111,26 +136,29 @@ export function useSceneActions(
         return;
       }
       if (!operator) return warn('Для управления нужно право «Управление».');
-      if (run?.kind === 'menu') {
-        if (!items.some((item) => item.node === node && !item.gesture))
-          return warn('В меню компонента нет действий.');
-        set({ scene, node });
-        return;
-      }
+      if (run?.kind === 'menu') return contextMenu(node, point);
       const choice = items.find((c) => c.node === node && c.gesture === kind);
       if (!choice) return warn('Действие не найдено в текущем выпуске.');
       if (!(choice.action.level >= 1 && choice.action.level <= operator.level))
         return warn('Недостаточный уровень управления для действия «' + choice.action.name + '».');
       set({ scene, choice });
     },
-    [scene, items, operator, openScene, warn, click],
+    [scene, items, operator, openScene, warn, click, contextMenu],
   );
   if (!scene || !operator) return { gesture };
   const selected = show?.choice;
   const allowed = (item: Choice) => item.action.level >= 1 && item.action.level <= operator.level;
-  const list = show?.node ? items.filter((c) => c.node === show.node && !c.gesture) : items;
+  const menu = show?.menu;
   const dialog =
-    selected && allowed(selected) ? (
+    show?.write && writes.has(show.write) ? (
+      <OperatorDialog
+        title={'Запись · ' + show.write.name}
+        description={scene.name + ' · ' + show.write.id}
+        fields={writes.get(show.write)!}
+        id={null}
+        close={close}
+      />
+    ) : selected && allowed(selected) ? (
       <OperatorDialog
         title={selected.action.name}
         description={scene.name + ' · ' + selected.node.name + ' · ' + selected.node.id}
@@ -139,20 +167,28 @@ export function useSceneActions(
         fixed={selected.args}
         close={close}
       />
-    ) : show?.menu ? (
+    ) : menu ? (
       <RustClickMenu
-        {...show.menu}
+        {...menu}
+        options={menu.options ? () => set({ scene, write: menu.node }) : undefined}
         allowed={allowed}
         select={(choice) => set({ scene, choice })}
         close={close}
       />
     ) : show ? (
       <DialogFrame size="md" onClose={close}>
-        <DialogHeader title={'Действия · ' + (show.node?.name ?? scene.name)} />
+        <DialogHeader title={'Действия · ' + scene.name} />
         <DialogBody>
           <div className="space-y-3">
-            {!list.length && <p>Нет действий в меню</p>}
-            {list.map((choice, i) => (
+            {Array.from(writes.keys(), (node) => (
+              <div key={node.id} className="flex items-center justify-between gap-2 border-b pb-2">
+                <span className="text-sm break-all">
+                  {node.name} · {node.id}
+                </span>
+                <Button onClick={() => set({ scene, write: node })}>Опции</Button>
+              </div>
+            ))}
+            {items.map((choice, i) => (
               <div
                 key={i}
                 className="flex flex-wrap items-center justify-between gap-2 border-b pb-2"
@@ -179,9 +215,10 @@ export function useSceneActions(
     ) : null;
   return {
     gesture,
+    contextMenu,
     controls: (
       <>
-        {items.length > 0 && (
+        {(items.length > 0 || writes.size > 0) && (
           <Button
             size="sm"
             onClick={() => {

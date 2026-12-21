@@ -56,7 +56,7 @@ function Release({
     if (id) select(id, tags?.paths);
   }, [id, select, tags]);
   const { active, click } = useRustBindings(scene.data?.root, values);
-  const { gesture, controls } = useSceneActions(scene.data, openScene, warn, click);
+  const { gesture, controls, contextMenu } = useSceneActions(scene.data, openScene, warn, click);
   const error = list.error || scene.error;
   if (error)
     return (
@@ -123,6 +123,7 @@ function Release({
           <RustMonitorCanvas
             frames={active?.frames}
             gesture={gesture}
+            contextMenu={contextMenu}
             scene={scene.data}
             values={values}
           />

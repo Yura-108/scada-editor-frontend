@@ -40,19 +40,10 @@ export function findNode(root: MonitorComponent, id: string): MonitorComponent |
     if (found) return found;
   }
 }
-export function writable(node: MonitorComponent, obj: InspectorObject, level: number) {
+export function writable(node: MonitorComponent, obj: InspectorObject | undefined, level: number) {
   const fields = new Map<string, ArgDecl>();
-  if (node.id !== obj.id) return [];
-  for (const tag of obj.tags) {
-    const source = (tag.internal ? node.internalTags : node.properties).find(
-      (t) => t.path === tag.path && t.name === tag.name && tag.valueType === t.valueType,
-    );
-    if (!source) continue;
-    const min = tag.internal
-      ? 'operatorLevel' in source
-        ? source.operatorLevel
-        : undefined
-      : DIRECT_WRITE_LEVEL;
+  if (obj && node.id !== obj.id) return [];
+  function add(tag: ArgDecl & { path: string }, min: number | undefined) {
     if (typeof min === 'number' && min >= 1 && level >= min)
       fields.set(tag.path, {
         name: tag.path,
@@ -60,6 +51,16 @@ export function writable(node: MonitorComponent, obj: InspectorObject, level: nu
         valueType: tag.valueType,
       });
   }
+  if (!obj) {
+    node.properties.forEach((tag) => add(tag, DIRECT_WRITE_LEVEL));
+    node.internalTags.forEach((tag) => add(tag, tag.operatorLevel));
+  } else
+    for (const tag of obj.tags) {
+      const matches = (t: { path: string; name: string; valueType: string }) =>
+        t.path === tag.path && t.name === tag.name && t.valueType === tag.valueType;
+      if (tag.internal) add(tag, node.internalTags.find(matches)?.operatorLevel);
+      else if (node.properties.some(matches)) add(tag, DIRECT_WRITE_LEVEL);
+    }
   return [...fields.values()];
 }
 export function parseValue(field: ArgDecl, raw: string | undefined): Value {
