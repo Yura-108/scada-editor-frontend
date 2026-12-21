@@ -1,5 +1,6 @@
 'use client';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { scenePresses, type GestureHandler } from '../model/rustGestures';
 import { Layer, Group, Stage, Rect } from 'react-konva';
 import { type EditorRenderContext, ShapeElement, useThemeColors } from '@/core/canvas';
 import { type DiagramElement, renderMonitorDrawing, sortByZIndex } from '@/core/scene';
@@ -79,46 +80,31 @@ const MemoDrawing = memo(Drawing, (before, after) => {
   );
 });
 
-type GestureHandler = (node: MonitorComponent, kind: 'click' | 'doubleClick') => void;
-function Targets({ node, gesture }: { node: MonitorComponent; gesture: GestureHandler }) {
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), [node, gesture]);
-  const kinds = (node.gestures ?? [])
-    .filter((g) => g.run.kind === 'action' || g.run.kind === 'menu')
-    .map((g) => g.on);
-  function click() {
-    if (!kinds.includes('click')) return;
-    clearTimeout(timer.current);
-    if (kinds.includes('doubleClick'))
-      timer.current = setTimeout(() => gesture(node, 'click'), 400);
-    else gesture(node, 'click');
-  }
-  function twice() {
-    clearTimeout(timer.current);
-    if (kinds.includes('doubleClick')) gesture(node, 'doubleClick');
-  }
+function Targets({
+  node,
+  press,
+}: {
+  node: MonitorComponent;
+  press: ReturnType<typeof scenePresses>['press'];
+}) {
   const { x, y, w, h, rotation } = node.place;
   return (
     <Group x={x} y={y} rotation={rotation}>
-      {kinds.length > 0 && (
+      {node.gestures?.length > 0 && (
         <Rect
           width={w}
           height={h}
           fill="transparent"
           onClick={(e) => {
-            if (e.evt.button === 0) click();
+            if (e.evt.button === 0) press(node, false);
           }}
-          onTap={click}
-          onDblClick={(e) => {
-            if (e.evt.button === 0) twice();
-          }}
-          onDblTap={twice}
+          onTap={() => press(node, true)}
         />
       )}
       {[...node.children]
         .sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
         .map((child) => (
-          <Targets key={child.id} node={child} gesture={gesture} />
+          <Targets key={child.id} node={child} press={press} />
         ))}
     </Group>
   );
@@ -135,6 +121,8 @@ export function RustMonitorCanvas({
   values: Values;
   gesture?: GestureHandler;
 }) {
+  const presses = useMemo(() => gesture && scenePresses(gesture), [gesture]);
+  useEffect(() => presses?.cancel, [presses, scene]);
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
   const { themeColors } = useThemeColors();
@@ -182,7 +170,7 @@ export function RustMonitorCanvas({
             <MemoDrawing frames={frames} node={scene.root} values={values} ctx={ctx} />
           </Group>
         </Layer>
-        {gesture && (
+        {presses && (
           <Layer>
             <Group
               scaleX={scale}
@@ -192,7 +180,7 @@ export function RustMonitorCanvas({
               clipWidth={w}
               clipHeight={h}
             >
-              <ActionTargets node={scene.root} gesture={gesture} />
+              <ActionTargets node={scene.root} press={presses.press} />
             </Group>
           </Layer>
         )}

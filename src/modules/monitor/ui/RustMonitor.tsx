@@ -21,6 +21,7 @@ import { Badge } from '@/shared/ui/Badge';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { monitorProjects, monitorScene, monitorScenes } from '../api/rustMonitor';
 import { connectMonitor, type ConnectionState, type Feed } from '../model/rustMonitorConnection';
+import { useRustNavigation } from './useRustNavigation';
 import { useRustBindings } from './useRustBindings';
 import { RustMonitorCanvas } from './RustMonitorCanvas';
 import { describeTags, RustTagPanel } from './RustTagPanel';
@@ -42,16 +43,7 @@ function Release({
     gcTime: 0,
     retry: 2,
   });
-  const storageKey = 'monitor.rust.scene.' + project;
-  const [choice, choose] = useState(() => {
-    try {
-      return localStorage.getItem(storageKey);
-    } catch {
-      return null;
-    }
-  });
-  const items = list.data ?? [];
-  const id = items.find((item) => item.id === choice)?.id ?? items[0]?.id;
+  const { id, navigate, openScene, warning, warn } = useRustNavigation(project, list.data, select);
   const scene = useQuery({
     queryKey: [...key, id],
     enabled: !!id,
@@ -59,7 +51,7 @@ function Release({
     gcTime: 0,
     retry: 2,
   });
-  const { gesture, controls } = useSceneActions(scene.data);
+  const { gesture, controls } = useSceneActions(scene.data, openScene, warn);
   const tags = useMemo(() => (scene.data ? describeTags(scene.data.root) : null), [scene.data]);
   useEffect(() => {
     if (id) select(id, tags?.paths);
@@ -93,17 +85,8 @@ function Release({
           aria-label="Схема"
           className="max-w-96"
           value={id}
-          onValueChange={(value) => {
-            if (!value) return;
-            select(value);
-            choose(value);
-            try {
-              localStorage.setItem(storageKey, value);
-            } catch {
-              /* Память браузера недоступна. */
-            }
-          }}
-          options={items.map((item) => ({
+          onValueChange={navigate}
+          options={(list.data ?? []).map((item) => ({
             value: item.id,
             label: [item.name, ...Object.entries(item.args).map(([k, v]) => k + '=' + v)].join(
               ' · ',
@@ -122,6 +105,19 @@ function Release({
         <Badge>prod №{release}</Badge>
         {controls}
       </div>
+      {warning && (
+        <Banner
+          layout="bar"
+          tone="warning"
+          actions={
+            <Button size="sm" onClick={() => warn(undefined)}>
+              Закрыть
+            </Button>
+          }
+        >
+          {warning}
+        </Banner>
+      )}
       {scene.data && tags ? (
         <div className="flex min-h-0 flex-1 max-md:flex-col">
           <RustMonitorCanvas

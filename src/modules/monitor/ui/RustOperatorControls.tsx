@@ -8,6 +8,7 @@ import type {
   MonitorComponent,
   MonitorScene,
   GestureKind,
+  SceneLink,
 } from '@/shared/contracts/rust';
 import { OperatorContext, OperatorDialog } from './OperatorDialog';
 import { choices, findNode, writable, type Choice } from '../model/rustOperator';
@@ -59,7 +60,11 @@ export function ObjectOptions({ object }: { object: InspectorObject }) {
   );
 }
 
-export function useSceneActions(scene?: MonitorScene) {
+export function useSceneActions(
+  scene: MonitorScene | undefined,
+  openScene: (link: SceneLink) => void,
+  warn: (message?: string) => void,
+) {
   const operator = useContext(OperatorContext);
   const items = useMemo(() => (scene ? choices(scene.root) : []), [scene]);
   const [selection, set] = useState<{
@@ -71,18 +76,27 @@ export function useSceneActions(scene?: MonitorScene) {
   const close = () => set(undefined);
   const gesture = useCallback(
     (node: MonitorComponent, kind: GestureKind) => {
-      if (!scene || !operator) return;
+      if (!scene) return;
       const run = node.gestures?.find((g) => g.on === kind)?.run;
+      warn();
+      if (run?.kind === 'openScene') return openScene(run);
+      if (run?.kind === 'script') return warn('Скрипты нажатия пока не поддерживаются.');
+      if (!operator) return warn('Для управления нужно право «Управление».');
       if (run?.kind === 'menu') {
+        if (!items.some((item) => item.node === node && !item.gesture))
+          return warn('В меню компонента нет действий.');
         set({ scene, node });
         return;
       }
       const choice = items.find((c) => c.node === node && c.gesture === kind);
-      if (choice) set({ scene, choice });
+      if (!choice) return warn('Действие не найдено в текущем выпуске.');
+      if (!(choice.action.level >= 1 && choice.action.level <= operator.level))
+        return warn('Недостаточный уровень управления для действия «' + choice.action.name + '».');
+      set({ scene, choice });
     },
-    [scene, items, operator],
+    [scene, items, operator, openScene, warn],
   );
-  if (!scene || !operator || !items.length) return {};
+  if (!scene || !operator || !items.length) return { gesture };
   const selected = show?.choice;
   const allowed = (item: Choice) => item.action.level >= 1 && item.action.level <= operator.level;
   const list = show?.node ? items.filter((c) => c.node === show.node && !c.gesture) : items;
