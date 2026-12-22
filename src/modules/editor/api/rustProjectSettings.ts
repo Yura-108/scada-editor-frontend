@@ -74,6 +74,10 @@ async function settingsRequest(
       throw new Error('Права проекта ещё не загружены. Повторите попытку позже.');
     throw new Error(errorTextFromBody(response.status, text));
   }
+  return readSettings(response);
+}
+
+export async function readSettings(response: Response) {
   const result = (await response.json()) as Partial<VersionContent<ProjectDocument>> | null;
   if (
     !result?.version ||

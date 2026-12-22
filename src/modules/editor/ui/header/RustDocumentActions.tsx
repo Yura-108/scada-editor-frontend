@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { fetchSceneWithVersion, SaveConflictError, type SaveConflict } from '@/core/project';
 import { RustConflictReview } from './RustConflictReview';
+import { RustSettingsHistory } from './RustSettingsHistory';
 import { RustAddressPrefix } from './RustAddressPrefix';
 import { AddressPrefixError } from '../../api/rustProjectSettings';
-import { grantOf, useSessionUserStore, useCurrentProjectGrant } from '@/core/access';
+import { canEditRustSettings } from '../../model/canEditRustSettings';
+import { useCurrentProjectGrant } from '@/core/access';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
 import type { ProjectDocument } from '@/shared/contracts/rust/ProjectDocument';
 import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
@@ -21,6 +23,7 @@ import { saveRustSceneDocument } from '../../model/saveRustDraft';
 
 type DocumentEditor = {
   projectId?: number;
+  history?: { allowed: () => boolean; onSaved?: () => void };
   title: string;
   document: SceneDocument | ProjectDocument;
   version: number;
@@ -29,6 +32,7 @@ type DocumentEditor = {
 };
 
 function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () => void }) {
+  const [history, setHistory] = useState(false);
   const settings = editor.projectId !== undefined;
   const initialPrefix = settings ? ((editor.document as ProjectDocument).addressPrefix ?? '') : '';
   const [prefix, setPrefix] = useState(initialPrefix);
@@ -112,6 +116,17 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
       return;
     close();
   }
+  if (history && editor.history && editor.projectId !== undefined)
+    return (
+      <RustSettingsHistory
+        id={editor.projectId}
+        current={editor.version}
+        prefix={initialPrefix}
+        {...editor.history}
+        back={() => setHistory(false)}
+        close={close}
+      />
+    );
   return (
     <Modal
       open
@@ -122,6 +137,16 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
       size="xl"
       footer={
         <>
+          {editor.history && (
+            <Button
+              variant="secondary"
+              disabled={saving || changed}
+              title={changed ? 'Сохраните изменения перед просмотром истории' : undefined}
+              onClick={() => setHistory(true)}
+            >
+              История настроек
+            </Button>
+          )}
           <Button variant="secondary" disabled={saving} onClick={() => void dismiss()}>
             Отмена
           </Button>
@@ -232,19 +257,7 @@ export function RustSettingsButton({
 }) {
   const [editor, setEditor] = useState<DocumentEditor | null>(null);
   const [loading, setLoading] = useState(false);
-  function allowed() {
-    const state = useEditorStore.getState();
-    const project =
-      state.projectList.find((p) => p.id === id) ??
-      (state.currentProject?.id === id ? state.currentProject : null);
-    return (
-      project &&
-      (!currentOnly || state.currentProject?.id === id) &&
-      !state.versionPreview &&
-      state.sceneSource === 'draft' &&
-      grantOf(project, useSessionUserStore.getState().admin).edit
-    );
-  }
+  const allowed = () => canEditRustSettings(id, currentOnly);
   async function openSettings() {
     if (!allowed()) {
       toast.error('Настройки доступны при редактировании черновика');
@@ -257,6 +270,7 @@ export function RustSettingsButton({
       setEditor({
         title: 'Настройки проекта',
         projectId: id,
+        history: { allowed: () => Boolean(allowed()), onSaved },
         document: result.document,
         version: result.version.versionNo,
         async latest() {

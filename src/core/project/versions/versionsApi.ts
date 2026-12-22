@@ -135,7 +135,7 @@ const rustKinds = {
   system: 'SYSTEM',
 } as const satisfies Record<RustVersionKind, VersionKind>;
 
-function readRustVersion(version: VersionInfo | null | undefined): VersionSummary {
+export function readRustVersion(version: VersionInfo | null | undefined): VersionSummary {
   if (
     !version ||
     !Number.isSafeInteger(version.versionNo) ||
@@ -169,7 +169,10 @@ export async function fetchRustSceneVersions(
   if (beforeVersion != null) params.set('beforeVersion', String(beforeVersion));
   for (const kind of kinds ?? []) params.append('kind', kind.toLowerCase());
 
-  const response = await fetch(`${base('scenes', sceneId)}/versions?${params}`);
+  return fetchRustVersionPage(base('scenes', sceneId), params);
+}
+export async function fetchRustVersionPage(path: string, params: URLSearchParams) {
+  const response = await fetch(path + '/versions?' + params);
   if (!response.ok) throw await failure(response, 'Не удалось загрузить историю версий');
   const data: VersionList | null = await response.json().catch(() => null);
   if (!Array.isArray(data?.items)) throw new Error('Шлюз вернул некорректный список версий Rust');
