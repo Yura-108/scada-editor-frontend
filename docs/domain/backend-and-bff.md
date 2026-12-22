@@ -6,8 +6,8 @@
 
 ## Контракты Rust-бэкенда
 
-Типы, константы и объявления API скриптов версии `1.24.0` находятся в `src/shared/contracts/rust/`.
-Источник — [папка `ts/` в коммите `06587874`](https://github.com/Bidway/scada-backend-rust/tree/06587874b665d6d412d61b718cc5654c5692f551/crates/contracts/ts).
+Типы, константы и объявления API скриптов версии `1.26.0` находятся в `src/shared/contracts/rust/`.
+Источник — [папка `ts/` в коммите `c52d1a26`](https://github.com/Bidway/scada-backend-rust/tree/c52d1a26027e4abcddcc75ee2abd4a3e777e62c2/crates/contracts/ts).
 При обновлении замените папку целиком и сверьтесь с [журналом изменений контрактов](https://github.com/Bidway/scada-backend-rust/tree/main/crates/contracts/docs).
 Файлы генерируются на стороне бэкенда и копируются без форматирования.
 
@@ -73,7 +73,7 @@ POST не принимает basedOnVersion, поэтому между пров�
 конкурентная запись. После успешного POST клиент принимает новую версию restore
 с ожидаемым restoredFrom и обновляет список таблиц без повторной отправки команды.
 
-Для таблиц действуют контракты 2 (§11) и 6 (§4а) версии 1.24.0.
+Для таблиц действуют контракты 2 (§11) и 6 (§4а) версии 1.26.0.
 
 ## Backend & data flow
 
