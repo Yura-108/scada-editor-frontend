@@ -281,8 +281,11 @@ with `direct: true` + `tag: "<path>"` and an empty `code`. `buildBindingIndex` r
 - **It must seed on scheme change** alongside the table cells, or a scheme opened after the
   values already arrived would sit at its default forever — `flush` only reacts to *changed*
   tags.
-- The tag value is taken **as percent 0-100** by the progress bar and merely clamped; there is
-  no min/max scaling. A physical quantity must be normalised on the PLC side.
+- У progressBar границы min и max заданы в единицах тега (по умолчанию 0 и 100).
+  Заполнение и подпись используют один процент, ограниченный диапазоном 0–100.
+  Для массы 76 500 кг при шкале 0–153 000 кг это половина шкалы и 50%.
+  При пустом или нечисловом значении либо max ≤ min заполнение скрыто, вместо процента
+  выводится прочерк. При showPercentage=false остаётся только заданная подпись.
 
 ## Script sandbox (#20 p. 1)
 
