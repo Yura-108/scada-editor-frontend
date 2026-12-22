@@ -10,6 +10,7 @@ import { verifyAutomationAccessibility } from './automation.mjs';
 import { checkContrast } from './contrast.mjs';
 import { TEST_CSP_REPORT_URL, verifyCsp } from './csp.mjs';
 import { mockWorkspace } from './fixtures.mjs';
+import { verifyRustDocument } from './rustDocument.mjs';
 import { verifyIssue30 } from './issue30.mjs';
 
 const require = createRequire(import.meta.url);
@@ -243,6 +244,7 @@ try {
   await verifyIssue30(browser, origin);
   await verifyAutomationAccessibility(browser, origin, inspect);
   await verifyCsp(browser, origin);
+  await verifyRustDocument(browser, freePort, waitForServer);
   console.log('axe: восемь рабочих разделов в светлой и тёмной теме проверены.');
 } finally {
   await browser?.close();

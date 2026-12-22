@@ -47,7 +47,7 @@ export function RustConflictReview({ conflict, load, reviewed, onReview, busy }:
       ) : reviewed ? (
         <>
           <p>
-            Перенесите нужные изменения из версии {reviewed} в ваш JSON выше. Сохранение заменит
+            Перенесите нужные изменения из версии {reviewed} в свой черновик. Сохранение заменит
             документ целиком.
           </p>
           <Textarea

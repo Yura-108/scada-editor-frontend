@@ -15,8 +15,8 @@ import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
 import { Button } from '@/shared/ui/Button';
 import Modal from '@/shared/ui/dialog/Modal';
 import { confirmModal } from '@/shared/ui/dialog/confirmModal';
-import { Field } from '@/shared/ui/field/Field';
-import { Textarea } from '@/shared/ui/field/Textarea';
+import { RustDocumentFields, useRustDocument } from './RustDocumentFields';
+
 import { loadRustSettings, saveRustSettings } from '../../api/rustProjectSettings';
 import { useEditorStore } from '../../model/editorStore';
 import { saveRustSceneDocument } from '../../model/saveRustDraft';
@@ -42,18 +42,18 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
     null,
     2,
   );
-  const [text, setText] = useState(initial);
+  const draft = useRustDocument(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [review, setReview] = useState<{ conflict: SaveConflict; reviewed?: number }>();
   const { conflict, reviewed } = review ?? {};
-  const changed = text !== initial || prefix !== initialPrefix;
+  const changed = draft.dirty || prefix !== initialPrefix;
   async function submit() {
     setError('');
     setPrefixError('');
     let document: unknown;
     try {
-      document = JSON.parse(text);
+      document = JSON.parse(draft.text());
     } catch {
       setError('Исправьте синтаксис JSON.');
       return;
@@ -87,6 +87,7 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
       return;
     setSaving(true);
     try {
+      if (!(await draft.confirmSave())) return;
       await editor.save(document, reviewed);
       close();
     } catch (cause) {
@@ -98,7 +99,9 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
         setReview({ conflict: cause.conflict });
         return;
       }
-      setError(cause instanceof Error ? cause.message : 'Не удалось сохранить документ');
+      setError(
+        cause instanceof Error ? draft.errorLabel(cause.message) : 'Не удалось сохранить документ',
+      );
     } finally {
       setSaving(false);
     }
@@ -168,15 +171,12 @@ function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () =
           error={prefixError}
         />
       )}
-      <Field label={settings ? 'Остальные настройки JSON' : 'Документ JSON'}>
-        <Textarea
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          readOnly={saving}
-          spellCheck={false}
-          className={conflict ? 'h-40 font-mono' : 'h-[50vh] font-mono'}
-        />
-      </Field>
+      <RustDocumentFields
+        draft={draft}
+        label={settings ? 'Остальные настройки JSON' : 'Документ JSON'}
+        readOnly={saving}
+        compact={!!conflict}
+      />
       {conflict && (
         <RustConflictReview
           key={conflict.current_version}

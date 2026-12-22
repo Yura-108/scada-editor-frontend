@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+
+// Для формы настроек нужен Rust-режим серверного layout. Все данные тестовые.
+export async function verifyRustDocument(browser, freePort, waitForServer) {
+  const host = '127.0.0.1';
+  const port = await freePort();
+  const origin = 'http://' + host + ':' + port;
+  const mock = createServer((q, s) => {
+    s.setHeader('content-type', 'application/json');
+    s.end(
+      JSON.stringify(
+        q.url.includes('/auth/me')
+          ? { login: 'engineer', admin: true, templateLibrary: true }
+          : { items: [] },
+      ),
+    );
+  }).listen(0, host);
+  await once(mock, 'listening');
+  const proc = spawn(process.execPath, ['.next/standalone/server.js'], {
+    env: {
+      ...process.env,
+      PORT: String(port),
+      HOSTNAME: host,
+      RUST_GATEWAY_URL: 'http://' + host + ':' + mock.address().port,
+    },
+    stdio: 'inherit',
+    windowsHide: true,
+  });
+
+  try {
+    await waitForServer(origin, proc);
+    const context = await browser.newContext({
+      locale: 'ru-RU',
+      viewport: { width: 1440, height: 900 },
+      colorScheme: 'light',
+    });
+    try {
+      await context.addCookies([
+        { name: 'rust_access_token', value: 'fixture', url: origin },
+        { name: 'rust_access_expires_at', value: String(Date.now() + 3600000), url: origin },
+      ]);
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+
+      await context.addInitScript(() => localStorage.setItem('scada.lastProjectId', '27'));
+      const project = {
+        id: 27,
+        name: 'Насосная станция',
+        createdAt: '2026-01-02T10:00:00Z',
+        access: { projectId: 27, edit: true, operate: true, view: true, level: 5 },
+      };
+      const doc = {
+        v: 1,
+        addressPrefix: 'BR1.P1',
+        internalTags: [
+          {
+            key: 'a',
+            name: 'Расход',
+            valueType: 'int',
+            default: 0,
+            writers: [],
+            storage: { kind: 'computed', formula: 'return 1' },
+          },
+        ],
+      };
+      const writes = [];
+      await context.routeWebSocket('**/*', (ws) => ws.close());
+      await context.route('**/api/**', (route) => {
+        const url = new URL(route.request().url()).pathname.replace(/\/$/, '');
+        if (url.endsWith('/settings')) {
+          if (route.request().method() === 'PUT') {
+            writes.push(route.request().postDataJSON());
+            const fail = (status, code, data) =>
+              route.fulfill({
+                status,
+                json: { status, type: 'urn:scada:problem:' + code, code, ...data },
+              });
+            if (writes.length === 1)
+              return fail(400, 'validation_failed', {
+                errors: [
+                  {
+                    field: 'document.internalTags[0].storage.formula',
+                    message: 'Проверьте формулу',
+                  },
+                ],
+              });
+            if (writes.length === 2)
+              return fail(409, 'version_mismatch', { baseVersion: 7, currentVersion: 8 });
+          }
+          return route.fulfill({
+            json: { document: doc, version: { versionNo: 7 + Math.max(0, writes.length - 1) } },
+          });
+        }
+        const json = url.endsWith('/projects')
+          ? { items: [project] }
+          : url.endsWith('/branches')
+            ? ['BR1.P1', 'BR1.P2']
+            : url.endsWith('/me')
+              ? { login: 'engineer', admin: true, templateLibrary: true }
+              : url.endsWith('/scene')
+                ? { items: [] }
+                : [];
+        return route.fulfill({ json });
+      });
+
+      await page.goto(origin + '/editor');
+      const btn = (name) => page.getByRole('button', { name, exact: true });
+      await btn('Настройки проекта').click();
+      const dialog = page.getByRole('dialog', { name: 'Настройки проекта' }),
+        save = dialog.getByRole('button', { name: 'Сохранить', exact: true }),
+        history = btn('История настроек');
+      const prefix = dialog.getByRole('combobox', { name: 'Префикс адресов' }),
+        json = dialog.getByRole('textbox', { name: 'Остальные настройки JSON' });
+      const original = await json.inputValue();
+      assert.ok(!original.includes('addressPrefix'));
+      assert.ok(await save.isDisabled());
+      assert.ok(await history.isEnabled());
+      const choose = async (name) => {
+        await prefix.click();
+        await page.getByRole('option', { name, exact: true }).click();
+      };
+      await choose('BR1.P2');
+      assert.ok(await save.isEnabled());
+      assert.ok(await history.isDisabled());
+      await json.fill(JSON.stringify(doc));
+      await save.click();
+      await page.getByText('Удалите addressPrefix', { exact: false }).waitFor();
+      assert.equal(writes.length, 0);
+      await json.fill(original);
+      await choose('BR1.P1');
+      assert.ok(await save.isDisabled());
+      await dialog.getByRole('tab', { name: 'Скрипты' }).click();
+      const code = dialog.locator('.cm-content');
+      async function edit(text) {
+        await code.click();
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.insertText(text);
+      }
+      await edit('return (');
+      await dialog
+        .getByText(/Ошибка синтаксиса/)
+        .first()
+        .waitFor();
+      await save.click();
+      await btn('Вернуться к правке').click();
+      assert.equal(writes.length, 0);
+      await edit('return 42');
+      await dialog.getByText('Локальная проверка не нашла замечаний.').waitFor();
+      assert.ok(await history.isDisabled());
+      await choose('BR1.P2');
+      await save.click();
+      await dialog.getByText('Проект · Формула · Расход: Проверьте формулу').waitFor();
+      await save.click();
+      await btn('Сравнить с версией 8').click();
+      await dialog.getByLabel('Документ на сервере').waitFor();
+      await dialog.getByRole('tab', { name: 'JSON' }).click();
+      assert.equal(
+        JSON.parse(await json.inputValue()).internalTags[0].storage.formula,
+        'return 42',
+      );
+      await dialog.getByRole('tab', { name: 'Скрипты' }).click();
+      await code.waitFor();
+
+      await save.click();
+      await btn('Сохранить поверх').click();
+      await dialog.waitFor({ state: 'hidden' });
+      assert.deepEqual(
+        writes.map((w) => w.basedOnVersion),
+        [7, 7, 8],
+      );
+      for (const w of writes) {
+        assert.equal(w.document.addressPrefix, 'BR1.P2');
+        assert.equal(w.document.internalTags[0].storage.formula, 'return 42');
+      }
+      assert.deepEqual(errors, []);
+      console.log(
+        'Rust: префикс, скрипт, проверка и сохранение поверх просмотренной версии проверены.',
+      );
+    } finally {
+      await context.close();
+    }
+  } finally {
+    proc.kill();
+    mock.close();
+  }
+}
