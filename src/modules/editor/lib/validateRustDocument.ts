@@ -1,9 +1,42 @@
-// Проверяем новые ограничения 1.21–1.22 и оставляем полную проверку схемы шлюзу.
+import { rustNameError } from '@/shared/lib/rustNameError';
+// Проверяем ограничения редактора, полную проверку схемы оставляем шлюзу.
 function fields(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }
 function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+function checkName(value: unknown, path: string) {
+  const error = typeof value === 'string' && rustNameError(value);
+  if (error) throw new Error(path + ' — ' + error);
+}
+
+// Обходим только поля модели. JSON-значения тегов и исходный код могут содержать произвольные ключи.
+function checkNames(value: unknown, path: string) {
+  const item = fields(value);
+  for (const key of ['name', 'label', 'param', 'addressPrefix', 'trigger', 'scene'])
+    checkName(item[key], path + '.' + key);
+  for (const key of ['values', 'writes', 'triggers']) {
+    list(item[key]).forEach((name, i) => checkName(name, path + '.' + key + '[' + i + ']'));
+  }
+  for (const key of ['device', 'tag']) {
+    const address = fields(item[key]);
+    checkName(address.absolute, path + '.' + key + '.absolute');
+    checkName(address.relative, path + '.' + key + '.relative');
+  }
+  for (const key of [
+    'params',
+    'properties',
+    'links',
+    'actions',
+    'reactions',
+    'bindings',
+    'frames',
+    'args',
+  ]) {
+    list(item[key]).forEach((child, i) => checkNames(child, path + '.' + key + '[' + i + ']'));
+  }
 }
 
 function checkVariant(value: unknown, path: string) {
@@ -19,6 +52,7 @@ function checkVariant(value: unknown, path: string) {
 function checkTags(tags: unknown, path: string) {
   list(tags).forEach((tag, i) => {
     const prefix = path + '.internalTags[' + i + ']';
+    checkNames(tag, prefix);
     checkVariant(fields(tag).storage, prefix + '.storage');
     list(fields(tag).writers).forEach((writer, j) =>
       checkVariant(writer, prefix + '.writers[' + j + ']'),
@@ -27,7 +61,19 @@ function checkTags(tags: unknown, path: string) {
 }
 
 function checkShape(shape: unknown, path: string) {
-  const src = fields(fields(shape).props).src;
+  checkName(fields(shape).name, path + '.name');
+  const props = fields(fields(shape).props);
+  checkName(props.source, path + '.props.source');
+  list(props.cells).forEach((cell, i) =>
+    checkName(
+      fields(fields(cell).source).property,
+      path + '.props.cells[' + i + '].source.property',
+    ),
+  );
+  list(fields(props.trend).pens).forEach((pen, i) =>
+    checkName(fields(pen).property, path + '.props.trend.pens[' + i + '].property'),
+  );
+  const src = props.src;
   if (src === undefined) return;
   if (typeof src === 'string' && src.length <= 2_000_000) {
     if (/^data:image\/(?:png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(src)) return;
@@ -49,10 +95,18 @@ function checkShape(shape: unknown, path: string) {
 
 function checkComponent(value: unknown, path: string) {
   const c = fields(value);
+  checkNames(c, path);
   checkTags(c.internalTags, path);
-  list(c.gestures).forEach((g, i) =>
-    checkVariant(fields(g).run, path + '.gestures[' + i + '].run'),
-  );
+  list(c.gestures).forEach((g, i) => {
+    const run = fields(g).run;
+    const prefix = path + '.gestures[' + i + '].run';
+    checkVariant(run, prefix);
+    checkNames(run, prefix);
+    if (fields(run).kind === 'openScene')
+      list(fields(run).args).forEach((arg, j) =>
+        checkName(fields(arg).value, prefix + '.args[' + j + '].value'),
+      );
+  });
   list(c.drawing).forEach((s, i) => checkShape(s, path + '.drawing[' + i + ']'));
   list(c.frames).forEach((frame, i) =>
     list(fields(frame).overrides).forEach((s, j) =>
@@ -74,12 +128,14 @@ function checkComponent(value: unknown, path: string) {
           '» совпадает с именем свойства, тега или ссылки родителя.',
       );
     }
+    if (instance) checkNames(instance, prefix + '.instance');
     if (component) checkComponent(component, prefix + '.component');
   });
 }
 
 export function validateRustDocument(document: unknown) {
   const doc = fields(document);
+  checkNames(doc, 'document');
   checkTags(doc.internalTags, 'document');
   list(doc.params).forEach((param, i) =>
     checkVariant(fields(param).target, 'document.params[' + i + '].target'),

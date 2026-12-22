@@ -44,6 +44,7 @@ export interface PromptModalOptions {
   confirmLabel?: string;
   /** Пустая строка запрещена по умолчанию. */
   allowEmpty?: boolean;
+  validate?: (value: string) => string | undefined;
   /** Маскировать пароль и не обрезать пробелы. */
   password?: boolean;
 }

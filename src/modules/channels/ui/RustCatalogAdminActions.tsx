@@ -1,4 +1,5 @@
 'use client';
+import { rustNameError } from '@/shared/lib/rustNameError';
 
 import { useState } from 'react';
 import { Building2, FolderPlus, RefreshCw } from 'lucide-react';
@@ -12,6 +13,7 @@ async function createProject() {
   const site = await promptModal({
     title: 'Выбрать площадку для новой базы',
     label: 'Название существующей площадки',
+    validate: rustNameError,
     confirmLabel: 'Далее',
   });
   if (site?.trim()) OpenCreateProjectModal(site.trim());

@@ -1,4 +1,5 @@
 'use client';
+import { rustNameError } from '@/shared/lib/rustNameError';
 
 import React, { useEffect, useState } from 'react';
 import { FileUp, FolderPlus } from 'lucide-react';
@@ -115,10 +116,14 @@ function ImportCdbxContent() {
   const rust = useSessionUserStore((s) => s.rustBackend);
   // Граница относится ко всему multipart, включая имена и разделители.
   const bytes = (file?.size ?? 0) + (ioFile?.size ?? 0) + (objectsFile?.size ?? 0);
+  const siteError = rust ? rustNameError(site) : undefined;
+  const projectError = rust ? rustNameError(project) : undefined;
   const tooLarge = rust && bytes >= IMPORT_BODY_LIMIT_BYTES;
   const canSubmit =
     Boolean(file) &&
     !tooLarge &&
+    !siteError &&
+    !projectError &&
     !badSegment(site) &&
     !badSegment(project) &&
     !siteTaken &&
@@ -201,7 +206,7 @@ function ImportCdbxContent() {
           )}
         </div>
 
-        <Field label="Площадка">
+        <Field label="Площадка" error={!newSite ? siteError : undefined}>
           <Select
             value={newSite ? NEW_SITE : site}
             onValueChange={(v) => {
@@ -228,7 +233,10 @@ function ImportCdbxContent() {
                 ? 'Будет создана новая площадка. Если площадка уже есть — выберите её в списке выше.'
                 : 'Площадок ещё нет — импорт создаст первую.'
             }
-            error={siteTaken ? 'Такая площадка уже есть — выберите её в списке выше' : undefined}
+            error={
+              siteError ??
+              (siteTaken ? 'Такая площадка уже есть — выберите её в списке выше' : undefined)
+            }
           >
             <Input
               autoFocus
@@ -239,7 +247,7 @@ function ImportCdbxContent() {
           </Field>
         )}
 
-        <Field label="Имя базы каналов">
+        <Field label="Имя базы каналов" error={projectError}>
           <Input
             value={project}
             onChange={(e) => setProject(e.target.value)}

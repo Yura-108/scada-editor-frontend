@@ -1,3 +1,4 @@
+import { rustNameError } from '@/shared/lib/rustNameError';
 import { deleteScene } from '../deleteScene';
 import { revalidateCachedScene } from '../revalidateCachedScene';
 import { toast } from 'sonner';
@@ -108,6 +109,7 @@ async function createScene(set: EditorSet, get: () => EditorState, name?: string
     const sceneName = (
       name ??
       (await promptModal({
+        validate: get().rustProjects ? rustNameError : undefined,
         title: 'Новая схема',
         // «Название», а не «Название схемы»: «схема» уже в заголовке над полем (#10 п. 6).
         label: 'Название',

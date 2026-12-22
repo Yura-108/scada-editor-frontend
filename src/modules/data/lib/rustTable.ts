@@ -1,3 +1,4 @@
+import { rustNameError } from '@/shared/lib/rustNameError';
 import type { DataColumn, DataTableDocument, DataValueType } from '@/shared/contracts/rust';
 import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
 
@@ -51,6 +52,8 @@ function value(text: string, type: DataValueType, field: string) {
   throw new Error(`${field} — требуется ${type} в формате JSON`);
 }
 export function toDocument(draft: Draft): DataTableDocument {
+  if (rustNameError(draft.title))
+    throw new Error('Заголовок таблицы — уберите управляющие и невидимые символы');
   if (!namePattern.test(draft.name))
     throw new Error(
       'Имя таблицы должно начинаться с латинской буквы или _. Далее допустимы также цифры.',
@@ -68,6 +71,8 @@ export function toDocument(draft: Draft): DataTableDocument {
       throw new Error(
         `Колонка ${index + 1} — проверьте имя и тип. Имена должны быть уникальными, key зарезервировано.`,
       );
+    if (rustNameError(c.title ?? ''))
+      throw new Error(`Заголовок колонки ${index + 1} — уберите управляющие и невидимые символы`);
     names.add(c.name);
     return {
       ...c,
@@ -78,6 +83,8 @@ export function toDocument(draft: Draft): DataTableDocument {
   const keys = new Set<string>();
   const rows = draft.rows.map(({ key, cells }, index) => {
     const label = `Строка ${index + 1}`;
+    if (rustNameError(key))
+      throw new Error(label + ' — уберите управляющие и невидимые символы из ключа');
     if (!key || Array.from(key).length > 200 || keys.has(key))
       throw new Error(label + ' — нужен уникальный ключ длиной от 1 до 200 символов');
     keys.add(key);

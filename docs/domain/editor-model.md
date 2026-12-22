@@ -45,6 +45,10 @@ over the canvas must carry the attribute too.
 - Each element has `states` (`ComponentState[]`, e.g. "Нормальное"/"Авария"). State changes propagate across a component's subtree **by state name**. `currentComponentStateByElementKey` tracks the active state per element.
 - Canvas rendering is **Konva** (`react-konva`). `src/modules/editor/ui/canvas/Canvas.tsx` is a thin orchestrator (Stage + layers in `layers/`, click and menu logic in `hooks/`, monitor clicks in `hooks/useMonitorClicks.ts`); the actual rendering lives in `src/core/canvas/` (shared with the monitor) — `shapes/ShapeElement.tsx` (leaf shapes) and `GroupNode` in `shapes/CanvasNode.tsx` (recursive group/component, renders `[...composition, ...children]`), wired via an `EditorRenderContext` object (`core/canvas/types.ts`). Shapes read the scene through `useSceneView` (`core/scene/sceneView.ts`, the editor store binds itself), never `useEditorStore` directly. Stage interaction/pan/zoom/marquee is `src/modules/editor/ui/canvas/hooks/useStageInteractions.ts`; pure geometry helpers are in `src/core/scene/`.
 
+При сохранении схем, шаблонов и настроек Rust невидимый символ в имени вызывает ошибку
+с путём к полю, например `document.root.children[0].component.name`. Содержимое скриптов
+и произвольные JSON-значения тегов не проверяются как имена.
+
 В документах Rust имя фигуры используется в списке слоёв. Надпись на холсте задаётся через `props.text`.
 В черновике Rust и при просмотре сохранённой версии Java холст блокирует вставку из палитры по клику и перетаскиванием.
 

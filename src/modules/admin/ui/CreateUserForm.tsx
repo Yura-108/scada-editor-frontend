@@ -1,4 +1,5 @@
 'use client';
+import { rustNameError } from '@/shared/lib/rustNameError';
 
 import React, { useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -31,7 +32,7 @@ export function CreateUserForm({
   const loginProblem =
     length < LOGIN_MIN || length > LOGIN_MAX
       ? `Логин — от ${LOGIN_MIN} до ${LOGIN_MAX} символов`
-      : rust && (login !== trimmed || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(login))
+      : rust && (login !== trimmed || rustNameError(login))
         ? 'Уберите невидимые символы и пробелы по краям логина'
         : null;
   const pwdProblem = passwordProblem(password, rust);

@@ -1,3 +1,4 @@
+import { rustNameError } from '@/shared/lib/rustNameError';
 import { useModalStore } from '@/shared/ui/dialog/modalStore';
 import { toast } from 'sonner';
 import { useSessionUserStore } from '@/core/access';
@@ -37,8 +38,10 @@ export function CreateDeviceContent({ onLoadAction, templateList, nodeKey }: Pro
   const [selectedValue, setSelectedValue] = useState<string>(String(templateList[0].key));
   const [inputValue, setInputValue] = useState<string>('');
 
+  const rust = useSessionUserStore((s) => s.rustBackend);
+  const error = rust ? rustNameError(inputValue) : undefined;
   const handleConfirm = () => {
-    if (!inputValue.trim()) return;
+    if (error || !inputValue.trim()) return;
 
     const newDevice = {
       type: Number(selectedValue),
@@ -70,7 +73,7 @@ export function CreateDeviceContent({ onLoadAction, templateList, nodeKey }: Pro
             }))}
           />
         </Field>
-        <Field label="Имя узла">
+        <Field label="Имя узла" error={error}>
           <Input
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
@@ -82,7 +85,7 @@ export function CreateDeviceContent({ onLoadAction, templateList, nodeKey }: Pro
       {/* Кнопки */}
       <DialogFooter>
         <Button onClick={closeModal}>Отмена</Button>
-        <Button variant="primary" onClick={handleConfirm} disabled={!inputValue.trim()}>
+        <Button variant="primary" onClick={handleConfirm} disabled={!!error || !inputValue.trim()}>
           Добавить
         </Button>
       </DialogFooter>

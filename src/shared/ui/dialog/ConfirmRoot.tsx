@@ -133,7 +133,8 @@ function PromptDialog({ entry, depth }: DialogProps<'prompt'>) {
 
   const [value, setValue] = useState(defaultValue);
 
-  const canSubmit = allowEmpty || value.trim().length > 0;
+  const error = entry.options.validate?.(value);
+  const canSubmit = !error && (allowEmpty || value.trim().length > 0);
   const submit = () => {
     if (canSubmit) settle(password ? value : value.trim());
   };
@@ -148,7 +149,7 @@ function PromptDialog({ entry, depth }: DialogProps<'prompt'>) {
     >
       <DialogHeader separated={false} title={title} description={description} />
       <DialogBody>
-        <Field label={label}>
+        <Field label={label} error={error}>
           {/* Подставленное значение выделено: набор заменяет его, а не дописывается в конец.
               Иначе «Создать компонент» с подставленным «Group (7)» давало имя
               «Group (7)Проверка компонента» (#21 п. 5). */}

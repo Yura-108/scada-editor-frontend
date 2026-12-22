@@ -1,4 +1,5 @@
 'use client';
+import { rustNameError } from '@/shared/lib/rustNameError';
 
 import React from 'react';
 import { useRustLibraryAccess } from '../project/useRustLibraryAccess';
@@ -39,6 +40,7 @@ export function ProjectRowActions({
     onClose();
     const name = (
       await promptModal({
+        validate: rustProjects ? rustNameError : undefined,
         title: 'Переименовать проект',
         label: 'Название проекта',
         defaultValue: project.name,

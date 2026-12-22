@@ -1,3 +1,5 @@
+import { useSessionUserStore } from '@/core/access';
+import { rustNameError } from '@/shared/lib/rustNameError';
 import { promptModal } from '@/shared/ui/dialog/confirmModal';
 import { addDevice } from '../../model/deviceActions';
 
@@ -13,6 +15,7 @@ async function createNamedNode(
     title,
     description,
     label: 'Название',
+    validate: useSessionUserStore.getState().rustBackend ? rustNameError : undefined,
     placeholder,
     confirmLabel: 'Создать',
   });

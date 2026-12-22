@@ -1,4 +1,5 @@
 'use client';
+import { rustNameError } from '@/shared/lib/rustNameError';
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -62,6 +63,7 @@ export function ProjectPicker({
   const create = async () => {
     const name = (
       await promptModal({
+        validate: useSessionUserStore.getState().rustBackend ? rustNameError : undefined,
         title: 'Новый проект',
         label: 'Название проекта',
         placeholder: 'Например: Цех розлива',
