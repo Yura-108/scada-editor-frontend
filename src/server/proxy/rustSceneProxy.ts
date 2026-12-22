@@ -1,3 +1,4 @@
+import { fetchProjectTable } from './rustTableProxy';
 import { NextResponse, type NextRequest } from 'next/server';
 import { rustMutationAllowed } from '@/server/auth/rustAuthRoutes';
 import { RUST_ROUTE_UNAVAILABLE } from '@/shared/api/rustRouteStatus';
@@ -47,7 +48,8 @@ export async function proxyRustSceneHistory(
   operation?: 'at' | 'restore',
 ) {
   const settings = params.docType === 'settings';
-  if (!settings && params.docType !== 'scenes') {
+  const table = params.docType === 'data-tables';
+  if (!table && !settings && params.docType !== 'scenes') {
     return NextResponse.json(
       { code: RUST_ROUTE_UNAVAILABLE, message: 'Этот раздел ещё не подключён к Rust gateway' },
       { status: 501 },
@@ -60,6 +62,12 @@ export async function proxyRustSceneHistory(
   if (projectId === null || projectId < 1) return badPath('Не указан корректный id проекта');
 
   const proxy = async ({ suffix, method = 'GET' }: { suffix: string; method?: 'GET' | 'POST' }) => {
+    if (table) {
+      const session = await requestWithRustSession(request, (token) =>
+        fetchProjectTable(projectId, documentId, suffix, token, method),
+      );
+      return rustSessionResponse(request, session);
+    }
     if (!settings) return proxyRustScene(request, projectId, documentId, { suffix, method });
     const result = await requestWithRustSession(request, (token) =>
       fetchRust(`/editor/projects/${projectId}/settings${suffix}`, {

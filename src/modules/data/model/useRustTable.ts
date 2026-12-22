@@ -1,3 +1,4 @@
+import type { restoreTable } from '../api/rustTableHistory';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -125,5 +126,11 @@ export function useRustTable(projectId: number | undefined, edit: boolean) {
       setError('');
     }
   }
-  return { editor, list, error, busy, change, discard, save, open, remove, refresh };
+  function restored(result: Awaited<ReturnType<typeof restoreTable>>) {
+    setEditor(result);
+    setError('');
+    void list.refetch();
+    toast.success('Таблица восстановлена. Создана версия №' + result.version);
+  }
+  return { restored, editor, list, error, busy, change, discard, save, open, remove, refresh };
 }

@@ -25,16 +25,8 @@ export function tableRoute(single: boolean) {
       const headers = { Authorization: `Bearer ${token}` };
       const path = `/editor/projects/${projectId}/data-tables` as const;
       if (!single) return fetchRust(path, { headers, method, body });
-      // В шлюзе ID таблицы глобальный. Не допускаем действия над таблицей другого проекта.
-      const list = await fetchRust(path, { headers });
-      if (!list.ok) return list;
-      const data: DataTableList | null = await list.json().catch(() => null);
-      if (!Array.isArray(data?.items))
-        return Response.json({ message: 'Неверный список таблиц' }, { status: 502 });
-      if (!data.items.some((item) => item?.id === Number(tableId)))
-        return Response.json({ message: 'В проекте нет этой таблицы' }, { status: 404 });
       const query = method === 'DELETE' ? `?basedOnVersion=${version[0]}` : '';
-      return fetchRust(`/editor/data-tables/${tableId}${query}`, { headers, method, body });
+      return fetchProjectTable(Number(projectId), Number(tableId), query, token, method, body);
     });
     const response = rustSessionResponse(req, session);
     if (method === 'POST' && response.status === 201) {
@@ -45,4 +37,25 @@ export function tableRoute(single: boolean) {
     }
     return response;
   };
+}
+
+export async function fetchProjectTable(
+  projectId: number,
+  tableId: number,
+  suffix: string,
+  token: string,
+  method: string,
+  body?: string,
+) {
+  const headers = { Authorization: 'Bearer ' + token };
+  // В шлюзе ID таблицы глобальный. Не допускаем действия над таблицей другого проекта.
+  const list = await fetchRust(`/editor/projects/${projectId}/data-tables`, { headers });
+  if (!list.ok) return list;
+  const data: DataTableList | null = await list.json().catch(() => null);
+  if (!Array.isArray(data?.items))
+    return Response.json({ message: 'Неверный список таблиц' }, { status: 502 });
+  if (!data.items.some((item) => item?.id === tableId))
+    return Response.json({ message: 'В проекте нет этой таблицы' }, { status: 404 });
+
+  return fetchRust(`/editor/data-tables/${tableId}${suffix}`, { headers, method, body });
 }

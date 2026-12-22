@@ -24,3 +24,4 @@ export * from './types/recipe.types';
 export * from './ui/VersionHistoryList';
 
 export { VersionChangeSummary } from './ui/VersionChangeSummary';
+export { RustHistoryDialog } from './ui/RustHistoryDialog';

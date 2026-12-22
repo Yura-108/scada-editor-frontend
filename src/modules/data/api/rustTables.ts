@@ -7,7 +7,7 @@ import type {
 } from '@/shared/contracts/rust';
 import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
 const base = (project: number) => `/api/editor/rust/data/${project}`;
-async function request(path: string, method = 'GET', body?: unknown) {
+export async function tableRequest(path: string, method = 'GET', body?: unknown) {
   const response = await fetch(path, {
     method,
     ...(body !== undefined && {
@@ -16,6 +16,8 @@ async function request(path: string, method = 'GET', body?: unknown) {
     }),
   });
   if (!response.ok) {
+    if (response.status === 404 && path.includes('/at?'))
+      throw new Error('На этот момент версия таблицы недоступна.');
     const problem: ProblemDetails | null = await response.json().catch(() => null);
     if (problem?.code === 'validation_failed' && Array.isArray(problem.errors))
       throw new Error(problem.errors.map((e) => [e.field, e.message].join(' — ')).join('\n'));
@@ -30,7 +32,7 @@ async function request(path: string, method = 'GET', body?: unknown) {
   return response;
 }
 export async function listTables(project: number) {
-  const list: DataTableList = await (await request(base(project))).json();
+  const list: DataTableList = await (await tableRequest(base(project))).json();
   if (
     !Array.isArray(list?.items) ||
     list.items.some((i) => !Number.isSafeInteger(i?.id) || i.id < 1 || typeof i.name !== 'string')
@@ -38,7 +40,7 @@ export async function listTables(project: number) {
     throw new Error('Неверный список таблиц');
   return list.items;
 }
-async function content(response: Response) {
+export async function tableContent(response: Response) {
   const result: VersionContent<DataTableDocument> = await response.json();
   const doc = result?.document;
   if (
@@ -53,7 +55,7 @@ async function content(response: Response) {
   return result;
 }
 export async function readTable(project: number, id: number) {
-  return content(await request(`${base(project)}/${id}`));
+  return tableContent(await tableRequest(`${base(project)}/${id}`));
 }
 export async function saveTable(
   project: number,
@@ -68,13 +70,13 @@ export async function saveTable(
   };
   const res =
     id === null
-      ? await request(base(project), 'POST', document)
-      : await request(`${base(project)}/${id}`, 'PUT', body);
+      ? await tableRequest(base(project), 'POST', document)
+      : await tableRequest(`${base(project)}/${id}`, 'PUT', body);
   const savedId = id ?? Number(res.headers.get('Location')?.split('/').pop());
   if (!Number.isSafeInteger(savedId) || savedId < 1)
     throw new Error('Не получен номер созданной таблицы. Обновите список перед повтором.');
-  return { id: savedId, ...(await content(res)) };
+  return { id: savedId, ...(await tableContent(res)) };
 }
 export async function deleteTable(project: number, id: number, version: number) {
-  await request(`${base(project)}/${id}?basedOnVersion=${version}`, 'DELETE');
+  await tableRequest(`${base(project)}/${id}?basedOnVersion=${version}`, 'DELETE');
 }

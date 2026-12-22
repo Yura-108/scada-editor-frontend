@@ -64,6 +64,15 @@ GET и POST /api/editor/rust/data/{projectId} работают с /api/v1/editor
 таблицы проекту и обращается к /api/v1/editor/data-tables/{tableId} с Rust-сессией.
 POST принимает сам документ и возвращает Location в адресах BFF. PUT передаёт SaveRequest
 с saveKind manual. DELETE требует basedOnVersion в строке запроса. При конфликте повторной записи нет.
+История доступна по /api/editor/history/data-tables/{tableId} с обязательным project_id.
+BFF проверяет принадлежность таблицы проекту и передаёт запрос к документу с суффиксом
+/versions, /versions/{versionNo}, /at или /versions/{versionNo}/restore. Список листается
+через beforeVersion. Для запроса на дату клиент переводит местное время в UTC.
+Перед восстановлением клиент повторно читает текущую версию и проверяет право правки.
+POST не принимает basedOnVersion, поэтому между проверкой и восстановлением возможна
+конкурентная запись. После успешного POST клиент принимает новую версию restore
+с ожидаемым restoredFrom и обновляет список таблиц без повторной отправки команды.
+
 Для таблиц действуют контракты 2 (§11) и 6 (§4а) версии 1.24.0.
 
 ## Backend & data flow
