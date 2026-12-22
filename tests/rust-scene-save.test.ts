@@ -214,7 +214,12 @@ describe('сохранение через BFF', () => {
   it('не передаёт неизвестный проект, запрос другого origin и слишком большое тело', async () => {
     const fetchGateway = mockGateway();
     expect((await save({ Origin: 'https://elsewhere.test' })).status).toBe(403);
-    expect((await save({ 'Content-Length': '16777217' })).status).toBe(413);
+    const tooLarge = await save({ 'Content-Length': '16777217' });
+    expect(tooLarge.status).toBe(413);
+    expect(await tooLarge.json()).toMatchObject({
+      code: 'payload_too_large',
+      limitBytes: 16777216,
+    });
     expect(fetchGateway).not.toHaveBeenCalled();
     fetchGateway.mockResolvedValueOnce(Response.json({ items: [] }));
     expect((await save()).status).toBe(404);

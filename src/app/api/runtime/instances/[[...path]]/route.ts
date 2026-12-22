@@ -1,3 +1,4 @@
+import { rustPayloadTooLarge } from '@/server/proxy/rustPayload';
 import { NextRequest, NextResponse } from 'next/server';
 import { rustGatewayEnabled, fetchRust } from '@/server/proxy/rustGateway';
 import { rustMutationAllowed } from '@/server/auth/rustAuthRoutes';
@@ -31,13 +32,13 @@ async function handler(request: NextRequest, { params }: { params: Promise<{ pat
     )
       return fail(415, 'Ожидается JSON');
     if (Number(request.headers.get('Content-Length')) > REQUEST_BODY_LIMIT_BYTES)
-      return fail(413, 'Слишком большой запрос');
+      return rustPayloadTooLarge(REQUEST_BODY_LIMIT_BYTES);
     const data: unknown = await request.json().catch(() => null);
     if (!data || typeof data !== 'object' || Array.isArray(data))
       return fail(400, 'Ожидается объект JSON');
     body = JSON.stringify(data);
     if (new TextEncoder().encode(body).length > REQUEST_BODY_LIMIT_BYTES)
-      return fail(413, 'Слишком большой запрос');
+      return rustPayloadTooLarge(REQUEST_BODY_LIMIT_BYTES);
   }
   const suffix = path.length ? '/' + path.join('/') : '';
   const session = await requestWithRustSession(request, (token) =>

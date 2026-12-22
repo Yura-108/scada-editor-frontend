@@ -86,12 +86,25 @@ function rustErrorText(problem: Record<string, unknown> & { code: string }): str
       }
       return typeof detail === 'string' && detail ? detail : 'Некорректный запрос';
     }
+    case 'payload_too_large': {
+      const bytes = problem.limitBytes;
+      if (typeof bytes !== 'number' || !Number.isSafeInteger(bytes) || bytes <= 0)
+        return 'Запрос слишком большой. Уменьшите размер данных.';
+      const mib = bytes / (1024 * 1024);
+      const limit = Number.isInteger(mib) ? `${mib} МиБ` : `${bytes} байт`;
+      return `Запрос слишком большой. Допустимый размер — до ${limit}.`;
+    }
     case 'service_unavailable':
+      if (reason === 'dependency_unavailable') {
+        const seconds = problem.retryAfterSeconds;
+        return typeof seconds === 'number' && Number.isSafeInteger(seconds) && seconds >= 0
+          ? `Сервис временно недоступен. Повторите запрос через ${seconds} с.`
+          : 'Сервис временно недоступен. Повторите запрос позже.';
+      }
       return reason === 'access_not_ready'
         ? 'Сервер запускается, повторите через несколько секунд'
         : 'Сервис временно недоступен, повторите позже';
     case 'not_found':
-    case 'payload_too_large':
     case 'unsupported_media_type':
     case 'rate_limited':
     case 'version_mismatch':

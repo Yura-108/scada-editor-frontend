@@ -1,3 +1,4 @@
+import { errorTextFromJson } from '@/core/access';
 import type {
   RawRestoreResponse,
   RestoreSceneResponse,
@@ -27,6 +28,8 @@ const failure = async (res: Response, fallback: string): Promise<Error> => {
   const text = await res.text().catch(() => '');
   try {
     const parsed = JSON.parse(text);
+    if (res.status === 413 || res.status === 503)
+      return new Error(errorTextFromJson(res.status, parsed, fallback));
     if (typeof parsed?.message === 'string' && parsed.message) return new Error(parsed.message);
     if (typeof parsed?.detail === 'string' && parsed.detail) return new Error(parsed.detail);
   } catch {

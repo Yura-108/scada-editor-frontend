@@ -1,14 +1,12 @@
+import { rustPayloadTooLarge } from '@/server/proxy/rustPayload';
+import { IMPORT_BODY_LIMIT_BYTES } from '@/shared/contracts/rust/constants';
 import { NextResponse, type NextRequest } from 'next/server';
 import { badPath, parsePathSegment } from './editorHistoryProxy';
 import { proxyRustChannel, rustChannelWriteDenied } from './rustChannelProxy';
 
-const MAX_IMPORT_BYTES = 32 * 1024 * 1024;
-
-const importTooLarge = () =>
-  NextResponse.json({ message: 'Размер запроса импорта превышает 32 МиБ' }, { status: 413 });
-
 async function readImportBody(request: NextRequest): Promise<ArrayBuffer | NextResponse> {
-  if (Number(request.headers.get('Content-Length')) > MAX_IMPORT_BYTES) return importTooLarge();
+  if (Number(request.headers.get('Content-Length')) > IMPORT_BODY_LIMIT_BYTES)
+    return rustPayloadTooLarge(IMPORT_BODY_LIMIT_BYTES);
   if (!request.body) return badPath('Не передан файл импорта');
 
   const reader = request.body.getReader();
@@ -19,9 +17,9 @@ async function readImportBody(request: NextRequest): Promise<ArrayBuffer | NextR
       const { done, value } = await reader.read();
       if (done) break;
       length += value.byteLength;
-      if (length > MAX_IMPORT_BYTES) {
+      if (length > IMPORT_BODY_LIMIT_BYTES) {
         await reader.cancel();
-        return importTooLarge();
+        return rustPayloadTooLarge(IMPORT_BODY_LIMIT_BYTES);
       }
       chunks.push(value);
     }

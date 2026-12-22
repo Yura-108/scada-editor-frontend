@@ -1,3 +1,4 @@
+import { rustPayloadTooLarge } from '@/server/proxy/rustPayload';
 import { DOCUMENT_BODY_LIMIT_BYTES } from '@/shared/contracts/rust/constants';
 
 export async function readRustSaveBody(request: Request): Promise<string | Response> {
@@ -5,8 +6,8 @@ export async function readRustSaveBody(request: Request): Promise<string | Respo
   if (type !== 'application/json') {
     return Response.json({ message: 'Сохранение принимает документ JSON' }, { status: 415 });
   }
-  const tooLarge = () => Response.json({ message: 'Документ превышает 16 МиБ' }, { status: 413 });
-  if (Number(request.headers.get('Content-Length')) > DOCUMENT_BODY_LIMIT_BYTES) return tooLarge();
+  if (Number(request.headers.get('Content-Length')) > DOCUMENT_BODY_LIMIT_BYTES)
+    return rustPayloadTooLarge(DOCUMENT_BODY_LIMIT_BYTES);
   if (!request.body) return Response.json({ message: 'Документ не передан' }, { status: 400 });
 
   const reader = request.body.getReader();
@@ -20,7 +21,7 @@ export async function readRustSaveBody(request: Request): Promise<string | Respo
       size += value.byteLength;
       if (size > DOCUMENT_BODY_LIMIT_BYTES) {
         await reader.cancel();
-        return tooLarge();
+        return rustPayloadTooLarge(DOCUMENT_BODY_LIMIT_BYTES);
       }
       chunks.push(decoder.decode(value, { stream: true }));
     }

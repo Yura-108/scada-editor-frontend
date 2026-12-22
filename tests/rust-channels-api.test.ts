@@ -324,6 +324,10 @@ describe('Импорт, экспорт и служебные операции', 
       ctx(),
     );
     expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({
+      code: 'payload_too_large',
+      limitBytes: 33554432,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

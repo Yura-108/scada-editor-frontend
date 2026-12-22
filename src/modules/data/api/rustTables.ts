@@ -1,3 +1,4 @@
+import { errorTextFromJson } from '@/core/access';
 import type {
   DataTableDocument,
   DataTableList,
@@ -24,6 +25,8 @@ export async function tableRequest(path: string, method = 'GET', body?: unknown)
     if (problem?.code === 'version_mismatch')
       throw new Error('Таблица уже изменена. Скопируйте свои правки перед обновлением.');
     if (problem?.code === 'conflict') throw new Error('Имя таблицы уже занято.');
+    if (response.status === 413 || response.status === 503)
+      throw new Error(errorTextFromJson(response.status, problem));
     if (response.status === 403) throw new Error('Недостаточно прав для работы с таблицей.');
     throw new Error(
       problem?.detail || problem?.title || `Ошибка запроса таблицы (${response.status})`,
