@@ -14,6 +14,7 @@ import {
   deleteParamRequest,
   DeviceCascadeRequired,
   errorMessage,
+  ParamValidationError,
   patchParamsRequest,
 } from '../api/devicesApi';
 import { useDeviceTreeStore } from './deviceTreeStore';
@@ -151,9 +152,9 @@ export const addParam = async (param: { id: number; value: string; parentKey: st
   try {
     newParam = await createParamRequest(param);
   } catch (err) {
-    console.error('Ошибка при добавлении параметра:', err);
-    toast.error(errorMessage(err, 'Не удалось добавить параметр'));
-    return;
+    return err instanceof ParamValidationError
+      ? err.fields.get('value')
+      : errorMessage(err, 'Не удалось добавить параметр');
   }
 
   tree.setState((state) => ({
@@ -278,7 +279,8 @@ export const handleContextParamAction = async (action: ParamAction, paramKey: st
         parentKey: useDeviceSelection.getState().selectedDevice ?? '',
       };
 
-      await addParam(newParam);
+      const error = await addParam(newParam);
+      if (error) toast.error(error);
     }
   }
   if (action === 'edit') {

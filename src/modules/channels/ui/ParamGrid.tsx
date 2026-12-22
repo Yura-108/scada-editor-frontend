@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { Field } from '@/shared/ui/field/Field';
 import { toast } from 'sonner';
 import { confirmModal } from '@/shared/ui/dialog/confirmModal';
 import { isParamChecked, paramChoices, removeParam, resolveParamWidget } from '@/core/devices';
@@ -59,15 +60,16 @@ export function ParamGrid({
             hasChanged={hasChanged}
             onRemove={readOnly ? undefined : handleRemoveParam}
           >
-            <ParamValueField
-              widget={widget}
-              name={param.name}
-              value={value}
-              checked={checked}
-              choices={widget === 'input' ? paramChoices(param.name, value) : null}
-              error={errors.get(keyStr)}
-              onChange={(next) => handleChange(keyStr, next)}
-            />
+            <Field label={param.name} error={errors.get(keyStr)}>
+              <ParamValueField
+                widget={widget}
+                name={param.name}
+                value={value}
+                checked={checked}
+                choices={widget === 'input' ? paramChoices(param.name, value) : null}
+                onChange={(next) => handleChange(keyStr, next)}
+              />
+            </Field>
           </ParamWrapper>
         );
       })}

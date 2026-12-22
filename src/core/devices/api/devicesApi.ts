@@ -155,8 +155,53 @@ export const createParamRequest = async (param: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(param),
   });
+  if (!res.ok)
+    throw paramFailure(
+      await res.json().catch(() => null),
+      res.status,
+      'Не удалось добавить параметр',
+    );
   return parseOk<NodeParamType>(res, 'Не удалось добавить параметр');
 };
+
+export class ParamValidationError extends Error {
+  constructor(
+    message: string,
+    readonly fields: Map<string, string>,
+  ) {
+    super(message);
+  }
+}
+
+/** Индекс Rust относится к порядку отправки, который может отличаться от сетки. */
+function paramFailure(
+  body: unknown,
+  status: number,
+  fallback: string,
+  changes?: { key: string }[],
+) {
+  const message = errorTextFromJson(status, body, fallback);
+  const problem = rustProblemOf(body);
+  const fields = new Map<string, string>();
+  if (status === 400 && problem?.code === 'validation_failed' && Array.isArray(problem.errors)) {
+    for (const item of problem.errors) {
+      if (
+        typeof item?.field !== 'string' ||
+        typeof item.message !== 'string' ||
+        !item.message.trim()
+      )
+        continue;
+      const match = /^items\[(\d+)\]\.value$/.exec(item.field);
+      const key = changes
+        ? match && changes[Number(match[1])]?.key
+        : item.field === 'value'
+          ? 'value'
+          : null;
+      if (key && !fields.has(key)) fields.set(key, item.message);
+    }
+  }
+  return fields.size ? new ParamValidationError(message, fields) : new Error(message);
+}
 
 /** Сохраняет значения параметров; ответ — `{value: [{key, value}, …]}`. */
 export const patchParamsRequest = async (changes: { key: string; value: string }[]) => {
@@ -168,7 +213,7 @@ export const patchParamsRequest = async (changes: { key: string; value: string }
 
   if (!res.ok) {
     const error = await res.json().catch(() => ({}));
-    throw new Error(errorTextFromJson(res.status, error, 'Ошибка сохранения параметров'));
+    throw paramFailure(error, res.status, 'Ошибка сохранения параметров', changes);
   }
 
   return res.json(); // ожидаем { value: [ { key, value }, ... ] }

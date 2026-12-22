@@ -1,9 +1,9 @@
-import {clsx} from "clsx";
-import React, {ReactNode} from "react";
-import {DeviceParamsType} from "@/core/devices";
-import {X} from "lucide-react";
-import {IconButton} from "@/shared/ui/IconButton";
-import {resolveParamWidget} from "@/core/devices";
+import { clsx } from 'clsx';
+import React, { ReactNode } from 'react';
+import { DeviceParamsType } from '@/core/devices';
+import { X } from 'lucide-react';
+import { IconButton } from '@/shared/ui/IconButton';
+import { resolveParamWidget } from '@/core/devices';
 
 interface IParamWrapper {
   param: DeviceParamsType;
@@ -12,7 +12,7 @@ interface IParamWrapper {
   onRemove?: (key: string) => void;
 }
 
-const ParamWrapper: React.FC<IParamWrapper> = ({param, hasChanged, children, onRemove}) => {
+const ParamWrapper: React.FC<IParamWrapper> = ({ param, hasChanged, children, onRemove }) => {
   return (
     <div
       className={clsx(
@@ -20,15 +20,12 @@ const ParamWrapper: React.FC<IParamWrapper> = ({param, hasChanged, children, onR
         hasChanged
           ? 'border-param ring-4 ring-param/20'
           : 'border-input hover:border-muted-foreground/50',
-        resolveParamWidget(param.type) === 'textarea'
-          ? 'col-span-2'
-          : 'col-span-1'
+        resolveParamWidget(param.type) === 'textarea' ? 'col-span-2' : 'col-span-1',
       )}
     >
       {/* Метка изменения */}
       {hasChanged && (
-        <div
-          className="absolute -top-3 -right-3 bg-param text-primary-foreground text-xs font-bold px-3 py-1 rounded-full shadow-lg">
+        <div className="absolute -top-3 -right-3 bg-param text-primary-foreground text-xs font-bold px-3 py-1 rounded-full shadow-lg">
           Изменено
         </div>
       )}
@@ -45,13 +42,9 @@ const ParamWrapper: React.FC<IParamWrapper> = ({param, hasChanged, children, onR
         />
       )}
 
-      <label className="block text-sm font-semibold text-foreground mb-3">
-        {param.name}
-      </label>
-
       {children}
     </div>
-  )
-}
+  );
+};
 
 export default ParamWrapper;

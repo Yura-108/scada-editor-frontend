@@ -29,3 +29,6 @@ export * from './types/channelsTypes';
 export * from './types/contextMenu.type';
 export * from './types/nodeTypes';
 export { OpenCreateSiteModal, OpenCreateProjectModal } from './ui/modals/OpenCreateContainerModal';
+
+export { ParamValidationError } from './api/devicesApi';
+export { paramErrors } from './lib/paramErrors';

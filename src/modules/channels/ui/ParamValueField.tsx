@@ -1,15 +1,22 @@
 import React from 'react';
-import {Checkbox} from '@/shared/ui/field/Checkbox';
-import {Input} from '@/shared/ui/field/Input';
-import {Select} from '@/shared/ui/field/Select';
-import {Textarea} from '@/shared/ui/field/Textarea';
-import type {ParamChoice, resolveParamWidget} from '@/core/devices';
+import { Checkbox } from '@/shared/ui/field/Checkbox';
+import { Input } from '@/shared/ui/field/Input';
+import { Select } from '@/shared/ui/field/Select';
+import { Textarea } from '@/shared/ui/field/Textarea';
+import type { ParamChoice, resolveParamWidget } from '@/core/devices';
 
 /**
  * Значение параметра узла базы каналов — тем полем, которое задаёт тип параметра:
  * строка, многострочный текст или флажок («true»/«false»).
  */
-export function ParamValueField({widget, name, value, checked, choices, error, onChange}: {
+export function ParamValueField({
+  widget,
+  name,
+  value,
+  checked,
+  choices,
+  onChange,
+}: {
   widget: ReturnType<typeof resolveParamWidget>;
   /** Имя параметра — подпись флажка для скринридера: на экране она уже в заголовке карточки. */
   name: string;
@@ -19,20 +26,27 @@ export function ParamValueField({widget, name, value, checked, choices, error, o
    * Значение-код со списком расшифровок («Протокол», «Тип опроса», «Тип данных») — выпадающий
    * список вместо поля, куда можно было вписать что угодно (#16 п. 7).
    */
-  choices?: {options: ParamChoice[]; value: string} | null;
-  /** Ошибка значения («Должно быть число») — поле подсвечено, текст под ним. */
-  error?: string | null;
+  choices?: { options: ParamChoice[]; value: string } | null;
   onChange: (value: string) => void;
 }) {
   if (widget === 'input' && choices) {
-    return <Select value={choices.value} onValueChange={onChange} options={choices.options} placeholder="Не задано" aria-label={name} />;
+    return (
+      <Select
+        value={choices.value}
+        onValueChange={onChange}
+        options={choices.options}
+        placeholder="Не задано"
+        aria-label={name}
+      />
+    );
   }
   if (widget === 'input') {
     return (
-      <div className="space-y-1.5">
-        <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Введите значение..." aria-invalid={error ? true : undefined} />
-        {error && <p className="text-xs text-destructive">{error}</p>}
-      </div>
+      <Input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Введите значение..."
+      />
     );
   }
   if (widget === 'textarea') {

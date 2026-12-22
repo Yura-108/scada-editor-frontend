@@ -54,7 +54,7 @@ const DeviceParams = () => {
     handleChange,
     handleSave,
     discardChanges,
-  } = useParamDraft(selectedDevice);
+  } = useParamDraft(selectedDevice, rustBackend);
   const currentDevice = nodes.find((node) => node.key === selectedDevice);
   const { toggleEditing, confirmDiscard } = useParamDraftGuard({
     selectedDevice,
@@ -122,7 +122,7 @@ const DeviceParams = () => {
           «прозрачны для мыши»: раньше с клавиатуры в них можно было печатать, ввод молча
           пропадал, а крестики «Удалить параметр» были видны и не нажимались (#16 п. 4). */}
       <fieldset
-        disabled={!isEditingSelected}
+        disabled={!isEditingSelected || isSaving}
         className={clsx(
           'relative m-0 min-w-0 border-0 p-0 transition-all',
           !isEditingSelected && 'opacity-70',

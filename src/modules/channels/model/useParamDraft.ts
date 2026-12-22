@@ -1,9 +1,16 @@
-import {useEffect, useMemo, useState} from "react";
-import debounce from "lodash/debounce";
-import {toast} from "sonner";
-import {paramDraftKey, paramValueError, updateParam, useDeviceTreeStore, useParamDrafts} from "@/core/devices";
+import { useEffect, useMemo, useState } from 'react';
+import debounce from 'lodash/debounce';
+import { toast } from 'sonner';
+import {
+  paramDraftKey,
+  paramErrors,
+  ParamValidationError,
+  updateParam,
+  useDeviceTreeStore,
+  useParamDrafts,
+} from '@/core/devices';
 
-export type ParamSaveStatus = "idle" | "success" | "error";
+export type ParamSaveStatus = 'idle' | 'success' | 'error';
 
 /**
  * Черновик правок параметров выбранного устройства. Живёт в `localStorage` по ключу устройства
@@ -11,21 +18,30 @@ export type ParamSaveStatus = "idle" | "success" | "error";
  * убирается. «Сохранить» отправляет только черновик текущего устройства, «Отменить изменения»
  * выбрасывает его. Признак «у узла есть черновик» для дерева — в `useParamDrafts`.
  */
-export function useParamDraft(selectedDevice: string | null) {
-  const getParams = useDeviceTreeStore(s => s.getParams);
-  const markDraft = useParamDrafts(s => s.mark);
+export function useParamDraft(selectedDevice: string | null, rust: boolean) {
+  const params = useDeviceTreeStore((s) => s.params);
+  const server = useMemo(
+    () => params.filter((p) => p.parentKey === selectedDevice),
+    [params, selectedDevice],
+  );
+  const [failure, setFailure] = useState<{
+    draft: Map<string, string>;
+    fields: Map<string, string>;
+  }>();
+  const markDraft = useParamDrafts((s) => s.mark);
   const [editedParams, setEditedParams] = useState<Map<string, string>>(new Map());
   const [isSaving, setIsSaving] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<ParamSaveStatus>("idle");
+  const [saveStatus, setSaveStatus] = useState<ParamSaveStatus>('idle');
 
   const draftKey = selectedDevice ? paramDraftKey(selectedDevice) : null;
 
   // Одна отложенная запись на всё время жизни хука (отменяется при размонтировании).
   const debouncedSaveDraft = useMemo(
-    () => debounce((key: string, data: { key: number; value: string; }[]) => {
-      localStorage.setItem(key, JSON.stringify(data));
-    }, 400),
-    []
+    () =>
+      debounce((key: string, data: { key: number; value: string }[]) => {
+        localStorage.setItem(key, JSON.stringify(data));
+      }, 400),
+    [],
   );
 
   useEffect(() => {
@@ -37,9 +53,9 @@ export function useParamDraft(selectedDevice: string | null) {
       const saved = localStorage.getItem(draftKey);
 
       if (saved) {
-        const arr: {key: number; value: string}[] = JSON.parse(saved);
+        const arr: { key: number; value: string }[] = JSON.parse(saved);
 
-        const map = new Map<string, string>(arr.map(item => [String(item.key), item.value]));
+        const map = new Map<string, string>(arr.map((item) => [String(item.key), item.value]));
         setEditedParams(map);
       } else {
         // Без этого правки прежнего устройства оставались в состоянии: эффект ниже записывал
@@ -47,7 +63,7 @@ export function useParamDraft(selectedDevice: string | null) {
         setEditedParams(new Map());
       }
     } catch (error) {
-      console.warn("Ошибка чтения draft", error);
+      console.warn('Ошибка чтения draft', error);
       setEditedParams(new Map());
     }
   }, [selectedDevice, draftKey]);
@@ -57,9 +73,8 @@ export function useParamDraft(selectedDevice: string | null) {
 
     const arr = [...editedParams].map(([key, value]) => ({
       key: Number(key),
-      value
+      value,
     }));
-
 
     if (arr.length === 0) {
       // Отложенная запись прежнего состояния иначе вернула бы черновик после очистки.
@@ -81,23 +96,17 @@ export function useParamDraft(selectedDevice: string | null) {
     return editedParams.size > 0;
   }, [editedParams]);
 
-  // Ошибки значений черновика: ключ параметра → текст. Пока они есть, сохранять нельзя — раньше
-  // «abc» в «Период» уходило на сервер, тот отвечал 200, а в базе оставался мусор.
   const errors = useMemo(() => {
-    const result = new Map<string, string>();
-    if (!selectedDevice) return result;
-    const server = getParams(selectedDevice);
-    for (const [key, value] of editedParams) {
-      const param = server.find(p => String(p.key) === key);
-      const error = param ? paramValueError(param, value) : null;
-      if (error) result.set(key, error);
+    const result = paramErrors(server, editedParams, rust);
+    if (failure?.draft === editedParams) {
+      for (const [key, message] of failure.fields) result.set(key, message);
     }
     return result;
-  }, [editedParams, selectedDevice, getParams]);
+  }, [editedParams, server, rust, failure]);
 
   const handleChange = (key: string, value: string) => {
     if (!selectedDevice) return;
-    const serverValue = getParams(selectedDevice).find((param) => String(param.key) === key)?.value ?? '';
+    const serverValue = server.find((param) => String(param.key) === key)?.value ?? '';
     setEditedParams((prev) => {
       const next = new Map(prev);
 
@@ -107,7 +116,7 @@ export function useParamDraft(selectedDevice: string | null) {
         next.set(key, value);
       }
       return next;
-    })
+    });
     setSaveStatus('idle');
   };
 
@@ -115,7 +124,7 @@ export function useParamDraft(selectedDevice: string | null) {
   const handleSave = async (): Promise<boolean> => {
     // Кнопка при ошибках неактивна, но сюда приходит и «Сохранить и перейти» из охраны ухода.
     if (errors.size > 0) {
-      toast.error("Исправьте значения параметров: есть ошибки");
+      toast.error('Исправьте значения параметров: есть ошибки');
       return false;
     }
     setIsSaving(true);
@@ -125,8 +134,8 @@ export function useParamDraft(selectedDevice: string | null) {
       // весь localStorage по префиксу 'device-params-draft:', из-за чего кнопка,
       // активная по изменениям одного устройства (hasChanges), записывала заодно
       // устаревшие черновики других устройств и других сессий.
-      const arrayChanges: Array<{key: string; value: string}> = [...editedParams].map(
-        ([key, value]) => ({key, value}),
+      const arrayChanges: Array<{ key: string; value: string }> = [...editedParams].map(
+        ([key, value]) => ({ key, value }),
       );
 
       if (arrayChanges.length === 0) {
@@ -142,7 +151,9 @@ export function useParamDraft(selectedDevice: string | null) {
       setSaveStatus('success');
       return true;
     } catch (err) {
-      console.error('Ошибка сохранения параметров:', err);
+      if (err instanceof ParamValidationError)
+        setFailure({ draft: editedParams, fields: err.fields });
+      else toast.error(err instanceof Error ? err.message : 'Ошибка сохранения параметров');
       setSaveStatus('error');
       return false;
     } finally {
@@ -156,5 +167,14 @@ export function useParamDraft(selectedDevice: string | null) {
     setSaveStatus('idle');
   };
 
-  return {editedParams, errors, hasChanges, isSaving, saveStatus, handleChange, handleSave, discardChanges};
+  return {
+    editedParams,
+    errors,
+    hasChanges,
+    isSaving,
+    saveStatus,
+    handleChange,
+    handleSave,
+    discardChanges,
+  };
 }
