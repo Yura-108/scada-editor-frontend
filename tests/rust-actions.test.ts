@@ -106,7 +106,24 @@ it('сохраняет аргументы и причины отказов, чи
   expect(last.next).toBeUndefined();
   expect(gateway.mock.calls[1][0]).toContain('after=a%2Bb');
 });
-it.each([400, 401, 403, 404, 503])('не подменяет ошибку %i пустой выдачей', async (status) => {
+it.each([0, 'next-page'])(
+  'объясняет отсутствие назначения runtime на странице %s',
+  async (page) => {
+    gateway.mockResolvedValueOnce(Response.json({ code: 'conflict' }, { status: 409 }));
+    const response = await request(typeof page === 'string' ? { after: page } : {});
+    expect(response.status).toBe(409);
+    gateway.mockResolvedValueOnce(response);
+    await expect(fetchActionLog(filter, page, 100)).rejects.toThrow(
+      new Error('Проект не назначен ни одному экземпляру runtime. Обратитесь к администратору.'),
+    );
+    expect(gateway).toHaveBeenCalledTimes(2);
+  },
+);
+it('отличает отсутствующий проект от отсутствия назначения', async () => {
+  gateway.mockResolvedValueOnce(new Response(null, { status: 404 }));
+  await expect(fetchActionLog(filter, 0, 100)).rejects.toThrow(new Error('Проект не найден'));
+});
+it.each([400, 401, 403, 503])('не подменяет ошибку %i пустой выдачей', async (status) => {
   gateway.mockResolvedValueOnce(Response.json({}, { status }));
   await expect(fetchActionLog(filter, 0, 100)).rejects.toThrow();
 });
