@@ -13,10 +13,43 @@ const data = new Map([
   ['/api/v1/editor/projects/27/scenes', { items: [] }],
 ]);
 
+const sections = [
+  ['/data', '/api/editor/projects', '/api/v1/editor/projects', { items: [] }],
+  ['/monitor', '/api/editor/projects', '/api/v1/editor/projects', { items: [] }],
+  ['/actions', '/api/editor/projects', '/api/v1/editor/projects', { items: [] }],
+  ['/admin', '/api/auth/admin/users', '/api/v1/auth/admin/users', { users: [] }],
+  ['/admin/runtime', '/api/runtime/instances', '/api/v1/runtime/instances', { instances: [] }],
+  ['/channels', '/api/device/site', '/api/v1/channel/sites', { sites: [] }],
+  ['/log', '/api/device/param/layout', '/api/v1/channel/param-types', { types: [] }],
+  ['/log', '/api/logs', '/api/v1/channel/journal', { entries: [] }],
+];
+
+// Входим без доступных проектов. Для каждого раздела проверяем оба перехода:
+// из браузера в BFF и из BFF на конкретный маршрут Rust.
+async function verifySections(page, origin, gatewayCalls) {
+  for (const path of new Set(sections.map(([path]) => path))) {
+    gatewayCalls.clear();
+    const routes = sections.filter(([section]) => section === path);
+    const responses = routes.map(([, api]) =>
+      page.waitForResponse(
+        (response) => new URL(response.url()).pathname === api && response.status() === 200,
+      ),
+    );
+    await Promise.all([...responses, page.goto(origin + path)]);
+    for (const [, , target] of routes) {
+      assert.ok(gatewayCalls.has('GET ' + target), path + ' → ' + target);
+    }
+  }
+}
+
 export async function verifyRustEditor(browser, startServer, inspect) {
   const host = '127.0.0.1';
+  const fixtures = new Map(data);
+  const gatewayCalls = new Set();
   const gateway = createServer((req, res) => {
-    const body = data.get(req.url);
+    const path = req.url.split('?')[0];
+    gatewayCalls.add(req.method + ' ' + path);
+    const body = fixtures.get(path);
     res.writeHead(body ? 200 : 404, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(body ?? {}));
   }).listen(0, host);
@@ -58,7 +91,8 @@ export async function verifyRustEditor(browser, startServer, inspect) {
         unexpected.push(path);
     });
     page.on('response', (res) => {
-      if (res.status() === 501) unexpected.push(res.url());
+      if (new URL(res.url()).pathname.startsWith('/api/') && res.status() >= 400)
+        unexpected.push(res.status() + ' ' + res.url());
     });
     await page.goto(origin + '/automation');
     await page.getByRole('heading', { name: 'Автоматизация недоступна в версии Rust' }).waitFor();
@@ -78,7 +112,12 @@ export async function verifyRustEditor(browser, startServer, inspect) {
     await page.getByRole('button', { name: /Действия проекта/ }).click();
     await page.getByRole('button', { name: 'Переименовать проект' }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Уровни процедур' }).count(), 0);
+    for (const [, , target, response] of sections) fixtures.set(target, response);
+    await verifySections(page, origin, gatewayCalls);
     assert.deepEqual(unexpected, []);
+    console.log(
+      'Rust: данные, монитор, действия, пользователи, runtime, каналы и журнал проверены через BFF.',
+    );
     console.log('Rust: редактор и прямой адрес автоматизации без STOMP и 501.');
   } finally {
     await context?.close();
