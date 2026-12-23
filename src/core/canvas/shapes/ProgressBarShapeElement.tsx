@@ -65,19 +65,14 @@ function useAnimatedValue(target: number): number {
   return shown;
 }
 
-/** Число из значения тега: с провода оно приходит строкой. */
-const toPercent = (raw: unknown): number => {
-  const n =
-    typeof raw === 'number'
-      ? raw
-      : Number(
-          String(raw ?? '')
-            .trim()
-            .replace(',', '.'),
-        );
-  // Значение тега берётся как проценты 0–100 и просто ограничивается по краям.
-  return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
-};
+/** Шкала задаётся в единицах тега. Без границ значение уже в процентах. */
+function toPercent({ value, min = 0, max = 100 }: LeafElement): number | null {
+  if (value == null || (typeof value === 'string' && !value.trim())) return null;
+  const n = typeof value === 'number' ? value : Number(value.trim().replace(',', '.'));
+  const span = max - min;
+  if (!Number.isFinite(n) || !Number.isFinite(span) || span <= 0) return null;
+  return Math.max(0, Math.min(100, ((n - min) / span) * 100));
+}
 
 export function ProgressBarShapeElement({
   el,
@@ -100,7 +95,8 @@ export function ProgressBarShapeElement({
    * (`direct` + `tag`) кладёт его в рантайм-оверрайд `value` без исполнения кода —
    * см. bindingIndex.ts. В редакторе это просто поле элемента.
    */
-  const value = useAnimatedValue(toPercent(rendered.value));
+  const percent = toPercent(rendered);
+  const value = useAnimatedValue(percent ?? 0);
   const isVertical = rendered.orientation === 'vertical';
 
   const trackColor = rendered.backgroundColor || rendered.bg || (isDark ? '#3f3f46' : '#e5e7eb');
@@ -111,11 +107,11 @@ export function ProgressBarShapeElement({
 
   const length = isVertical ? h : w;
   const thickness = isVertical ? w : h;
-  const fillLength = (length * value) / 100;
+  const fillLength = percent === null ? 0 : (length * value) / 100;
   const fillFull = fillLength >= length - 0.5;
   const r = Math.min(4, thickness / 2);
 
-  const pct = `${Math.round(value)}%`;
+  const pct = percent === null ? '—' : `${Math.round(value)}%`;
   const labelText = ((rendered.explicitShapeText ? rendered.text : rendered.label) ?? '')
     .toString()
     .trim();

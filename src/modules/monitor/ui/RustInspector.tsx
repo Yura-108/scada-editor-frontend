@@ -1,3 +1,4 @@
+import { ObjectOptions } from './RustOperatorControls';
 import { memo, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { InspectorObject } from '@/shared/contracts/rust';
@@ -76,6 +77,7 @@ function Readings({ project, release, object }: Scope & { object?: InspectorObje
                 : ''}
             </span>
           )}
+          {object && result.isSuccess && <ObjectOptions object={object} />}
           <Button size="sm" disabled={result.isFetching} onClick={() => void result.refetch()}>
             Обновить
           </Button>

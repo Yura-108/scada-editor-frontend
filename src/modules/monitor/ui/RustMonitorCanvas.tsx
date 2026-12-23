@@ -1,5 +1,8 @@
 'use client';
+import { componentAt } from '../model/rustComponentMenu';
+
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { scenePresses, type GestureHandler } from '../model/rustGestures';
 import { Layer, Group, Stage, Rect } from 'react-konva';
 import { type EditorRenderContext, ShapeElement, useThemeColors } from '@/core/canvas';
 import { type DiagramElement, renderMonitorDrawing, sortByZIndex } from '@/core/scene';
@@ -9,10 +12,20 @@ import type { TagFrame } from '@/shared/contracts/rust/TagFrame';
 
 type Values = ReadonlyMap<string, TagFrame>;
 const noop = () => {};
-type DrawingProps = { node: MonitorComponent; values: Values; ctx: EditorRenderContext };
-function Drawing({ node, values, ctx }: DrawingProps) {
+type Frames = ReadonlyMap<string, string>;
+type DrawingProps = {
+  frames?: Frames;
+  node: MonitorComponent;
+  values: Values;
+  ctx: EditorRenderContext;
+};
+function Drawing({ node, values, frames, ctx }: DrawingProps) {
   const { x, y, rotation } = node.place;
-  const elements = renderMonitorDrawing(node, values);
+  const frame = frames?.get(node.id);
+  const elements = renderMonitorDrawing(
+    frame === undefined ? node : { ...node, initialFrame: frame },
+    values,
+  );
   const byKey = new Map(elements.map((el) => [el.key, el]));
   function shape(el: DiagramElement): React.ReactNode {
     if (el.visible === false) return null;
@@ -50,7 +63,9 @@ function Drawing({ node, values, ctx }: DrawingProps) {
       .map((el) => ({ z: el.zIndex ?? 0, element: shape(el) })),
     ...node.children.map((child) => ({
       z: child.zIndex ?? 0,
-      element: <MemoDrawing key={child.id} node={child} values={values} ctx={ctx} />,
+      element: (
+        <MemoDrawing frames={frames} key={child.id} node={child} values={values} ctx={ctx} />
+      ),
     })),
   ];
   return (
@@ -63,13 +78,61 @@ function Drawing({ node, values, ctx }: DrawingProps) {
 // Большинство компонентов листовые. Не пересобираем их рисунок из-за чужого тега.
 const MemoDrawing = memo(Drawing, (before, after) => {
   const { node } = after;
+  if (before.frames?.get(node.id) !== after.frames?.get(node.id)) return false;
   if (node !== before.node || before.ctx !== after.ctx || node.children.length) return false;
   return [...node.properties, ...node.internalTags].every(
     ({ path }) => before.values.get(path) === after.values.get(path),
   );
 });
 
-export function RustMonitorCanvas({ scene, values }: { scene: MonitorScene; values: Values }) {
+function Targets({
+  node,
+  press,
+}: {
+  node: MonitorComponent;
+  press: ReturnType<typeof scenePresses>['press'];
+}) {
+  const { x, y, w, h, rotation } = node.place;
+  return (
+    <Group x={x} y={y} rotation={rotation}>
+      {node.gestures?.length > 0 && (
+        <Rect
+          width={w}
+          height={h}
+          fill="transparent"
+          onClick={(e) => {
+            if (e.evt.button === 0) press(node, false, { x: e.evt.clientX, y: e.evt.clientY });
+          }}
+          onTap={(e) => {
+            const touch = e.evt.changedTouches[0];
+            if (touch) press(node, true, { x: touch.clientX, y: touch.clientY });
+          }}
+        />
+      )}
+      {[...node.children]
+        .sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
+        .map((child) => (
+          <Targets key={child.id} node={child} press={press} />
+        ))}
+    </Group>
+  );
+}
+const ActionTargets = memo(Targets);
+export function RustMonitorCanvas({
+  scene,
+  values,
+  gesture,
+  contextMenu,
+  frames,
+}: {
+  frames?: Frames;
+  scene: MonitorScene;
+  values: Values;
+  contextMenu?: (node: MonitorComponent, point: { x: number; y: number }) => void;
+  gesture?: GestureHandler;
+}) {
+  const presses = useMemo(() => gesture && scenePresses(gesture), [gesture]);
+  useEffect(() => presses?.cancel, [presses, scene]);
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 1, height: 1 });
   const { themeColors } = useThemeColors();
@@ -99,11 +162,24 @@ export function RustMonitorCanvas({ scene, values }: { scene: MonitorScene; valu
   return (
     <div
       ref={ref}
+      onContextMenu={(event) => {
+        if (!contextMenu || !scale) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const point = { x: event.clientX, y: event.clientY };
+        const x = (point.x - bounds.left - (size.width - w * scale) / 2) / scale;
+        const y = (point.y - bounds.top - (size.height - h * scale) / 2) / scale;
+        if (x < 0 || y < 0 || x >= w || y >= h) return;
+        const node = componentAt(scene.root, { x, y });
+        if (!node) return;
+        event.preventDefault();
+        presses?.cancel();
+        contextMenu(node, point);
+      }}
       className="min-h-0 min-w-0 flex-1 overflow-hidden bg-muted"
       role="img"
       aria-label={scene.name}
     >
-      <Stage {...size} listening={false}>
+      <Stage {...size} listening={!!gesture}>
         <Layer listening={false}>
           <Group
             scaleX={scale}
@@ -114,9 +190,23 @@ export function RustMonitorCanvas({ scene, values }: { scene: MonitorScene; valu
             clipHeight={h}
           >
             <Rect width={w} height={h} fill={background || themeColors.canvasBg} />
-            <MemoDrawing node={scene.root} values={values} ctx={ctx} />
+            <MemoDrawing frames={frames} node={scene.root} values={values} ctx={ctx} />
           </Group>
         </Layer>
+        {presses && (
+          <Layer>
+            <Group
+              scaleX={scale}
+              scaleY={scale}
+              x={(size.width - w * scale) / 2}
+              y={(size.height - h * scale) / 2}
+              clipWidth={w}
+              clipHeight={h}
+            >
+              <ActionTargets node={scene.root} press={presses.press} />
+            </Group>
+          </Layer>
+        )}
       </Stage>
     </div>
   );

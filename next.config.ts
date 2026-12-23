@@ -28,7 +28,8 @@ const nextConfig: NextConfig = {
   async headers() {
     // Базовые заголовки для API и файлов. Полная политика страниц задаётся в proxy.ts.
     return [
-      { source: '/:path((?!sandbox/worker\\.js$).*)', headers: securityHeaders },
+      { source: '/:path((?!sandbox/(?:worker|rust)\\.js$).*)', headers: securityHeaders },
+      { source: '/sandbox/rust.js', headers: sandboxWorkerHeaders },
       { source: '/sandbox/worker.js', headers: sandboxWorkerHeaders },
     ];
   },

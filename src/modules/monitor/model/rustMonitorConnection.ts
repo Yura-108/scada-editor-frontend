@@ -1,8 +1,10 @@
+import { actionChannel } from './rustActionChannel';
+import type { ActionArg } from '@/shared/contracts/rust/ActionArg';
 import { logoutToLogin } from '@/core/access';
 import type { TagFrame } from '@/shared/contracts/rust/TagFrame';
 import type { ServerFrame } from '@/shared/contracts/rust/ServerFrame';
 import { publishTrends } from './rustTrendFeed';
-import type { ClientFrame } from '@/shared/contracts/rust/ClientFrame';
+import { encodeClientFrame } from './rustClientFrame';
 import {
   KEEPALIVE_MS,
   WS_CLOSE_ACCESS_REVOKED,
@@ -28,8 +30,51 @@ function validTag(t: TagFrame) {
       typeof t.value === 'string' ||
       typeof t.value === 'boolean' ||
       Number.isFinite(t.value)) &&
+    (t.internal === undefined || typeof t.internal === 'boolean') &&
     (t.ts === undefined || Number.isSafeInteger(t.ts))
   );
+}
+
+function validSelection(id: string, paths?: string[]) {
+  return (
+    typeof id === 'string' &&
+    id.length > 0 &&
+    (paths === undefined ||
+      (Array.isArray(paths) && paths.every((path) => typeof path === 'string' && path.length > 0)))
+  );
+}
+
+function validTags(frame: ServerFrame) {
+  return (
+    (frame?.type !== 'snapshot' && frame?.type !== 'update') ||
+    (Array.isArray(frame.tags) && frame.tags.every(validTag))
+  );
+}
+
+function handleClose(
+  code: number,
+  reason: string,
+  notify: (state: ConnectionState) => void,
+  pause: (message: string, minimum?: number) => void,
+) {
+  if (code === WS_CLOSE_SESSION_ENDED) {
+    void logoutToLogin();
+    notify({ stopped: true, message: 'Сеанс завершён' });
+    return;
+  }
+  if (code === WS_CLOSE_ACCESS_REVOKED || code === 1000 || reason === 'project_stopped') {
+    notify({
+      stopped: true,
+      message:
+        code === WS_CLOSE_ACCESS_REVOKED
+          ? 'Доступ к проекту отозван'
+          : reason === 'project_stopped'
+            ? 'Проект остановлен'
+            : 'Сеанс монитора закрыт',
+    });
+    return;
+  }
+  pause('Связь прервана. Переподключение…', code === 1013 ? 5000 : 0);
 }
 
 /** Один владелец сеанса. Старые сокеты и незавершённые HTTP-запросы не обновляют новый проект. */
@@ -42,10 +87,12 @@ export function connectMonitor(
   let retry: ReturnType<typeof setTimeout> | undefined;
   let attempts = 0;
   let generation = 0;
-  let disconnect = () => {};
-  let select: (id: string, paths?: string[]) => void = (id) => {
-    sceneId = id;
+  let active: (expected: number) => boolean = () => false;
+  let execute: ReturnType<typeof actionChannel>['execute'] = async () => {
+    throw new Error('Нет подключения');
   };
+  let disconnect = () => {};
+  let select: (id: string, paths?: string[]) => void;
   let sceneId = '';
   function pause(message: string, minimum = 0) {
     if (disposed) return;
@@ -68,6 +115,7 @@ export function connectMonitor(
     function stop() {
       if (closed) return;
       closed = true;
+      channel.cancel();
       clearInterval(timer);
       cancelAnimationFrame(animation);
       if (socket && socket.readyState < 2) socket.close();
@@ -76,9 +124,13 @@ export function connectMonitor(
       pending.clear();
     }
     disconnect = stop;
-    const send = (frame: ClientFrame) => {
-      if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(frame));
+    const send = (frame: string) => {
+      if (socket?.readyState === WebSocket.OPEN) socket.send(frame);
     };
+    const channel = actionChannel(send);
+    active = (expected) =>
+      !closed && ready && expected === generation && socket?.readyState === WebSocket.OPEN;
+    execute = channel.execute;
     function flush() {
       animation = 0;
       if (closed || !ready) return;
@@ -87,6 +139,7 @@ export function connectMonitor(
       notify({ feed: { release, generation, values: new Map(values) } });
     }
     function reset() {
+      channel.cancel();
       ready = false;
       interest = undefined;
       values.clear();
@@ -95,10 +148,10 @@ export function connectMonitor(
       animation = 0;
     }
     function subscribe() {
-      if (sceneId) send({ type: 'subscribeScene', sceneId });
+      if (sceneId) send(encodeClientFrame({ type: 'subscribeScene', sceneId }));
     }
     select = (id, paths) => {
-      if (!ready || closed) return;
+      if (!ready || closed || !validSelection(id, paths)) return;
       if (sceneId !== id) {
         // После смены фильтра значения вне прежней схемы устарели.
         if (sceneId) {
@@ -145,7 +198,7 @@ export function connectMonitor(
           return;
         }
         if (now - ping >= 20000) {
-          send({ type: 'ping' });
+          send(encodeClientFrame({ type: 'ping' }));
           ping = now;
         }
       }, 1000);
@@ -157,6 +210,11 @@ export function connectMonitor(
         } catch {
           return invalid();
         }
+        if (frame?.type === 'actionResult') {
+          channel.receive(frame);
+          return;
+        }
+        if (!validTags(frame)) return invalid();
         if (frame?.type === 'releaseChanged' || frame?.type === 'snapshot') {
           if (!Number.isSafeInteger(frame.releaseNo) || frame.releaseNo < 1) return invalid();
           reset();
@@ -172,7 +230,6 @@ export function connectMonitor(
           subscribe();
         }
         if (!ready || (frame?.type !== 'snapshot' && frame?.type !== 'update')) return;
-        if (!Array.isArray(frame.tags) || !frame.tags.every(validTag)) return invalid();
         last = Date.now();
         publishTrends(projectId, frame.tags);
         for (const tag of frame.tags)
@@ -183,24 +240,7 @@ export function connectMonitor(
       socket.onclose = ({ code, reason }) => {
         if (closed) return;
         stop();
-        if (code === WS_CLOSE_SESSION_ENDED) {
-          void logoutToLogin();
-          notify({ stopped: true, message: 'Сеанс завершён' });
-          return;
-        }
-        if (code === WS_CLOSE_ACCESS_REVOKED || code === 1000 || reason === 'project_stopped') {
-          notify({
-            stopped: true,
-            message:
-              code === WS_CLOSE_ACCESS_REVOKED
-                ? 'Доступ к проекту отозван'
-                : reason === 'project_stopped'
-                  ? 'Проект остановлен'
-                  : 'Сеанс монитора закрыт',
-          });
-          return;
-        }
-        pause('Связь прервана. Переподключение…', code === 1013 ? 5000 : 0);
+        handleClose(code, reason, notify, pause);
       };
     } catch (error) {
       if (closed) return;
@@ -221,6 +261,12 @@ export function connectMonitor(
   }
   void start();
   return {
+    active: (expected: number) => active(expected),
+    async action(expected: number, id: string, args: ActionArg[]) {
+      if (!active(expected))
+        throw new Error('Выпуск или подключение изменились. Команда не отправлена.');
+      return execute(id, args);
+    },
     select: (id: string, paths?: string[]) => select(id, paths),
     close() {
       disposed = true;

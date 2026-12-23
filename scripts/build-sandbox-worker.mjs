@@ -12,8 +12,8 @@ import {build} from "esbuild";
 const production = process.argv.includes("--production");
 
 await build({
-  entryPoints: ["src/core/runtime/sandbox/sandbox.worker.ts"],
-  outfile: "public/sandbox/worker.js",
+  entryPoints: {worker: "src/core/runtime/sandbox/sandbox.worker.ts", rust: "src/core/runtime/sandbox/rust.worker.ts"},
+  outdir: "public/sandbox",
   bundle: true,
   // Классический воркер: модулю `import()` нужен для себя, а политика воркера его запрещает.
   format: "iife",
@@ -25,4 +25,4 @@ await build({
   logLevel: "warning",
 });
 
-console.log(`[sandbox] воркер собран: public/sandbox/worker.js${production ? " (production)" : ""}`);
+console.log(`[sandbox] воркеры собраны: public/sandbox/${production ? " (production)" : ""}`);

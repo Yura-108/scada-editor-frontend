@@ -26,7 +26,11 @@ export async function fetchRustActionLog(
   const res = await fetch(`/api/runtime/actions?${q}`, { signal, cache: 'no-store' });
   if (!res.ok) {
     if (res.status === 403) throw new Error('Нет доступа к журналу этого проекта');
-    if (res.status === 404) throw new Error('Проект не найден или не назначен экземпляру runtime');
+    if (res.status === 409)
+      throw new Error(
+        'Проект не назначен ни одному экземпляру runtime. Обратитесь к администратору.',
+      );
+    if (res.status === 404) throw new Error('Проект не найден');
     if (res.status === 400) throw new Error('Проверьте фильтры и запросите журнал заново');
     if (res.status === 401) throw new Error('Сеанс истёк. Войдите снова');
     throw new Error(`Журнал недоступен (${res.status})`);

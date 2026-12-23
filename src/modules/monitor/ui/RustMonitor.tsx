@@ -1,5 +1,10 @@
 'use client';
 import { useMemo, useCallback, useEffect, useRef, useState } from 'react';
+import { OperatorContext, type Operator } from './OperatorDialog';
+import { useSceneActions } from './RustOperatorControls';
+import { operateLevelOf, grantOf } from '@/core/access';
+import { actionResults } from '../model/rustOperator';
+import { writeValues } from '../api/rustWrite';
 import { RustInspector } from './RustInspector';
 import { Tabs } from '@/shared/ui/Tabs';
 import { useQuery } from '@tanstack/react-query';
@@ -16,6 +21,8 @@ import { Badge } from '@/shared/ui/Badge';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { monitorProjects, monitorScene, monitorScenes } from '../api/rustMonitor';
 import { connectMonitor, type ConnectionState, type Feed } from '../model/rustMonitorConnection';
+import { useRustNavigation } from './useRustNavigation';
+import { useRustBindings } from './useRustBindings';
 import { RustMonitorCanvas } from './RustMonitorCanvas';
 import { describeTags, RustTagPanel } from './RustTagPanel';
 
@@ -36,16 +43,7 @@ function Release({
     gcTime: 0,
     retry: 2,
   });
-  const storageKey = 'monitor.rust.scene.' + project;
-  const [choice, choose] = useState(() => {
-    try {
-      return localStorage.getItem(storageKey);
-    } catch {
-      return null;
-    }
-  });
-  const items = list.data ?? [];
-  const id = items.find((item) => item.id === choice)?.id ?? items[0]?.id;
+  const { id, navigate, openScene, warning, warn } = useRustNavigation(project, list.data, select);
   const scene = useQuery({
     queryKey: [...key, id],
     enabled: !!id,
@@ -57,6 +55,8 @@ function Release({
   useEffect(() => {
     if (id) select(id, tags?.paths);
   }, [id, select, tags]);
+  const { active, click } = useRustBindings(scene.data?.root, values);
+  const { gesture, controls, contextMenu } = useSceneActions(scene.data, openScene, warn, click);
   const error = list.error || scene.error;
   if (error)
     return (
@@ -85,17 +85,8 @@ function Release({
           aria-label="Схема"
           className="max-w-96"
           value={id}
-          onValueChange={(value) => {
-            if (!value) return;
-            select(value);
-            choose(value);
-            try {
-              localStorage.setItem(storageKey, value);
-            } catch {
-              /* Память браузера недоступна. */
-            }
-          }}
-          options={items.map((item) => ({
+          onValueChange={navigate}
+          options={(list.data ?? []).map((item) => ({
             value: item.id,
             label: [item.name, ...Object.entries(item.args).map(([k, v]) => k + '=' + v)].join(
               ' · ',
@@ -112,11 +103,31 @@ function Release({
           />
         )}
         <Badge>prod №{release}</Badge>
+        {controls}
       </div>
+      {warning && (
+        <Banner
+          layout="bar"
+          tone="warning"
+          actions={
+            <Button size="sm" onClick={() => warn(undefined)}>
+              Закрыть
+            </Button>
+          }
+        >
+          {warning}
+        </Banner>
+      )}
       {scene.data && tags ? (
         <div className="flex min-h-0 flex-1 max-md:flex-col">
-          <RustMonitorCanvas scene={scene.data} values={values} />
-          <RustTagPanel {...tags} values={values} />
+          <RustMonitorCanvas
+            frames={active?.frames}
+            gesture={gesture}
+            contextMenu={contextMenu}
+            scene={scene.data}
+            values={values}
+          />
+          <RustTagPanel warning={active?.warning} {...tags} values={values} />
         </div>
       ) : (
         <Spinner label="Загрузка схемы…" />
@@ -125,7 +136,15 @@ function Release({
   );
 }
 
-function LiveProject({ project, wsOrigin }: { project: number; wsOrigin: string }) {
+function LiveProject({
+  project,
+  wsOrigin,
+  level,
+}: {
+  project: number;
+  wsOrigin: string;
+  level: number;
+}) {
   const [state, setState] = useState<ConnectionState>({});
   const [mode, setMode] = useState<'scene' | 'objects' | 'values'>('scene');
   const [attempt, retry] = useState(0);
@@ -139,9 +158,33 @@ function LiveProject({ project, wsOrigin }: { project: number; wsOrigin: string 
     };
   }, [project, wsOrigin, attempt]);
   const select = useCallback((id: string, paths?: string[]) => ref.current?.select(id, paths), []);
+  const release = state.feed?.release,
+    generation = state.feed?.generation;
+  const operator = useMemo<Operator | null>(
+    () =>
+      !level || !generation || !release
+        ? null
+        : {
+            project,
+            level,
+            release,
+            async submit(id, args) {
+              const connection = ref.current;
+              if (!connection?.active(generation))
+                throw new Error('Выпуск изменился. Команда не отправлена.');
+              if (id !== null) return actionResults(await connection.action(generation, id, args));
+              return writeValues(
+                project,
+                release,
+                args.map(({ name, value }) => ({ path: name, value })),
+              );
+            },
+          },
+    [level, generation, project, release],
+  );
   if (state.feed)
     return (
-      <>
+      <OperatorContext.Provider value={operator}>
         <div className="flex items-center gap-3 border-b bg-card px-4 py-1">
           <Tabs
             aria-label="Вид монитора"
@@ -170,7 +213,7 @@ function LiveProject({ project, wsOrigin }: { project: number; wsOrigin: string 
             select={select}
           />
         )}
-      </>
+      </OperatorContext.Provider>
     );
   if (state.message)
     return (
@@ -204,9 +247,13 @@ export function RustMonitor({ wsOrigin }: { wsOrigin: string }) {
   const [choice, setChoice] = useState(lastProjectId);
   const items = projects.data ?? [];
   const project = items.find((p) => p.id === choice) ?? (items.length === 1 ? items[0] : undefined);
+  const level = operateLevelOf(grantOf(project, false));
   return (
     <PageFrame>
-      <PageHeader title="Монитор" actions={<Badge>Только чтение</Badge>}>
+      <PageHeader
+        title="Монитор"
+        actions={<Badge>{level ? 'Управление · уровень ' + level : 'Только чтение'}</Badge>}
+      >
         <Select
           aria-label="Проект"
           placeholder="Выберите проект"
@@ -234,7 +281,7 @@ export function RustMonitor({ wsOrigin }: { wsOrigin: string }) {
       ) : projects.isPending ? (
         <Spinner label="Загрузка проектов…" />
       ) : project ? (
-        <LiveProject key={project.id} project={project.id} wsOrigin={wsOrigin} />
+        <LiveProject level={level} key={project.id} project={project.id} wsOrigin={wsOrigin} />
       ) : (
         <EmptyState title={items.length ? 'Выберите проект' : 'Нет доступных проектов'} />
       )}
