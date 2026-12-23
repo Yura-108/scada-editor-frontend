@@ -196,6 +196,7 @@ X-Forwarded-Proto. Разрешите Origin фронтенда на Rust gatewa
 
 | Файл | Для кого |
 |---|---|
+| [Общая проверка Rust 1.28.0](docs/domain/rust-acceptance-128.md) | Тестировщики: сборка, 21 сценарий и форма отчёта |
 | [`docs/user-guide/`](docs/user-guide/README.md) | Пользователи: каждая страница, горячие клавиши, предупреждения |
 | [`docs/architecture.md`](docs/architecture.md) | Разработчики: слои, правила импортов, UI-kit |
 | [`docs/domain/`](docs/domain/) | Разработчики: предметная область по темам |
