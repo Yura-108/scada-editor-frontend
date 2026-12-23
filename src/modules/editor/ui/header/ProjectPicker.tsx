@@ -79,7 +79,7 @@ export function ProjectPicker({
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-1">
+    <div className="flex min-w-0 items-center gap-1">
       <PickerSelect
         aria-label="Проект"
         placeholder="Проект…"

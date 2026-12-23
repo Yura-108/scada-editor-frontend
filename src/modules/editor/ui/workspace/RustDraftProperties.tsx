@@ -85,7 +85,7 @@ export function RustDraftProperties() {
   const item = component?.drawing.find((s) => s.key === shape?.rustShape?.shape);
   return (
     <div className="space-y-3 p-3">
-      <div className="flex items-center justify-between gap-2 pr-9">
+      <div className="flex items-center justify-between gap-2 pr-9 [&_[role=tooltip]]:left-auto [&_[role=tooltip]]:right-0 [&_[role=tooltip]]:translate-x-0">
         <p className="text-sm font-medium">
           {canEdit ? (node ? 'Свойства компонента' : 'Свойства фигуры') : 'Только просмотр'}
         </p>

@@ -61,7 +61,7 @@ export function ToolsPanel({ rust }: { rust: boolean }) {
           </div>
         )}
 
-        <div className={group}>
+        <div className={rust ? 'flex flex-wrap justify-center gap-1.5' : group}>
           <HistoryButtons
             canEdit={canEdit}
             canWrite={canWrite}

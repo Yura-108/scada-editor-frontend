@@ -29,6 +29,8 @@ export function EditorHeader({
   return (
     <PageHeader
       title="Редактор"
+      shrinkContent={rust}
+      className={rust ? 'gap-2' : undefined}
       actions={<EditorStatusBadges />}
       help={help}
       helpSectionId={helpSectionId}

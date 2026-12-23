@@ -8,8 +8,26 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
   const host = '127.0.0.1';
   const port = await freePort();
   const origin = 'http://' + host + ':' + port;
-  const mock = createServer((q, s) => {
+  let scene;
+  const mock = createServer(async (q, s) => {
     s.setHeader('content-type', 'application/json');
+    const create = q.url.endsWith('/scenes') && q.method === 'POST';
+    const save = q.url.endsWith('/scenes/12') && q.method === 'PUT';
+    if (create || save) {
+      let body = '';
+      for await (const chunk of q) body += chunk;
+      const payload = JSON.parse(body);
+      if (save)
+        return s.end(
+          JSON.stringify({ document: payload.document, version: { versionNo: 2, kind: 'manual' } }),
+        );
+      const document = payload;
+      scene = { id: 12, name: document.name, versionNo: 1 };
+      s.statusCode = 201;
+      s.setHeader('Location', '/api/v1/editor/scenes/12');
+      return s.end(JSON.stringify({ document, version: { versionNo: 1, kind: 'manual' } }));
+    }
+    if (q.url.endsWith('/scenes')) return s.end(JSON.stringify({ items: scene ? [scene] : [] }));
     s.end(
       JSON.stringify(
         q.url.includes('/auth/me')
@@ -71,6 +89,7 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
       await context.routeWebSocket('**/*', (ws) => ws.close());
       await context.route('**/api/**', (route) => {
         const url = new URL(route.request().url()).pathname.replace(/\/$/, '');
+        if (url.endsWith('/scene') || url.endsWith('/scene/12')) return route.continue();
         if (url.endsWith('/settings')) {
           if (route.request().method() === 'PUT') {
             writes.push(route.request().postDataJSON());
@@ -101,9 +120,7 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
             ? ['BR1.P1', 'BR1.P2']
             : url.endsWith('/me')
               ? { login: 'engineer', admin: true, templateLibrary: true }
-              : url.endsWith('/scene')
-                ? { items: [] }
-                : [];
+              : [];
         return route.fulfill({ json });
       });
 
@@ -176,9 +193,10 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
         assert.equal(w.document.addressPrefix, 'BR1.P2');
         assert.equal(w.document.internalTags[0].storage.formula, 'return 42');
       }
+      await verifyEditorLayout(page);
       assert.deepEqual(errors, []);
       console.log(
-        'Rust: префикс, скрипт, проверка и сохранение поверх просмотренной версии проверены.',
+        'Rust: префикс, скрипт, проверка и сохранение поверх просмотренной версии и вёрстка редактора проверены.',
       );
     } finally {
       await context.close();
@@ -186,5 +204,49 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
   } finally {
     proc.kill();
     mock.close();
+  }
+}
+
+async function verifyEditorLayout(page) {
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await button('Новая схема').click();
+  const modal = page.getByRole('dialog');
+  await modal.getByRole('textbox').fill('Линия розлива');
+  await modal.getByRole('button', { name: 'Создать' }).click();
+  await page.getByRole('tab', { name: 'Палитра' }).click();
+  await page.getByText('Прямоугольник', { exact: true }).first().click();
+  const stage = page.locator('.konvajs-content').first();
+  await stage.click({ position: { x: 510, y: 300 } });
+  await button('Сохранить (есть изменения)').click();
+  await button('Сохранить — изменений нет').waitFor();
+
+  const header = page
+    .getByRole('heading', { name: 'Редактор', exact: true })
+    .locator('..')
+    .locator('..');
+  const panel = page.getByRole('complementary', { name: 'Свойства' }).locator('div').first();
+  const overflow = (element) => element.scrollWidth - element.clientWidth;
+  for (const width of [1024, 1200, 1211, 1280, 1440, 1640]) {
+    await page.setViewportSize({ width, height: 820 });
+    assert.equal(await header.evaluate(overflow), 0, 'Шапка при ширине ' + width);
+    for (const name of ['Настройки проекта', 'Документ схемы']) {
+      const action = button(name);
+      await action.waitFor();
+      assert.ok(
+        await action.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return document.elementFromPoint(rect.right - 6, rect.top + rect.height / 2) === el;
+        }),
+        name + ' при ширине ' + width,
+      );
+    }
+    for (const name of ['Вид', 'Теги', 'События']) {
+      await page.getByRole('tab', { name, exact: true }).click();
+      assert.equal(
+        await panel.evaluate(overflow),
+        0,
+        'Свойства — ' + name + ' при ширине ' + width,
+      );
+    }
   }
 }
