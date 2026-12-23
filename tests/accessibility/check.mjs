@@ -11,6 +11,7 @@ import { checkContrast } from './contrast.mjs';
 import { TEST_CSP_REPORT_URL, verifyCsp } from './csp.mjs';
 import { mockWorkspace } from './fixtures.mjs';
 import { verifyRustDocument } from './rustDocument.mjs';
+import { verifyRustEditor } from './rust-editor.mjs';
 import { verifyIssue30 } from './issue30.mjs';
 
 const require = createRequire(import.meta.url);
@@ -116,6 +117,10 @@ async function checkChannelLists(page, label) {
 }
 
 async function checkEditorTabs(page, label) {
+  await page.getByRole('button', { name: /^Проект: Тестовый проект/ }).click();
+  await page.getByRole('button', { name: /Действия проекта/ }).click();
+  await page.getByRole('button', { name: 'Уровни процедур' }).waitFor();
+  await page.keyboard.press('Escape');
   const tabs = page.getByRole('tablist', { name: 'Разделы редактора' });
   await tabs.getByRole('tab', { name: 'Редактор' }).press('Home');
   await tabs.getByRole('tab', { name: 'Рецепты', selected: true }).waitFor();
@@ -217,23 +222,34 @@ async function checkTheme(browser, origin, colorScheme) {
   }
 }
 
-const port = await freePort();
-const origin = `http://${host}:${port}`;
-const server = spawn(process.execPath, ['.next/standalone/server.js'], {
-  env: {
-    ...process.env,
-    PORT: String(port),
-    HOSTNAME: host,
-    NEXT_TELEMETRY_DISABLED: '1',
-    CSP_REPORT_URL: TEST_CSP_REPORT_URL,
-  },
-  stdio: 'inherit',
-  windowsHide: true,
-});
+async function startServer(gateway = '') {
+  const port = await freePort();
+  const origin = `http://${host}:${port}`;
+  const server = spawn(process.execPath, ['.next/standalone/server.js'], {
+    env: {
+      ...process.env,
+      PORT: String(port),
+      RUST_GATEWAY_URL: gateway,
+      HOSTNAME: host,
+      NEXT_TELEMETRY_DISABLED: '1',
+      CSP_REPORT_URL: TEST_CSP_REPORT_URL,
+    },
+    stdio: 'inherit',
+    windowsHide: true,
+  });
 
+  try {
+    await waitForServer(origin, server);
+    return { origin, server };
+  } catch (error) {
+    server.kill();
+    throw error;
+  }
+}
+
+const { origin, server } = await startServer();
 let browser;
 try {
-  await waitForServer(origin, server);
   const channel = process.env.SCADA_A11Y_BROWSER_CHANNEL;
   browser = await chromium.launch(channel ? { channel } : undefined);
   const failures = [];
@@ -245,6 +261,7 @@ try {
   await verifyAutomationAccessibility(browser, origin, inspect);
   await verifyCsp(browser, origin);
   await verifyRustDocument(browser, freePort, waitForServer);
+  await verifyRustEditor(browser, startServer, inspect);
   console.log('axe: восемь рабочих разделов в светлой и тёмной теме проверены.');
 } finally {
   await browser?.close();

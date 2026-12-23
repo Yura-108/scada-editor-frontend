@@ -64,7 +64,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </span>
           </LogoLink>
 
-          <HeaderNav isAdmin={user?.admin ?? false} />
+          <HeaderNav rust={rustGatewayEnabled()} isAdmin={user?.admin ?? false} />
 
           {/* Правая часть: Кнопки действий */}
           <div className="flex shrink-0 items-center gap-2 lg:gap-4">

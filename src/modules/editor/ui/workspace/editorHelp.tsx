@@ -19,6 +19,22 @@ export const EDITOR_HELP = {
   ),
 } satisfies SectionHelp;
 
+export const RUST_EDITOR_HELP = {
+  title: 'Редактор схем',
+  body: (
+    <p>
+      Выберите проект и схему в шапке. Добавляйте фигуры из «Палитры» и выбирайте элементы схемы на
+      вкладке «Слои».
+    </p>
+  ),
+  more: (
+    <p>
+      Чтобы изменить JSON черновика, откройте «Документ схемы». Для сохранения нужно право правки
+      проекта.
+    </p>
+  ),
+} satisfies SectionHelp;
+
 export const RECIPES_HELP = {
   title: 'Рецепты',
   body: (
