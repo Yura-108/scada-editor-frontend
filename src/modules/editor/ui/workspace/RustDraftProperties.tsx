@@ -1,6 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
+import { Tabs, tabPanelProps } from '@/shared/ui/Tabs';
+import { RustNodeProperties } from './RustNodeProperties';
+import { RustAppearance } from './RustAppearance';
+import { RustTagBinding } from './RustTagBinding';
+import { RustEvents } from './RustEvents';
+import { useMemo, useState } from 'react';
 import { useCurrentProjectGrant } from '@/core/access';
 import { RUST_MAX_COORDINATE } from '@/core/scene';
 import { Button } from '@/shared/ui/Button';
@@ -8,7 +13,9 @@ import { Field, useFieldContext } from '@/shared/ui/field/Field';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { PickerSelect } from '@/shared/ui/field/PickerSelect';
 import { useEditorStore } from '../../model/editorStore';
-import { setRustShapePosition } from '../../model/saveRustDraft';
+import { runRustAction } from '../../model/rustCanvas';
+import type { Box } from '../../lib/rustGeometry';
+const fields = { x: 'X', y: 'Y', w: 'Ширина', h: 'Высота', rotation: 'Поворот, °' } as const;
 import { SaveButton } from '../tools-panel/SaveButton';
 
 function CoordinateInput({
@@ -17,7 +24,7 @@ function CoordinateInput({
   value,
 }: {
   shapeKey: string;
-  axis: 'x' | 'y';
+  axis: keyof Box;
   value: number;
 }) {
   const field = useFieldContext();
@@ -26,16 +33,20 @@ function CoordinateInput({
       id={field?.id}
       className="min-w-0 w-full"
       value={value}
-      min={-RUST_MAX_COORDINATE}
+      min={axis === 'w' || axis === 'h' ? 1 : -RUST_MAX_COORDINATE}
       max={RUST_MAX_COORDINATE}
-      onCommit={(next) => setRustShapePosition(shapeKey, axis, next)}
+      onCommit={(next) => runRustAction({ [axis]: next }, [shapeKey])}
     />
   );
 }
 
 export function RustDraftProperties() {
+  const [tab, setTab] = useState<'view' | 'tags' | 'events'>('view');
   const elements = useEditorStore((state) => state.elements);
-  const selected = useEditorStore((state) => state.selectedIds[0]);
+  const selected = useEditorStore((state) =>
+    state.selectedIds.length === 1 ? state.selectedIds[0] : undefined,
+  );
+  const count = useEditorStore((state) => state.selectedIds.length);
   const selectMultiple = useEditorStore((state) => state.selectMultiple);
   const isSaving = useEditorStore((state) => state.isSaving);
   const scene = useEditorStore((state) => state.scene);
@@ -46,20 +57,38 @@ export function RustDraftProperties() {
   );
   const save = useEditorStore((state) => state.exportScene);
   const canEdit = useCurrentProjectGrant().edit;
+  const root = elements.find((e) => e.rustDrawing);
   const items = useMemo(
     () =>
       elements.flatMap((element) =>
-        element.rustShape
-          ? [{ value: element.key, label: element.label || element.rustShape.shape }]
-          : [],
+        element.rustInstance || (element.rustDrawing && element !== root)
+          ? [
+              {
+                value: element.key,
+                label:
+                  (element.rustInstance ? 'Экземпляр · ' : 'Компонент · ') +
+                  (element.label || element.key),
+              },
+            ]
+          : element.rustShape
+            ? [{ value: element.key, label: element.label || element.rustShape.shape }]
+            : [],
       ),
-    [elements],
+    [elements, root],
+  );
+  const node = elements.find(
+    (e) => e !== root && e.key === selected && (e.rustInstance || e.rustDrawing),
   );
   const shape = elements.find((element) => element.key === selected && element.rustShape);
+  const component =
+    shape && elements.find((e) => e.rustDrawing?.key === shape.rustShape?.component)?.rustDrawing;
+  const item = component?.drawing.find((s) => s.key === shape?.rustShape?.shape);
   return (
     <div className="space-y-3 p-3">
       <div className="flex items-center justify-between gap-2 pr-9">
-        <p className="text-sm font-medium">{canEdit ? 'Положение фигуры' : 'Только просмотр'}</p>
+        <p className="text-sm font-medium">
+          {canEdit ? (node ? 'Свойства компонента' : 'Свойства фигуры') : 'Только просмотр'}
+        </p>
         {canEdit && !promote && <SaveButton canSave />}
       </div>
       {canEdit && promote && (
@@ -102,25 +131,76 @@ export function RustDraftProperties() {
           <PickerSelect
             aria-label="Фигура"
             className="w-full"
-            placeholder="Выберите фигуру"
+            placeholder="Фигура или компонент"
             emptyText="В схеме нет доступных для правки фигур"
-            value={shape?.key ?? null}
+            value={node?.key ?? shape?.key ?? null}
             items={items}
             onValueChange={(key) => selectMultiple([key])}
           />
-          {shape && (
-            <fieldset disabled={isSaving} className="grid grid-cols-2 gap-2">
-              {(['x', 'y'] as const).map((axis) => (
-                <Field key={axis} label={axis.toUpperCase()} size="sm" className="min-w-0">
-                  <CoordinateInput
-                    key={shape.key}
-                    shapeKey={shape.key}
-                    axis={axis}
-                    value={shape[axis]}
-                  />
-                </Field>
-              ))}
+          {node && (
+            <fieldset key={node.key} disabled={isSaving} className="min-w-0 space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                {(Object.keys(fields) as (keyof Box)[]).map((axis) => (
+                  <Field key={axis} label={fields[axis]} size="sm" className="min-w-0">
+                    <CoordinateInput
+                      shapeKey={node.key}
+                      axis={axis}
+                      value={(node.rustInstance ?? node.rustDrawing)!.place[axis] ?? 0}
+                    />
+                  </Field>
+                ))}
+              </div>
+              <RustNodeProperties node={node} />
             </fieldset>
+          )}
+          {count > 1 && <p className="text-sm">Выбрано фигур — {count}</p>}
+          {shape && component && item && (
+            <>
+              <Tabs
+                id="rust-properties"
+                aria-label="Свойства фигуры"
+                value={tab}
+                onValueChange={setTab}
+                stretch
+                items={[
+                  { value: 'view', label: 'Вид' },
+                  { value: 'tags', label: 'Теги' },
+                  { value: 'events', label: 'События' },
+                ]}
+              />
+              <fieldset
+                {...tabPanelProps('rust-properties', tab)}
+                key={shape.key}
+                disabled={isSaving}
+                className="min-w-0 space-y-3"
+              >
+                {tab === 'tags' ? (
+                  <RustTagBinding component={component} shape={item} id={shape.key} />
+                ) : tab === 'events' ? (
+                  <RustEvents component={component} id={shape.key} />
+                ) : (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      Shift + клик добавляет к выделению. Потяните угол рамки для изменения размера
+                      или круг для поворота.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(Object.keys(fields) as (keyof Box)[]).map((axis) => (
+                        <Field key={axis} label={fields[axis]} size="sm" className="min-w-0">
+                          <CoordinateInput
+                            key={shape.key}
+                            shapeKey={shape.key}
+                            axis={axis}
+                            value={axis === 'rotation' ? (shape.rustRotation ?? 0) : shape[axis]}
+                          />
+                        </Field>
+                      ))}
+                    </div>
+                    <RustAppearance component={component} shape={item} id={shape.key} />
+                  </>
+                )}
+              </fieldset>
+            </>
           )}
         </>
       )}

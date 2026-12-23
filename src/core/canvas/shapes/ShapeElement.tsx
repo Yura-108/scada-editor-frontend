@@ -1,28 +1,29 @@
-"use client";
+'use client';
 
-import React from "react";
-import { DiagramElement, LeafElement } from "@/core/scene";
-import {getRenderedElementWith} from "@/core/scene";
-import { EditorRenderContext } from "../types";
-import { PolygonShapeElement } from "./PolygonShapeElement";
-import { CircleShapeElement } from "./CircleShapeElement";
-import { LineShapeElement } from "./LineShapeElement";
-import { RectShapeElement } from "./RectShapeElement";
-import { TextShapeElement } from "./TextShapeElement";
-import { CheckboxShapeElement } from "./CheckboxShapeElement";
-import { ProgressBarShapeElement } from "./ProgressBarShapeElement";
-import { ButtonShapeElement } from "./ButtonShapeElement";
-import { ToggleShapeElement } from "./ToggleShapeElement";
-import { SliderShapeElement } from "./SliderShapeElement";
-import { DropdownShapeElement } from "./DropdownShapeElement";
-import { InputShapeElement } from "./InputShapeElement";
-import { ImageShapeElement } from "./ImageShapeElement";
-import { GaugeShapeElement } from "./GaugeShapeElement";
-import { TableShapeElement } from "./TableShapeElement";
-import { TrendShapeElement } from "./TrendShapeElement";
-import { ChartShapeElement } from "./ChartShapeElement";
-import { ArcShapeElement } from "./ArcShapeElement";
-import { CurveShapeElement } from "./CurveShapeElement";
+import { Group } from 'react-konva';
+import React from 'react';
+import { DiagramElement, LeafElement } from '@/core/scene';
+import { getRenderedElementWith } from '@/core/scene';
+import { EditorRenderContext } from '../types';
+import { PolygonShapeElement } from './PolygonShapeElement';
+import { CircleShapeElement } from './CircleShapeElement';
+import { LineShapeElement } from './LineShapeElement';
+import { RectShapeElement } from './RectShapeElement';
+import { TextShapeElement } from './TextShapeElement';
+import { CheckboxShapeElement } from './CheckboxShapeElement';
+import { ProgressBarShapeElement } from './ProgressBarShapeElement';
+import { ButtonShapeElement } from './ButtonShapeElement';
+import { ToggleShapeElement } from './ToggleShapeElement';
+import { SliderShapeElement } from './SliderShapeElement';
+import { DropdownShapeElement } from './DropdownShapeElement';
+import { InputShapeElement } from './InputShapeElement';
+import { ImageShapeElement } from './ImageShapeElement';
+import { GaugeShapeElement } from './GaugeShapeElement';
+import { TableShapeElement } from './TableShapeElement';
+import { TrendShapeElement } from './TrendShapeElement';
+import { ChartShapeElement } from './ChartShapeElement';
+import { ArcShapeElement } from './ArcShapeElement';
+import { CurveShapeElement } from './CurveShapeElement';
 
 interface ShapeElementProps {
   el: DiagramElement;
@@ -47,7 +48,15 @@ interface ShapeElementProps {
  * стора: раньше эти же данные читались из общего контекста, и любое изменение
  * схемы перерисовывало все фигуры сразу.
  */
-function ShapeElementBase({ el, ctx, isSelected, isEditing, focusedCell, stateId, runtime }: ShapeElementProps) {
+function ShapeElementBase({
+  el,
+  ctx,
+  isSelected,
+  isEditing,
+  focusedCell,
+  stateId,
+  runtime,
+}: ShapeElementProps) {
   const { snap, updateElementVisual, onElementClick, closeMenu, themeColors } = ctx;
   // Именно `…With`, а не `getRenderedElement`: тот читает активное состояние из стора
   // нереактивно, и фигура под `React.memo` не узнавала бы о его смене.
@@ -58,11 +67,18 @@ function ShapeElementBase({ el, ctx, isSelected, isEditing, focusedCell, stateId
   // так `stateId`/`runtime` и потерялись бы у половины типов.
   const leafProps = { el, isSelected, snap, onElementClick, updateElementVisual, stateId, runtime };
 
-  if (rendered.type === "polygon") {
-    return <PolygonShapeElement {...leafProps} rendered={rendered} themeColors={themeColors} closeMenu={closeMenu} />;
+  if (rendered.type === 'polygon') {
+    return (
+      <PolygonShapeElement
+        {...leafProps}
+        rendered={rendered}
+        themeColors={themeColors}
+        closeMenu={closeMenu}
+      />
+    );
   }
 
-  if (rendered.type === "circle") {
+  if (rendered.type === 'circle') {
     return (
       <CircleShapeElement
         {...leafProps}
@@ -74,19 +90,19 @@ function ShapeElementBase({ el, ctx, isSelected, isEditing, focusedCell, stateId
     );
   }
 
-  if (rendered.type === "line") {
+  if (rendered.type === 'line') {
     return <LineShapeElement {...leafProps} rendered={rendered} themeColors={themeColors} />;
   }
 
-  if (rendered.type === "arc") {
+  if (rendered.type === 'arc') {
     return <ArcShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "curve") {
+  if (rendered.type === 'curve') {
     return <CurveShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "text") {
+  if (rendered.type === 'text') {
     return (
       <TextShapeElement
         {...leafProps}
@@ -96,39 +112,39 @@ function ShapeElementBase({ el, ctx, isSelected, isEditing, focusedCell, stateId
     );
   }
 
-  if (rendered.type === "checkbox") {
+  if (rendered.type === 'checkbox') {
     return <CheckboxShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "progress_bar") {
+  if (rendered.type === 'progress_bar') {
     return <ProgressBarShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "button") {
+  if (rendered.type === 'button') {
     return <ButtonShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "toggle") {
+  if (rendered.type === 'toggle') {
     return <ToggleShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "slider") {
+  if (rendered.type === 'slider') {
     return <SliderShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "dropdown") {
+  if (rendered.type === 'dropdown') {
     return <DropdownShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "input") {
+  if (rendered.type === 'input') {
     return <InputShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "gauge") {
+  if (rendered.type === 'gauge') {
     return <GaugeShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "table") {
+  if (rendered.type === 'table') {
     return (
       <TableShapeElement
         {...leafProps}
@@ -139,15 +155,15 @@ function ShapeElementBase({ el, ctx, isSelected, isEditing, focusedCell, stateId
     );
   }
 
-  if (rendered.type === "trend") {
+  if (rendered.type === 'trend') {
     return <TrendShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "chart") {
+  if (rendered.type === 'chart') {
     return <ChartShapeElement {...leafProps} />;
   }
 
-  if (rendered.type === "image") {
+  if (rendered.type === 'image') {
     return <ImageShapeElement {...leafProps} />;
   }
 
@@ -155,4 +171,24 @@ function ShapeElementBase({ el, ctx, isSelected, isEditing, focusedCell, stateId
 }
 
 /** Мемоизировано: пропы — сам элемент, стабильный ctx и несколько примитивов. */
-export const ShapeElement = React.memo(ShapeElementBase);
+// rotation поворачивает всю фигуру, rotate остаётся углом её содержимого (например, дуги).
+export const ShapeElement = React.memo(function ShapeElement(props: ShapeElementProps) {
+  const { el } = props;
+  const node = <ShapeElementBase {...props} />;
+  const opacity =
+    el.explicitShapeText && el.type !== 'image' && 'opacity' in el ? el.opacity : undefined;
+  return el.rustRotation || (opacity !== undefined && opacity !== 1) ? (
+    <Group
+      x={el.x}
+      y={el.y}
+      offsetX={el.x}
+      offsetY={el.y}
+      rotation={el.rustRotation}
+      opacity={opacity}
+    >
+      {node}
+    </Group>
+  ) : (
+    node
+  );
+});

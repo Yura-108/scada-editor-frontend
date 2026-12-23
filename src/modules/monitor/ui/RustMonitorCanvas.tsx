@@ -34,7 +34,10 @@ function Drawing({ node, values, ctx }: DrawingProps) {
         key={el.key}
         x={el.x}
         y={el.y}
-        rotation={'rotate' in el && typeof el.rotate === 'number' ? el.rotate : undefined}
+        rotation={
+          el.rustRotation ??
+          ('rotate' in el && typeof el.rotate === 'number' ? el.rotate : undefined)
+        }
         opacity={'opacity' in el && typeof el.opacity === 'number' ? el.opacity : undefined}
       >
         {sortByZIndex(el.children.map((key) => byKey.get(key)!)).map(shape)}

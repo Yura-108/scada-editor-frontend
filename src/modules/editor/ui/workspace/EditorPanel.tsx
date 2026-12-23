@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useRustPointer } from '../canvas/hooks/useRustPointer';
 import { Canvas } from '../canvas';
 import { PlacementHint } from '../canvas/PlacementHint';
 import { useEditorStore } from '../../model/editorStore';
@@ -17,13 +19,27 @@ import { useSceneCameraMemory } from '../canvas/hooks/useSceneCameraMemory';
 export function EditorPanel() {
   const isVersionPreview = useEditorStore((s) => s.versionPreview !== null);
   const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
+  const scene = useEditorStore((s) => s.scene);
+  useEffect(
+    () => () => {
+      const state = useEditorStore.getState();
+      if (
+        state.pendingPlacement?.rustScene ||
+        (state.pendingPlacement && state.scene?.backend === 'rust')
+      )
+        state.setPendingPlacement(null);
+    },
+    [scene, isVersionPreview],
+  );
+  const { handlers, overlay } = useRustPointer(isRustDraft && !isVersionPreview);
   // Каждая сцена помнит своё положение камеры (у монитора память своя).
   useSceneCameraMemory('editor');
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full" {...handlers}>
       <Canvas readOnly={isVersionPreview || isRustDraft} archive={isRustDraft} />
-      {!isRustDraft && <PlacementHint />}
+      {overlay}
+      {!isVersionPreview && <PlacementHint />}
     </div>
   );
 }
