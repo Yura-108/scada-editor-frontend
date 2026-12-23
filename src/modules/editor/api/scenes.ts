@@ -1,3 +1,4 @@
+import { RustValidationError, validationIssues } from '../lib/rustValidation';
 import { errorTextFromBody } from '@/core/access';
 import { readRustScene } from '@/core/project';
 import type { DiagramElement, SceneType } from '@/core/scene';
@@ -71,6 +72,8 @@ export async function requestCreateScene(
 
   if (!res.ok) {
     const text = await res.text();
+    const issues = validationIssues(res.status, text);
+    if (issues.length) throw new RustValidationError(issues);
     throw new Error(errorTextFromBody(res.status, text));
   }
 

@@ -96,6 +96,7 @@ export function RustDraftProperties() {
           Сохранить ручную версию
         </Button>
       )}
+      <SceneIssues />
       {merge && (
         <section role="status" className="space-y-1 break-words text-sm">
           <p>
@@ -205,5 +206,47 @@ export function RustDraftProperties() {
         </>
       )}
     </div>
+  );
+}
+
+function SceneIssues() {
+  const validation = useEditorStore((state) => state.scene?.rustValidation);
+  const elements = useEditorStore((state) => state.elements);
+  const selectMultiple = useEditorStore((state) => state.selectMultiple);
+  const canEdit = useCurrentProjectGrant().edit;
+  if (!validation) return null;
+  const root = elements.find((e) => e.rustDrawing);
+  return (
+    <section
+      role={validation.warning ? 'status' : 'alert'}
+      className="space-y-2 break-words text-sm"
+    >
+      <p className={validation.warning ? 'font-medium' : 'font-medium text-destructive'}>
+        {validation.warning ? 'Черновик сохранён с предупреждениями' : 'Схема не сохранена'}
+      </p>
+      {validation.issues.map(({ field, message, label, nodeKey }, index) => {
+        const target =
+          nodeKey &&
+          elements.find((e) => e.rustDrawing?.key === nodeKey || e.rustInstance?.key === nodeKey);
+        return (
+          <div key={index} className="space-y-1">
+            {target && target !== root && canEdit ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="max-w-full"
+                onClick={() => selectMultiple([target.key])}
+              >
+                <span className="truncate">{label}</span>
+              </Button>
+            ) : (
+              label && <p>{label}</p>
+            )}
+            <p>{message}</p>
+            <p className="break-all text-xs text-muted-foreground">{field}</p>
+          </div>
+        );
+      })}
+    </section>
   );
 }

@@ -1,11 +1,11 @@
-// Контракт SCADA v1.26.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
+// Контракт SCADA v1.28.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
 type ScriptValue = number | boolean | string;
 type Quality = "good" | "bad";
 interface Scope { $quality(path: string): Quality; readonly $device: string | null; readonly $parent: Scope; [name: string]: any; }
 interface ReadonlyScope { $quality(path: string): Quality; readonly $device: string | null; readonly $parent: ReadonlyScope; readonly [name: string]: any; }
 interface Project { [name: string]: any; }
 
-/** Проект: project.ALARM_LINE1 — внутренний тег корня, project['CIP.V101'].ST — устройство по пути. */
+/** Проект: project.ALARM_LINE1 — внутренний тег проекта (адрес — префикс проекта и имя), project['CIP.V101'].ST — устройство по пути. */
 declare const project: Project;
 
 /** Таблица данных проекта: data('таблица') — все строки, data('таблица', 'ключ') — одна; только чтение. */

@@ -16,6 +16,7 @@ import { editorSession } from './editorSession';
 import { editorStore } from './editorStoreRef';
 import { applyLoadedScene, getErrorMessage, markSceneSaved } from './editorStoreInternals';
 import { withSaveLock } from './saveFlow';
+import { RustValidationError, sceneIssues } from '../lib/rustValidation';
 import { requestSaveRustScene } from '../api/saveRustScene';
 
 export function setRustShapePosition(key: string, axis: 'x' | 'y', value: number) {
@@ -60,6 +61,7 @@ export async function saveRustDraft(options?: Parameters<SaveSlice['exportScene'
       editorSession.documentGeneration === generation &&
       store.getState().scene === scene;
 
+    let submitted = document;
     store.setState({ isSaving: true });
     try {
       const edits = collectRustPositionEdits(document, baseline, elements);
@@ -85,8 +87,9 @@ export async function saveRustDraft(options?: Parameters<SaveSlice['exportScene'
       }
 
       dropScene(projectId, sceneId);
+      submitted = applyRustPositionEdits(base, edits);
       const result = await requestSaveRustScene(sceneId, projectId, {
-        document: applyRustPositionEdits(base, edits),
+        document: submitted,
         basedOnVersion,
         saveKind: options?.kind === 'AUTOSAVE' ? 'autosave' : 'manual',
       });
@@ -112,6 +115,14 @@ export async function saveRustDraft(options?: Parameters<SaveSlice['exportScene'
       return true;
     } catch (error) {
       if (!isCurrent()) return false;
+      if (error instanceof RustValidationError) {
+        store.setState({
+          scene: {
+            ...scene,
+            rustValidation: { warning: false, issues: sceneIssues(submitted, error.issues) },
+          },
+        });
+      }
       const message = getErrorMessage(error, 'Не удалось сохранить схему');
       if (options?.silent) {
         if (message !== store.getState().autosaveError) toast.error(message);

@@ -1,3 +1,4 @@
+import { RustValidationError, validationIssues } from '../lib/rustValidation';
 import { rustProblemOf } from '@/shared/api/rustProblem';
 import { validateRustDocument } from '../lib/validateRustDocument';
 import { readRustSaveConflict, SaveConflictError } from '@/core/project';
@@ -7,7 +8,7 @@ import type { ProjectDocument } from '@/shared/contracts/rust/ProjectDocument';
 import type { VersionContent } from '@/shared/contracts/rust/VersionContent';
 import type { SaveRequest } from '@/shared/contracts/rust/SaveRequest';
 
-export class AddressPrefixError extends Error {}
+export class AddressPrefixError extends RustValidationError {}
 
 export async function loadProjectBranches(id: number): Promise<string[]> {
   const response = await fetch('/api/auth/admin/projects/' + id + '/branches', {
@@ -54,19 +55,10 @@ async function settingsRequest(
       /* Ошибки шлюза могут быть текстовыми. */
     }
     const problem = rustProblemOf(payload);
-    if (
-      response.status === 400 &&
-      problem?.code === 'validation_failed' &&
-      Array.isArray(problem.errors)
-    ) {
-      const issue = problem.errors.find((item) => item?.field === 'document.addressPrefix');
-      if (issue)
-        throw new AddressPrefixError(
-          typeof issue.message === 'string' && issue.message
-            ? issue.message
-            : 'Выберите ветку проекта.',
-        );
-    }
+    const issues = validationIssues(response.status, payload);
+    if (issues.some((issue) => issue.field === 'document.addressPrefix'))
+      throw new AddressPrefixError(issues);
+    if (issues.length) throw new RustValidationError(issues);
     if (
       response.status === 503 &&
       (problem?.reason === 'access_not_ready' || problem?.code === 'access_not_ready')

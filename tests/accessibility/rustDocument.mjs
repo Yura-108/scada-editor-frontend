@@ -102,6 +102,10 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
               return fail(400, 'validation_failed', {
                 errors: [
                   {
+                    field: 'document.internalTags[0].name',
+                    message: 'Имя занято в компоненте «Бак»',
+                  },
+                  {
                     field: 'document.internalTags[0].storage.formula',
                     message: 'Проверьте формулу',
                   },
@@ -171,7 +175,12 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
       await choose('BR1.P2');
       await save.click();
       await dialog.getByText('Проект · Формула · Расход: Проверьте формулу').waitFor();
+      const tagName = dialog.getByRole('textbox', { name: 'Проект · Имя внутреннего тега' });
+      assert.equal(await tagName.inputValue(), 'Расход');
+      await dialog.getByText('Имя занято в компоненте «Бак»').waitFor();
+      await tagName.fill('Расход_2');
       await save.click();
+      assert.equal(writes[1].document.internalTags[0].name, 'Расход_2');
       await btn('Сравнить с версией 8').click();
       await dialog.getByLabel('Документ на сервере').waitFor();
       await dialog.getByRole('tab', { name: 'JSON' }).click();

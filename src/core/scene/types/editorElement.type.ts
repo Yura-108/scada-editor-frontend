@@ -15,6 +15,13 @@ export type SceneType = {
   backend?: 'rust';
   rustDocument?: SceneDocument;
   rustVersionKind?: import('@/shared/contracts/rust/VersionKind').VersionKind;
+  rustValidation?: {
+    warning: boolean;
+    issues: (import('@/shared/contracts/rust/FieldError').FieldError & {
+      nodeKey?: string;
+      label?: string;
+    })[];
+  };
   rustMerge?: import('@/shared/contracts/rust/MergeReport').MergeReport;
 };
 

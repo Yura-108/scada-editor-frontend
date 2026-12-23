@@ -1,3 +1,9 @@
+import {
+  RustValidationError,
+  fieldIssues,
+  sceneIssues,
+  validationIssues,
+} from '../lib/rustValidation';
 import { validateRustDocument } from '../lib/validateRustDocument';
 import type { MergeReport } from '@/shared/contracts/rust/MergeReport';
 import {
@@ -33,10 +39,18 @@ export async function requestSaveRustScene(
     const conflict = readRustSaveConflict(payload);
     if (conflict) return { conflict };
   }
+  const issues = validationIssues(response.status, payload);
+  if (issues.length) throw new RustValidationError(issues);
   if (!response.ok) throw new Error(errorTextFromBody(response.status, text));
 
   try {
     const entry = await readRustScene(payload, projectId, sceneId);
+    const warnings = fieldIssues((payload as { warnings?: unknown }).warnings);
+    if (warnings.length && entry.scene.rustDocument)
+      entry.scene.rustValidation = {
+        warning: true,
+        issues: sceneIssues(entry.scene.rustDocument, warnings),
+      };
     const { merge } = payload as { merge?: MergeReport };
     if (
       merge &&

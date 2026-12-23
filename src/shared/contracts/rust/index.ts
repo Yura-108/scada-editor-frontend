@@ -1,6 +1,6 @@
-// Контракт SCADA v1.26.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
+// Контракт SCADA v1.28.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
 
-export const CONTRACT_VERSION = "1.26.0";
+export const CONTRACT_VERSION = "1.28.0";
 
 export * from "./ErrorCode";
 export * from "./FieldError";
@@ -184,6 +184,10 @@ export * from "./AutobindRequest";
 export * from "./AutobindItem";
 export * from "./ChangedScene";
 export * from "./AutobindReport";
+export * from "./InternalTagRef";
+export * from "./InternalTagCheck";
+export * from "./TagNameOwner";
+export * from "./InternalTagCheckResult";
 export * from "./Severity";
 export * from "./IssueCode";
 export * from "./ReleaseIssue";

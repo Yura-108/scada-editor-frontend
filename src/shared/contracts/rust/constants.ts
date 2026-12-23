@@ -1,4 +1,4 @@
-// Контракт SCADA v1.26.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
+// Контракт SCADA v1.28.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
 
 /** Строк на странице журнала действий, если limit не задан. */
 export const ACTION_LOG_PAGE_DEFAULT = 100;
@@ -230,6 +230,9 @@ export const EDITOR_TEMPLATE = "/api/v1/editor/templates/{templateId}";
 
 /** POST, edit в проекте: тело UpgradeRequest, ответ UpgradeReport. */
 export const EDITOR_TEMPLATE_UPGRADE = "/api/v1/editor/projects/{projectId}/templates/{templateId}/upgrade";
+
+/** POST, edit в проекте: тело InternalTagCheck, ответ InternalTagCheckResult. */
+export const EDITOR_INTERNAL_TAG_CHECK = "/api/v1/editor/projects/{projectId}/internal-tags/check";
 
 /** Наибольшее число сцен в запросе перевода экземпляров. */
 export const UPGRADE_SCENES_MAX = 1000;

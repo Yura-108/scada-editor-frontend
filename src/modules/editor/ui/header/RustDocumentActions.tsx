@@ -2,204 +2,18 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { fetchSceneWithVersion, SaveConflictError, type SaveConflict } from '@/core/project';
-import { RustConflictReview } from './RustConflictReview';
-import { RustSettingsHistory } from './RustSettingsHistory';
-import { RustAddressPrefix } from './RustAddressPrefix';
-import { AddressPrefixError } from '../../api/rustProjectSettings';
+import { fetchSceneWithVersion } from '@/core/project';
 import { canEditRustSettings } from '../../model/canEditRustSettings';
 import { useCurrentProjectGrant } from '@/core/access';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
 import type { ProjectDocument } from '@/shared/contracts/rust/ProjectDocument';
-import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
 import { Button } from '@/shared/ui/Button';
-import Modal from '@/shared/ui/dialog/Modal';
-import { confirmModal } from '@/shared/ui/dialog/confirmModal';
-import { RustDocumentFields, useRustDocument } from './RustDocumentFields';
 
 import { loadRustSettings, saveRustSettings } from '../../api/rustProjectSettings';
 import { useEditorStore } from '../../model/editorStore';
 import { saveRustSceneDocument } from '../../model/saveRustDraft';
 
-type DocumentEditor = {
-  projectId?: number;
-  history?: { allowed: () => boolean; onSaved?: () => void };
-  title: string;
-  document: SceneDocument | ProjectDocument;
-  version: number;
-  latest: () => Promise<{ document: unknown; version: number | null | undefined }>;
-  save: (text: unknown, reviewedVersion?: number) => Promise<unknown>;
-};
-
-function DocumentDialog({ editor, close }: { editor: DocumentEditor; close: () => void }) {
-  const [history, setHistory] = useState(false);
-  const settings = editor.projectId !== undefined;
-  const initialPrefix = settings ? ((editor.document as ProjectDocument).addressPrefix ?? '') : '';
-  const [prefix, setPrefix] = useState(initialPrefix);
-  const [prefixError, setPrefixError] = useState('');
-  const initial = JSON.stringify(
-    settings ? { ...editor.document, addressPrefix: undefined } : editor.document,
-    null,
-    2,
-  );
-  const draft = useRustDocument(initial);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [review, setReview] = useState<{ conflict: SaveConflict; reviewed?: number }>();
-  const { conflict, reviewed } = review ?? {};
-  const changed = draft.dirty || prefix !== initialPrefix;
-  async function submit() {
-    setError('');
-    setPrefixError('');
-    let document: unknown;
-    try {
-      document = JSON.parse(draft.text());
-    } catch {
-      setError('Исправьте синтаксис JSON.');
-      return;
-    }
-    if (
-      !document ||
-      typeof document !== 'object' ||
-      !('v' in document) ||
-      document.v !== MODEL_FORMAT_VERSION
-    ) {
-      setError(`Укажите версию формата v = ${MODEL_FORMAT_VERSION}.`);
-      return;
-    }
-    if (settings) {
-      if ('addressPrefix' in document) {
-        setPrefixError('Удалите addressPrefix из JSON и выберите ветку в списке выше.');
-        return;
-      }
-      if (prefix) Object.assign(document, { addressPrefix: prefix });
-    }
-    if (
-      reviewed &&
-      !(await confirmModal({
-        title: 'Сохранить ваш JSON поверх версии ' + reviewed + '?',
-        description:
-          'Правки из этой версии, которые вы не перенесли в свой документ, будут потеряны.',
-        confirmLabel: 'Сохранить поверх',
-        danger: true,
-      }))
-    )
-      return;
-    setSaving(true);
-    try {
-      if (!(await draft.confirmSave())) return;
-      await editor.save(document, reviewed);
-      close();
-    } catch (cause) {
-      if (cause instanceof AddressPrefixError) {
-        setPrefixError(cause.message);
-        return;
-      }
-      if (cause instanceof SaveConflictError) {
-        setReview({ conflict: cause.conflict });
-        return;
-      }
-      setError(
-        cause instanceof Error ? draft.errorLabel(cause.message) : 'Не удалось сохранить документ',
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-  async function dismiss() {
-    if (saving) return;
-    if (
-      changed &&
-      !(await confirmModal({
-        title: 'Закрыть без сохранения?',
-        confirmLabel: 'Закрыть',
-        danger: true,
-      }))
-    )
-      return;
-    close();
-  }
-  if (history && editor.history && editor.projectId !== undefined)
-    return (
-      <RustSettingsHistory
-        id={editor.projectId}
-        current={editor.version}
-        prefix={initialPrefix}
-        {...editor.history}
-        back={() => setHistory(false)}
-        close={close}
-      />
-    );
-  return (
-    <Modal
-      open
-      onClose={() => void dismiss()}
-      closeOnOverlay={false}
-      title={editor.title}
-      description={`Версия документа ${editor.version}`}
-      size="xl"
-      footer={
-        <>
-          {editor.history && (
-            <Button
-              variant="secondary"
-              disabled={saving || changed}
-              title={changed ? 'Сохраните изменения перед просмотром истории' : undefined}
-              onClick={() => setHistory(true)}
-            >
-              История настроек
-            </Button>
-          )}
-          <Button variant="secondary" disabled={saving} onClick={() => void dismiss()}>
-            Отмена
-          </Button>
-          <Button disabled={saving || !changed} onClick={() => void submit()}>
-            {saving ? 'Сохранение…' : 'Сохранить'}
-          </Button>
-        </>
-      }
-    >
-      {editor.projectId !== undefined && (
-        <RustAddressPrefix
-          id={editor.projectId}
-          value={prefix}
-          onChange={(v) => {
-            setPrefix(v);
-            setPrefixError('');
-          }}
-          disabled={saving}
-          error={prefixError}
-        />
-      )}
-      <RustDocumentFields
-        draft={draft}
-        label={settings ? 'Остальные настройки JSON' : 'Документ JSON'}
-        readOnly={saving}
-        compact={!!conflict}
-      />
-      {conflict && (
-        <RustConflictReview
-          key={conflict.current_version}
-          conflict={conflict}
-          load={editor.latest}
-          reviewed={reviewed}
-          onReview={(version) =>
-            setReview((current) =>
-              current?.conflict === conflict ? { conflict, reviewed: version } : current,
-            )
-          }
-          busy={saving}
-        />
-      )}
-      {error && (
-        <p className="mt-2 text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
-    </Modal>
-  );
-}
-
+import { DocumentDialog, type DocumentEditor } from './RustDocumentDialog';
 export function RustDocumentActions() {
   const project = useEditorStore((state) => state.currentProject);
   const scene = useEditorStore((state) => state.scene);
@@ -216,6 +30,7 @@ export function RustDocumentActions() {
     setEditor({
       title: 'Документ схемы',
       document: scene.rustDocument,
+      validation: scene.rustValidation,
       version: sceneVersion,
       async latest() {
         const latest = await fetchSceneWithVersion(scene.project_id!, scene.id, { fresh: true });

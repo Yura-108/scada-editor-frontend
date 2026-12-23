@@ -90,7 +90,11 @@ it('сохраняет ручную версию после авто с доку
   const fetchMock = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(
-      Response.json({ version: { ...version, versionNo: 8, kind: 'autosave' }, document }),
+      Response.json({
+        version: { ...version, versionNo: 8, kind: 'autosave' },
+        document,
+        warnings: [{ field: 'document.root.children[3]', message: 'Имя занято' }, null],
+      }),
     )
     .mockResolvedValueOnce(
       Response.json({ version: { ...version, versionNo: 10 }, document, merge }),
@@ -99,9 +103,14 @@ it('сохраняет ручную версию после авто с доку
   const save = useEditorStore.getState().exportScene;
   const auto = { silent: true, kind: 'AUTOSAVE' } as const;
   expect(await save(auto)).toBe(true);
+  expect(useEditorStore.getState().scene?.rustValidation).toEqual({
+    warning: true,
+    issues: [{ field: 'document.root.children[3]', message: 'Имя занято' }],
+  });
   expect(useEditorStore.getState().isDirty).toBe(false);
   expect(await save(auto)).toBe(false);
   expect(await save()).toBe(true);
+  expect(useEditorStore.getState().scene?.rustValidation).toBeUndefined();
   expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
     document,
     basedOnVersion: 8,
@@ -116,6 +125,64 @@ it('сохраняет ручную версию после авто с доку
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
+it('снимает предупреждения при следующем авто и оставляет черновик при отказе ручной записи', async () => {
+  const entry = await readRustScene({ document: scene, version }, 7, 70);
+  useEditorStore.setState({
+    currentProject: {
+      id: 7,
+      name: 'Проект',
+      access: { edit: true, view: true, operate: false, level: 1 },
+    },
+    sceneSource: 'draft',
+  });
+  applyLoadedScene(entry.scene, 7, entry.elements);
+  const change = (x: number) =>
+    setRustShapePosition(entry.elements.find((e) => e.rustShape?.shape === 'target')!.key, 'x', x);
+  const issues = [
+    { field: 'document.root.children[5]', message: 'Неизвестный узел' },
+    { field: 'document.root.children[6]', message: 'Другой автор' },
+  ];
+  const auto = (versionNo: number, warnings?: typeof issues) =>
+    Response.json({
+      document: scene,
+      version: { ...version, versionNo, kind: 'autosave' },
+      warnings,
+    });
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(auto(8, issues))
+      .mockResolvedValueOnce(auto(9, [issues[1]]))
+      .mockResolvedValueOnce(auto(10))
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            code: 'validation_failed',
+            type: 'urn:scada:problem:validation_failed',
+            errors: issues,
+          },
+          { status: 400 },
+        ),
+      ),
+  );
+  const state = useEditorStore.getState;
+  for (const [x, expected] of [
+    [48, issues],
+    [58, [issues[1]]],
+    [68, undefined],
+  ] as const) {
+    change(x);
+    expect(await state().exportScene({ silent: true, kind: 'AUTOSAVE' })).toBe(true);
+    expect(state().scene?.rustValidation?.issues).toEqual(expected);
+    expect(state().isDirty).toBe(false);
+  }
+  change(78);
+  expect(await state().exportScene()).toBe(false);
+  expect(state().isDirty).toBe(true);
+  expect(state().sceneVersion).toBe(10);
+  expect(state().scene?.rustValidation).toEqual({ warning: false, issues });
+});
 afterEach(() => {
   useEditorStore.setState(useEditorStore.getInitialState());
   vi.unstubAllEnvs();
