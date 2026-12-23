@@ -1,6 +1,6 @@
 import { errorTextFromBody } from '@/core/access';
 import { readRustScene } from '@/core/project';
-import type { SceneType } from '@/core/scene';
+import type { DiagramElement, SceneType } from '@/core/scene';
 import type { SceneList } from '@/shared/contracts/rust/SceneList';
 // переедут в core/scene вместе с остальным lib (шаг 8)
 import { releaseVersionOf, type SceneSource } from '@/core/project';
@@ -57,7 +57,10 @@ export async function requestSceneList(
 }
 
 /** Новая сцена в проекте. */
-export async function requestCreateScene(name: string, projectId: number): Promise<SceneType> {
+export async function requestCreateScene(
+  name: string,
+  projectId: number,
+): Promise<{ scene: SceneType; elements: DiagramElement[] }> {
   const payload = { name, project_id: projectId };
 
   const res = await fetch('/api/editor/scene', {
@@ -72,6 +75,6 @@ export async function requestCreateScene(name: string, projectId: number): Promi
   }
 
   const id = res.headers.get('X-Rust-Scene-Id');
-  if (id) return (await readRustScene(await res.json(), projectId, Number(id))).scene;
-  return res.json();
+  if (id) return readRustScene(await res.json(), projectId, Number(id));
+  return { scene: await res.json(), elements: [] };
 }

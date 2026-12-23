@@ -119,18 +119,17 @@ async function createScene(set: EditorSet, get: () => EditorState, name?: string
     )?.trim();
     if (!sceneName) return;
 
-    const newScene = await requestCreateScene(sceneName, currentProject.id);
+    const { scene: newScene, elements } = await requestCreateScene(sceneName, currentProject.id);
     if (get().currentProject?.id !== currentProject.id || get().sceneSource !== 'draft') return;
     editorSession.sceneLoadSeq++;
     const versionNo = newScene.backend === 'rust' ? newScene.version : undefined;
     editorSession.newSceneCameraId = newScene.id;
 
     set({
-      // Новая сцена пуста: сбрасываем элементы предыдущей сцены, иначе они
-      // останутся на холсте с parentKey от СТАРОЙ сцены (неверная вложенность,
-      // а при сохранении окажутся отфильтрованы и потеряны).
+      // В Rust даже пустой лист содержит корневой компонент для вставки из палитры.
       ...emptyDocument(),
       scene: newScene,
+      elements,
       sceneList: [...get().sceneList, { id: newScene.id, name: newScene.name, versionNo }],
       ...noVersions(),
       sceneVersion: versionNo ?? null,

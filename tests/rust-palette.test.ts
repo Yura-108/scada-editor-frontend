@@ -9,6 +9,7 @@ import {
 import { makeRustShape, rustPalette } from '@/modules/editor/lib/rustPalette';
 import { runRustAction as act } from '@/modules/editor/model/rustCanvas';
 import { canvasLayout, dragChange } from '@/modules/editor/lib/rustCanvasLayout';
+import { placeRustNode } from '@/modules/editor/model/rustNodes';
 import { placeRustShape } from '@/modules/editor/model/placeRustShape';
 import { useEditorStore as store } from '@/modules/editor/model/editorStore';
 import { applyLoadedScene } from '@/modules/editor/model/editorStoreInternals';
@@ -246,4 +247,52 @@ it('блокирует вставку при смене сцены, без пр�
   });
   expect(await add()).toBe(false);
   expect(store.getState().isDirty).toBe(false);
+});
+
+it('сразу после создания схемы вставляет фигуру и компонент и сохраняет их без повторной загрузки', async () => {
+  await open();
+  const created = {
+    ...document,
+    name: 'Новая линия',
+    root: { ...document.root, key: 'new-root', drawing: [], frames: [], initialFrame: undefined },
+  };
+  const send = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      Response.json(
+        { document: created, version: { versionNo: 1, kind: 'manual' } },
+        { headers: { 'X-Rust-Scene-Id': '3' } },
+      ),
+    )
+    .mockImplementationOnce(async (_, init) =>
+      Response.json({
+        document: JSON.parse(String(init?.body)).document,
+        version: { versionNo: 2, kind: 'manual' },
+      }),
+    );
+  vi.stubGlobal('fetch', send);
+
+  await store.getState().createScene(created.name);
+  const { scene, elements, sceneVersion, isDirty } = store.getState();
+  expect(scene?.id).toBe(3);
+  expect(sceneVersion).toBe(1);
+  expect(isDirty).toBe(false);
+  expect(elements).toContainEqual(
+    expect.objectContaining({ canvas: { width: 800, height: 600, background: undefined } }),
+  );
+  expect(elements.some((el) => el.rustShape)).toBe(false);
+  expect(drawing().key).toBe('new-root');
+  expect(store.temporal.getState().pastStates).toHaveLength(0);
+  expect(await placeRustShape(scene!, 'rectangle', 40, 100)).toBe(true);
+  expect(await placeRustNode(scene!, 'component', { x: 60, y: 120 })).toBe(true);
+  expect(store.getState().isDirty).toBe(true);
+  expect(await store.getState().exportScene()).toBe(true);
+
+  expect(send.mock.calls.map(([, init]) => init?.method)).toEqual(['POST', 'PUT']);
+  const body = JSON.parse(String(send.mock.calls[1][1]?.body));
+  expect(body.basedOnVersion).toBe(1);
+  expect(body.document.root.key).toBe('new-root');
+  expect(body.document.root.drawing).toMatchObject([{ kind: 'rectangle' }]);
+  expect(body.document.root.children).toHaveLength(1);
+  expect(store.getState()).toMatchObject({ sceneVersion: 2, isDirty: false });
 });
