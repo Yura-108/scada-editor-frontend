@@ -1,3 +1,4 @@
+import { verifyTemplateGroups } from './rustTemplateGroups.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -203,6 +204,7 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
         assert.equal(w.document.internalTags[0].storage.formula, 'return 42');
       }
       await verifyEditorLayout(page);
+      await verifyTemplateGroups(page);
       assert.deepEqual(errors, []);
       console.log(
         'Rust: префикс, скрипт, проверка и сохранение поверх просмотренной версии и вёрстка редактора проверены.',

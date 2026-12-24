@@ -1,3 +1,5 @@
+import { RustTemplateList } from '../project/RustTemplateList';
+import { rustTemplateListKey } from '../../api/rustTemplates';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/shared/ui/Button';
@@ -15,7 +17,8 @@ export function RustNodePalette() {
   const [id, setId] = useState('');
   const [revision, setRevision] = useState('');
   const { data, isError, isFetching, refetch } = useQuery({
-    queryKey: ['rust-template-library'],
+    queryKey: rustTemplateListKey,
+    staleTime: 0,
     queryFn: rustComponentList,
     enabled: open,
     retry: false,
@@ -88,23 +91,24 @@ export function RustNodePalette() {
             <Button size="sm" onClick={() => void refetch()}>
               Повторить загрузку
             </Button>
+          ) : isFetching && !data ? (
+            <p role="status">Загрузка…</p>
           ) : (
-            <PickerSelect
-              className="w-full"
-              aria-label="Шаблон"
-              placeholder={isFetching ? 'Загрузка…' : 'Выберите шаблон'}
-              items={templates.map((t) => ({ value: String(t.id), label: t.name }))}
-              value={id || null}
-              emptyText="Нет доступных шаблонов"
-              onValueChange={(v) => {
+            <RustTemplateList
+              items={templates}
+              selected={selected?.id}
+              select={(item) => {
                 cancel();
-                setId(v);
-                setRevision(String(templates.find((t) => String(t.id) === v)?.versionNo ?? ''));
+                setId(String(item.id));
+                setRevision(String(item.versionNo));
               }}
             />
           )}
           {selected && (
             <>
+              <p className="truncate text-sm font-medium" title={selected.name}>
+                {selected.name}
+              </p>
               <Field label={'Версия (до ' + selected.versionNo + ')'} size="sm">
                 <Input
                   size="sm"

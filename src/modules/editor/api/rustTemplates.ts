@@ -2,20 +2,23 @@ import { validateRustDocument } from '../lib/validateRustDocument';
 import { errorTextFromBody } from '@/core/access';
 import type { CurrentUser } from '@/shared/contracts/rust/CurrentUser';
 import type { TemplateDocument } from '@/shared/contracts/rust/TemplateDocument';
-import type { ComponentTemplateList } from '@/shared/contracts/rust/ComponentTemplateList';
+import type { MoveTemplates } from '@/shared/contracts/rust/MoveTemplates';
+import { groupError } from '../lib/rustTemplateGroups';
 import type { VersionContent } from '@/shared/contracts/rust/VersionContent';
 import type { VersionList } from '@/shared/contracts/rust/VersionList';
 import type { UpgradeRequest } from '@/shared/contracts/rust/UpgradeRequest';
 import type { SkippedScene } from '@/shared/contracts/rust/SkippedScene';
 import type { UpgradeReport } from '@/shared/contracts/rust/UpgradeReport';
 import type { AutobindReport } from '@/shared/contracts/rust/AutobindReport';
-import { MODEL_FORMAT_VERSION } from '@/shared/contracts/rust/constants';
+import { MODEL_FORMAT_VERSION, MOVE_TEMPLATES_MAX } from '@/shared/contracts/rust/constants';
 
 export const rustTemplateListKey = ['rust-template-library'] as const;
 
 const library = '/api/editor/rust/templates';
 const project = (id: number) => `/api/editor/rust/projects/${id}`;
 type TemplateRevision = VersionContent<TemplateDocument>;
+
+export class MissingTemplateError extends Error {}
 
 async function request(path: string, method = 'GET', body?: unknown) {
   const response = await fetch(path, {
@@ -25,6 +28,10 @@ async function request(path: string, method = 'GET', body?: unknown) {
       body: JSON.stringify(body),
     }),
   });
+  if (response.status === 404 && path === library + '/group')
+    throw new MissingTemplateError(
+      'Один из шаблонов удалён. Проверьте обновлённый список и повторите перенос.',
+    );
   if (response.status === 409 && method === 'PUT')
     throw new Error(
       'Шаблон изменился на сервере. Скопируйте свои правки и сравните их с актуальной версией шаблона.',
@@ -56,7 +63,17 @@ export async function fetchRustLibraryAccess() {
   const user: CurrentUser = await response.json();
   return { canWrite: user.admin === true || user.templateLibrary === true };
 }
-export const fetchRustTemplates = () => json<ComponentTemplateList>(library);
+export async function moveRustTemplates(templates: number[], group: string | null) {
+  if (!templates.length || templates.length > MOVE_TEMPLATES_MAX)
+    throw new Error('Выберите от 1 до ' + MOVE_TEMPLATES_MAX + ' шаблонов');
+  // Только явный null означает снятие группы.
+  if (group !== null) {
+    const error = groupError(group);
+    if (error) throw new Error(error);
+  }
+  const body: MoveTemplates = group === null ? { templates } : { templates, group };
+  await request(library + '/group', 'POST', body);
+}
 export const fetchRustTemplate = (id: number) => revision(`${library}/${id}`);
 export const fetchRustTemplateVersion = (id: number, version: number) =>
   revision(`${library}/${id}/versions/${version}`);
@@ -67,9 +84,14 @@ export function fetchRustTemplateVersions(id: number, beforeVersion?: number) {
   if (beforeVersion !== undefined) query.set('beforeVersion', String(beforeVersion));
   return json<VersionList>(`${library}/${id}/versions?${query}`);
 }
-export async function createRustTemplate(document: unknown) {
+export async function createRustTemplate(document: unknown, group?: string) {
   validateRustDocument(document);
-  const response = await request(library, 'POST', document);
+  if (group !== undefined) {
+    const error = groupError(group);
+    if (error) throw new Error(error);
+  }
+  const query = group === undefined ? '' : '?' + new URLSearchParams({ group });
+  const response = await request(library + query, 'POST', document);
   const id = Number(response.headers.get('Location')?.split('/').at(-1));
   if (!Number.isSafeInteger(id) || id < 1)
     throw new Error('Шаблон создан. Обновите список шаблонов.');

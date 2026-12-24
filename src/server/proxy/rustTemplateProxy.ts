@@ -50,7 +50,15 @@ async function proxy(request: NextRequest, path: `/editor/${string}`, creates = 
 }
 
 export function proxyRustTemplateList(request: NextRequest) {
-  return proxy(request, '/editor/templates', request.method === 'POST');
+  const create = request.method === 'POST';
+  const groups = request.nextUrl.searchParams.getAll('group');
+  if (create && groups.length > 1) return badPath('Укажите одну группу');
+  const query = create && groups.length ? '?' + new URLSearchParams({ group: groups[0] }) : '';
+  return proxy(request, `/editor/templates${query}`, create);
+}
+
+export function proxyRustTemplateGroup(request: NextRequest) {
+  return proxy(request, '/editor/templates/group');
 }
 
 export async function proxyRustTemplate(

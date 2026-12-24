@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { POST as moveTemplates } from '@/app/api/editor/rust/templates/group/route';
 import { POST as createTemplate } from '@/app/api/editor/rust/templates/route';
 import {
   DELETE as deleteTemplate,
@@ -51,6 +52,37 @@ describe('Rust библиотека и операции проекта', () => {
       `${gateway}/templates`,
       expect.objectContaining({ method: 'POST', body: JSON.stringify(template) }),
     );
+  });
+  it('передаёт при создании только group, сохраняя спецсимволы и исходный документ', async () => {
+    const body = { name: 'Насос', v: 1 };
+    const query = new URLSearchParams({ group: 'Мойка & CIP+1' });
+    upstream.mockResolvedValueOnce(
+      Response.json({}, { status: 201, headers: { Location: '/api/v1/editor/templates/7' } }),
+    );
+    const result = await createTemplate(req('POST', '?' + query + '&extra=1', body));
+    expect(result.status).toBe(201);
+    expect(upstream).toHaveBeenCalledWith(
+      gateway + '/templates?' + query,
+      expect.objectContaining({ body: JSON.stringify(body) }),
+    );
+    expect((await createTemplate(req('POST', '?group=a&group=b', body))).status).toBe(400);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+  it('передаёт перенос без версии и Location, сохраняет 204, 403 и 404', async () => {
+    const input = { templates: [7, 8], group: 'Арматура' };
+    expect((await moveTemplates(req('POST', '/group', input, 'https://other.test'))).status).toBe(
+      403,
+    );
+    expect(upstream).not.toHaveBeenCalled();
+    for (const status of [204, 403, 404]) {
+      upstream.mockResolvedValueOnce(new Response(null, { status }));
+      const result = await moveTemplates(req('POST', '/group', input));
+      expect(result.status).toBe(status);
+      expect(upstream).toHaveBeenLastCalledWith(
+        gateway + '/templates/group',
+        expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }),
+      );
+    }
   });
   it('передаёт базовую версию при сохранении и удалении', async () => {
     const body = { document: { v: 1 }, basedOnVersion: 4, saveKind: 'manual' };

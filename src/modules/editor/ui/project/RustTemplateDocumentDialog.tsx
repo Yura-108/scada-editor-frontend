@@ -1,4 +1,6 @@
 'use client';
+import { GroupField } from './RustTemplateGroupDialog';
+import { groupError } from '../../lib/rustTemplateGroups';
 import { useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import Modal from '@/shared/ui/dialog/Modal';
@@ -30,21 +32,25 @@ export const blankTemplate: TemplateDocument = {
 };
 export function RustTemplateDocumentDialog({
   title,
+  groups,
   document,
   save,
   close,
 }: {
   title: string;
+  groups?: string[];
   document: TemplateDocument;
-  save?: (value: unknown) => Promise<void>;
+  save?: (value: unknown, group?: string) => Promise<void>;
   close: () => void;
 }) {
+  const [group, setGroup] = useState('');
+  const invalid = group ? groupError(group) : undefined;
   const initial = JSON.stringify(document, null, 2);
   const draft = useRustDocument(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit() {
-    if (!save) return;
+    if (!save || invalid) return;
     setError('');
     let value: unknown;
     try {
@@ -65,7 +71,7 @@ export function RustTemplateDocumentDialog({
     setBusy(true);
     try {
       if (!(await draft.confirmSave())) return;
-      await save(value);
+      await save(value, group || undefined);
       close();
     } catch (cause) {
       setError(
@@ -78,7 +84,7 @@ export function RustTemplateDocumentDialog({
   async function dismiss() {
     if (busy) return;
     if (
-      draft.dirty &&
+      (draft.dirty || group) &&
       !(await confirmModal({
         title: 'Закрыть без сохранения?',
         confirmLabel: 'Закрыть',
@@ -101,13 +107,27 @@ export function RustTemplateDocumentDialog({
             {save ? 'Отмена' : 'Закрыть'}
           </Button>
           {save && (
-            <Button disabled={busy} onClick={() => void submit()}>
+            <Button disabled={busy || !!invalid} onClick={() => void submit()}>
               {busy ? 'Сохранение…' : 'Сохранить'}
             </Button>
           )}
         </>
       }
     >
+      {groups && (
+        <div className="mb-3">
+          <GroupField
+            groups={groups}
+            value={group}
+            change={setGroup}
+            error={invalid}
+            disabled={busy}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Оставьте поле пустым для создания без группы.
+          </p>
+        </div>
+      )}
       <RustDocumentFields draft={draft} label="Документ шаблона JSON" readOnly={!save || busy} />
       {error && (
         <p role="alert" className="mt-2 text-sm text-destructive">

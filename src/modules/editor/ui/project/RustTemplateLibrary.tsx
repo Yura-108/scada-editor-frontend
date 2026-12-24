@@ -1,5 +1,9 @@
 'use client';
 
+import { RustTemplateList } from './RustTemplateList';
+import { RustTemplateGroupDialog, type GroupOperation } from './RustTemplateGroupDialog';
+import { rustComponentList } from '../../api/rustComponentList';
+import { templateGroups } from '../../lib/rustTemplateGroups';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/shared/ui/Button';
@@ -7,11 +11,7 @@ import Modal from '@/shared/ui/dialog/Modal';
 import { useRustLibraryAccess } from './useRustLibraryAccess';
 import { blankTemplate, RustTemplateDocumentDialog } from './RustTemplateDocumentDialog';
 import { TemplateDetails } from './RustTemplateDetails';
-import {
-  createRustTemplate,
-  fetchRustTemplates,
-  rustTemplateListKey as listKey,
-} from '../../api/rustTemplates';
+import { createRustTemplate, rustTemplateListKey as listKey } from '../../api/rustTemplates';
 
 export function RustTemplateLibraryButton() {
   const access = useRustLibraryAccess();
@@ -31,9 +31,17 @@ function RustTemplateLibrary({ canWrite, close }: { canWrite: boolean; close: ()
   const client = useQueryClient();
   const { data, error, isPending, refetch } = useQuery({
     queryKey: listKey,
-    queryFn: fetchRustTemplates,
+    queryFn: rustComponentList,
+    refetchOnMount: 'always',
   });
   const [selected, setSelected] = useState<number>();
+  const [marked, setMarked] = useState<number[]>([]);
+  const [operation, setOperation] = useState<GroupOperation>();
+  const items = data?.items ?? [];
+  const groups = templateGroups(items)
+    .map(([name]) => name)
+    .filter(Boolean);
+  const checked = items.filter((t) => marked.includes(t.id)).map((t) => t.id);
   const [creating, setCreating] = useState(false);
   return (
     <Modal
@@ -49,11 +57,21 @@ function RustTemplateLibrary({ canWrite, close }: { canWrite: boolean; close: ()
       }
     >
       <div className="grid gap-4 sm:grid-cols-[minmax(12rem,1fr)_2fr]">
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           {canWrite && (
             <Button size="sm" onClick={() => setCreating(true)}>
               Новый шаблон
             </Button>
+          )}
+          {canWrite && checked.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              <Button size="sm" variant="primary" onClick={() => setOperation({ ids: checked })}>
+                Перенести ({checked.length})
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setMarked([])}>
+                Сбросить
+              </Button>
+            </div>
           )}
           {isPending && <p role="status">Загрузка шаблонов…</p>}
           {error && (
@@ -64,25 +82,31 @@ function RustTemplateLibrary({ canWrite, close }: { canWrite: boolean; close: ()
               </Button>
             </>
           )}
-          {data?.items.length === 0 && <p>Шаблонов пока нет</p>}
-          <ul className="max-h-96 space-y-1 overflow-y-auto">
-            {data?.items.map((item) => (
-              <li key={item.id}>
-                <Button
-                  className="w-full justify-between"
-                  size="sm"
-                  variant={selected === item.id ? 'secondary' : 'ghost'}
-                  aria-pressed={selected === item.id}
-                  onClick={() => setSelected(item.id)}
-                >
-                  <span className="truncate">{item.name}</span>
-                  <span className="shrink-0">№ {item.versionNo}</span>
-                </Button>
-              </li>
-            ))}
-          </ul>
+          {data && (
+            <RustTemplateList
+              items={items}
+              selected={selected}
+              select={(item) => setSelected(item.id)}
+              manage={
+                canWrite
+                  ? {
+                      checked,
+                      toggle: (id) =>
+                        setMarked((prev) =>
+                          prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id],
+                        ),
+                      rename: (original) =>
+                        setOperation({
+                          original,
+                          ids: items.filter((t) => t.group === original).map((t) => t.id),
+                        }),
+                    }
+                  : undefined
+              }
+            />
+          )}
         </div>
-        {selected !== undefined && (
+        {selected !== undefined && items.some((item) => item.id === selected) && (
           <TemplateDetails
             key={selected}
             id={selected}
@@ -91,13 +115,25 @@ function RustTemplateLibrary({ canWrite, close }: { canWrite: boolean; close: ()
           />
         )}
       </div>
-      {creating && (
+      {canWrite && operation && (
+        <RustTemplateGroupDialog
+          groups={groups}
+          operation={operation}
+          close={() => setOperation(undefined)}
+          reset={() => {
+            setOperation(undefined);
+            setMarked([]);
+          }}
+        />
+      )}
+      {canWrite && creating && (
         <RustTemplateDocumentDialog
           title="Новый шаблон"
+          groups={groups}
           document={blankTemplate}
           close={() => setCreating(false)}
-          save={async (value) => {
-            const id = await createRustTemplate(value);
+          save={async (value, group) => {
+            const id = await createRustTemplate(value, group);
             setSelected(id);
             void client.invalidateQueries({ queryKey: listKey });
           }}
