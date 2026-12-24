@@ -1,5 +1,6 @@
 'use client';
 
+import { useDocumentNotice } from '@/shared/ui/DocumentNotice';
 import { Tabs, tabPanelProps } from '@/shared/ui/Tabs';
 import { RustNodeProperties } from './RustNodeProperties';
 import { RustAppearance } from './RustAppearance';
@@ -50,6 +51,10 @@ export function RustDraftProperties() {
   const selectMultiple = useEditorStore((state) => state.selectMultiple);
   const isSaving = useEditorStore((state) => state.isSaving);
   const scene = useEditorStore((state) => state.scene);
+  const draft = useEditorStore((s) => s.sceneSource === 'draft');
+  const gone =
+    useDocumentNotice('scene', scene?.backend === 'rust' && draft ? scene.id : undefined, null)
+      ?.type === 'gone';
   const merge = scene?.rustMerge;
   const promote = useEditorStore(
     (state) =>
@@ -89,10 +94,10 @@ export function RustDraftProperties() {
         <p className="text-sm font-medium">
           {canEdit ? (node ? 'Свойства компонента' : 'Свойства фигуры') : 'Только просмотр'}
         </p>
-        {canEdit && !promote && <SaveButton canSave />}
+        {canEdit && !promote && <SaveButton canSave={!gone} />}
       </div>
       {canEdit && promote && (
-        <Button size="sm" disabled={isSaving} onClick={() => void save()}>
+        <Button size="sm" disabled={isSaving || gone} onClick={() => void save()}>
           Сохранить ручную версию
         </Button>
       )}

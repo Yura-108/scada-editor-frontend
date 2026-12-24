@@ -1,5 +1,7 @@
 'use client';
 
+import { DocumentNotice, useDocumentNotice } from '@/shared/ui/DocumentNotice';
+import { documentGone } from '@/shared/api/editorWatch';
 import { useState } from 'react';
 import { SaveConflictError, type SaveConflict } from '@/core/project';
 import { RustConflictReview } from './RustConflictReview';
@@ -19,6 +21,8 @@ import { RustDocumentFields, useRustDocument } from './RustDocumentFields';
 export type DocumentEditor = {
   validation?: { warning: boolean; issues: FieldError[] };
   projectId?: number;
+  sceneId?: number;
+  reload: () => Promise<void>;
   history?: { allowed: () => boolean; onSaved?: () => void };
   title: string;
   document: SceneDocument | ProjectDocument;
@@ -44,6 +48,10 @@ export function DocumentDialog({ editor, close }: { editor: DocumentEditor; clos
   const [error, setError] = useState('');
   const [review, setReview] = useState<{ conflict: SaveConflict; reviewed?: number }>();
   const { conflict, reviewed } = review ?? {};
+  const kind = settings ? 'projectSettings' : 'scene';
+  const id = editor.projectId ?? editor.sceneId!;
+  const notice = useDocumentNotice(kind, id, editor.version, saving);
+  const blocked = notice?.type === 'gone';
   const changed = draft.dirty || prefix !== initialPrefix;
   async function submit() {
     setValidation(undefined);
@@ -86,6 +94,7 @@ export function DocumentDialog({ editor, close }: { editor: DocumentEditor; clos
     setSaving(true);
     try {
       if (!(await draft.confirmSave())) return;
+      if (documentGone(kind, id)) return;
       await editor.save(document, reviewed);
       close();
     } catch (cause) {
@@ -122,7 +131,7 @@ export function DocumentDialog({ editor, close }: { editor: DocumentEditor; clos
       return;
     close();
   }
-  if (history && editor.history && editor.projectId !== undefined)
+  if (history && !blocked && editor.history && editor.projectId !== undefined)
     return (
       <RustSettingsHistory
         id={editor.projectId}
@@ -146,7 +155,7 @@ export function DocumentDialog({ editor, close }: { editor: DocumentEditor; clos
           {editor.history && (
             <Button
               variant="secondary"
-              disabled={saving || changed}
+              disabled={blocked || saving || changed}
               title={changed ? 'Сохраните изменения перед просмотром истории' : undefined}
               onClick={() => setHistory(true)}
             >
@@ -156,12 +165,21 @@ export function DocumentDialog({ editor, close }: { editor: DocumentEditor; clos
           <Button variant="secondary" disabled={saving} onClick={() => void dismiss()}>
             Отмена
           </Button>
-          <Button disabled={saving || !changed} onClick={() => void submit()}>
+          <Button disabled={blocked || saving || !changed} onClick={() => void submit()}>
             {saving ? 'Сохранение…' : 'Сохранить'}
           </Button>
         </>
       }
     >
+      <DocumentNotice
+        frame={notice}
+        dirty={changed}
+        disabled={saving}
+        reload={() => {
+          setSaving(true);
+          void editor.reload().finally(() => setSaving(false));
+        }}
+      />
       {editor.projectId !== undefined && (
         <RustAddressPrefix
           id={editor.projectId}

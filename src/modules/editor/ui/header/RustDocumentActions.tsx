@@ -1,5 +1,6 @@
 'use client';
 
+import { reloadRustScene } from '../../model/reloadRustScene';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { fetchSceneWithVersion } from '@/core/project';
@@ -29,6 +30,10 @@ export function RustDocumentActions() {
     if (!scene?.rustDocument || sceneVersion == null || sceneBusy) return;
     setEditor({
       title: 'Документ схемы',
+      sceneId: scene.id,
+      reload: async () => {
+        if (await reloadRustScene(scene.id)) setEditor(null);
+      },
       document: scene.rustDocument,
       validation: scene.rustValidation,
       version: sceneVersion,
@@ -56,7 +61,9 @@ export function RustDocumentActions() {
           Документ схемы
         </Button>
       )}
-      {editor && <DocumentDialog editor={editor} close={() => setEditor(null)} />}
+      {editor && (
+        <DocumentDialog key={editor.version} editor={editor} close={() => setEditor(null)} />
+      )}
     </>
   );
 }
@@ -84,6 +91,7 @@ export function RustSettingsButton({
       if (!allowed()) return;
       setEditor({
         title: 'Настройки проекта',
+        reload: openSettings,
         projectId: id,
         history: { allowed: () => Boolean(allowed()), onSaved },
         document: result.document,
@@ -115,7 +123,9 @@ export function RustSettingsButton({
       <Button variant="secondary" size="sm" disabled={loading} onClick={() => void openSettings()}>
         Настройки проекта
       </Button>
-      {editor && <DocumentDialog editor={editor} close={() => setEditor(null)} />}
+      {editor && (
+        <DocumentDialog key={editor.version} editor={editor} close={() => setEditor(null)} />
+      )}
     </>
   );
 }

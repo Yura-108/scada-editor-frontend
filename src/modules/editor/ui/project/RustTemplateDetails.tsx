@@ -1,3 +1,5 @@
+import { DocumentNotice, useDocumentNotice } from '@/shared/ui/DocumentNotice';
+import { documentGone } from '@/shared/api/editorWatch';
 import type { VersionList } from '@/shared/contracts/rust/VersionList';
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,6 +27,22 @@ import type { VersionContent } from '@/shared/contracts/rust/VersionContent';
 const documentKey = (id: number) => [...listKey, 'document', id];
 const versionsKey = (id: number) => [...listKey, 'versions', id];
 
+function useTemplateQueries(id: number) {
+  const current = useQuery({
+    queryKey: documentKey(id),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: () => fetchRustTemplate(id),
+  });
+  const versions = useInfiniteQuery({
+    queryKey: versionsKey(id),
+    queryFn: ({ pageParam }) => fetchRustTemplateVersions(id, pageParam ?? undefined),
+    initialPageParam: null as number | null,
+    getNextPageParam: (page) => page.nextBeforeVersion,
+  });
+  return { current, versions };
+}
+
 export function TemplateDetails({
   id,
   canWrite,
@@ -36,19 +54,23 @@ export function TemplateDetails({
 }) {
   const client = useQueryClient();
   const canUpgrade = useCurrentProjectGrant().edit;
-  const current = useQuery({ queryKey: documentKey(id), queryFn: () => fetchRustTemplate(id) });
-  const versions = useInfiniteQuery({
-    queryKey: versionsKey(id),
-    queryFn: ({ pageParam }) => fetchRustTemplateVersions(id, pageParam ?? undefined),
-    initialPageParam: null as number | null,
-    getNextPageParam: (page) => page.nextBeforeVersion,
-  });
+  const { current, versions } = useTemplateQueries(id);
   const [snapshot, setSnapshot] = useState<VersionContent<TemplateDocument>>();
   const [showDocument, setShowDocument] = useState(false);
   const [upgrade, setUpgrade] = useState(false);
   const [time, setTime] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const notice = useDocumentNotice('template', id, current.data?.version.versionNo, busy);
+  const blocked = notice?.type === 'gone';
+  async function reload() {
+    await perform(async () => {
+      await current.refetch({ throwOnError: true });
+      setSnapshot(undefined);
+      setShowDocument(false);
+      void versions.refetch();
+    });
+  }
   const shown = snapshot ?? current.data;
   const version = shown?.version.versionNo;
   const refresh = () => client.invalidateQueries({ queryKey: listKey });
@@ -80,6 +102,7 @@ export function TemplateDetails({
     )
       return;
     await perform(async () => {
+      if (documentGone('template', id)) return;
       await deleteRustTemplate(id, current.data.version.versionNo);
       onDeleted();
       void refresh();
@@ -96,7 +119,8 @@ export function TemplateDetails({
     )
       return;
     await perform(async () => {
-      await restoreRustTemplate(id, version);
+      if (documentGone('template', id)) return;
+      client.setQueryData(documentKey(id), await restoreRustTemplate(id, version));
       setSnapshot(undefined);
       await refresh();
     });
@@ -104,6 +128,9 @@ export function TemplateDetails({
   const validTime = Number.isFinite(Date.parse(time));
   return (
     <div className="min-w-0 space-y-3">
+      {!showDocument && (
+        <DocumentNotice frame={notice} reload={() => void reload()} disabled={busy} />
+      )}
       {current.isPending && <p role="status">Загрузка документа…</p>}
       <h3 className="font-medium">{shown?.document.name}</h3>
       {version !== undefined && (
@@ -127,7 +154,7 @@ export function TemplateDetails({
             Текущая версия
           </Button>
         )}
-        {snapshot && canWrite && (
+        {snapshot && canWrite && !blocked && (
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => void restore()}>
             Восстановить
           </Button>
@@ -137,7 +164,7 @@ export function TemplateDetails({
             Обновить экземпляры
           </Button>
         )}
-        {!snapshot && current.data && canWrite && (
+        {!snapshot && current.data && canWrite && !blocked && (
           <Button
             size="sm"
             variant="ghost"
@@ -180,12 +207,23 @@ export function TemplateDetails({
         <RustTemplateDocumentDialog
           title={`Шаблон · версия ${shown.version.versionNo}`}
           document={shown.document}
+          notice={notice}
+          reload={reload}
+          parentBusy={busy}
+          parentError={error}
           close={() => setShowDocument(false)}
           save={
             canWrite && !snapshot
               ? async (value) => {
-                  await saveRustTemplate(id, value, shown.version.versionNo);
-                  void refresh();
+                  if (documentGone('template', id)) throw new Error('Сохранение недоступно');
+                  setBusy(true);
+                  try {
+                    const saved = await saveRustTemplate(id, value, shown.version.versionNo);
+                    client.setQueryData(documentKey(id), saved);
+                    await refresh();
+                  } finally {
+                    setBusy(false);
+                  }
                 }
               : undefined
           }

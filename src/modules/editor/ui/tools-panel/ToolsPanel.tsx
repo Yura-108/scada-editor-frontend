@@ -10,6 +10,7 @@ import { ToolbarDivider } from './TooltipBtn';
 import VersionHistoryPanel from '../versions/VersionHistoryPanel';
 import SaveConflictDialog from '../versions/SaveConflictDialog';
 import VersionPreviewBanner from '../versions/VersionPreviewBanner';
+import { RustSceneNotice } from '../versions/RustSceneNotice';
 import StaleVersionBanner from '../versions/StaleVersionBanner';
 import SceneChangedBanner from '../versions/SceneChangedBanner';
 import AutosaveErrorBanner from '../versions/AutosaveErrorBanner';
@@ -92,8 +93,14 @@ export function ToolsPanel({ rust }: { rust: boolean }) {
           вкладке «Редактор». Сама <nav> не ловит указатель (pointer-events-none),
           поэтому потомки включают его себе сами. */}
       <VersionPreviewBanner />
-      {!rust && <SceneChangedBanner />}
-      <StaleVersionBanner />
+      {rust ? (
+        <RustSceneNotice />
+      ) : (
+        <>
+          <SceneChangedBanner />
+          <StaleVersionBanner />
+        </>
+      )}
       <AutosaveErrorBanner />
       {/* Сама панель уходит порталом в body — над боковыми панелями (см. VersionHistoryPanel). */}
       <VersionHistoryPanel open={historyOpen} onClose={() => setHistoryOpen(false)} />

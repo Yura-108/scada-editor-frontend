@@ -1,5 +1,6 @@
 'use client';
 import type { ComponentProps } from 'react';
+import { DocumentNotice } from '@/shared/ui/DocumentNotice';
 import { useCurrentProjectGrant, ReadOnlyBanner } from '@/core/access';
 import { ProjectSelect, ProjectPlaceholder } from '@/core/project';
 import { PageFrame } from '@/shared/ui/page/PageFrame';
@@ -20,8 +21,21 @@ export function RustDataPage({
   unavailable,
 }: ComponentProps<typeof DataPage>) {
   const { edit } = useCurrentProjectGrant();
-  const { restored, list, editor, error, busy, open, save, refresh, discard, change, remove } =
-    useRustTable(project?.id, edit);
+  const {
+    notice,
+    blocked,
+    restored,
+    list,
+    editor,
+    error,
+    busy,
+    open,
+    save,
+    refresh,
+    discard,
+    change,
+    remove,
+  } = useRustTable(project?.id, edit);
   async function select(id: number) {
     if (id !== project?.id && (await discard()))
       onSelectProject(projectList.find((p) => p.id === id) ?? null);
@@ -39,7 +53,7 @@ export function RustDataPage({
               {edit && (
                 <Button
                   size="sm"
-                  disabled={busy || !editor?.dirty}
+                  disabled={blocked || busy || !editor?.dirty}
                   variant="primary"
                   onClick={() => void save()}
                 >
@@ -56,6 +70,7 @@ export function RustDataPage({
           onChange={(id) => void select(id)}
         />
       </PageHeader>
+      <DocumentNotice frame={notice} reload={() => void refresh()} disabled={busy} />
       {project && !edit && <ReadOnlyBanner projectName={project.name} />}
       {(error || list.error) && (
         <Banner tone="destructive" layout="bar">
@@ -117,7 +132,7 @@ export function RustDataPage({
                       current={editor.version}
                       name={editor.draft.name}
                       edit={edit}
-                      disabled={busy || editor.dirty}
+                      disabled={blocked || busy || editor.dirty}
                       restored={restored}
                     />
                   )}
@@ -125,7 +140,7 @@ export function RustDataPage({
                     <Button
                       variant="danger"
                       size="sm"
-                      disabled={busy || editor.dirty}
+                      disabled={blocked || busy || editor.dirty}
                       onClick={() => void remove()}
                     >
                       Удалить таблицу
@@ -136,7 +151,7 @@ export function RustDataPage({
                   key={editor.id + '-' + editor.version}
                   draft={editor.draft}
                   change={change}
-                  locked={busy || !edit}
+                  locked={blocked || busy || !edit}
                 />
               </>
             ) : (

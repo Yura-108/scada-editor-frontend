@@ -106,7 +106,7 @@ function RustTemplateLibrary({ canWrite, close }: { canWrite: boolean; close: ()
             />
           )}
         </div>
-        {selected !== undefined && items.some((item) => item.id === selected) && (
+        {selected !== undefined && (
           <TemplateDetails
             key={selected}
             id={selected}

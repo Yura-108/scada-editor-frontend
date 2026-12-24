@@ -1,3 +1,6 @@
+import { headers } from 'next/headers';
+import { MONITOR_ORIGIN_HEADER } from '@/server/security/contentSecurityPolicy';
+import { EditorNotifications } from './EditorNotifications';
 import React from 'react';
 import { Cpu } from 'lucide-react';
 import { getUser } from '@/server/auth/getUser';
@@ -25,6 +28,7 @@ import { ThemeToggle } from '@/shared/ui/ThemeToggle';
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getUser();
+  const origin = user && rustGatewayEnabled() ? (await headers()).get(MONITOR_ORIGIN_HEADER) : null;
 
   return (
     <>
@@ -41,6 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           rustBackend={rustGatewayEnabled()}
         />
       )}
+      {origin && <EditorNotifications origin={origin} />}
       <EditorStoreBinding />
       <DocumentTitle />
       <header className="sticky top-0 z-header w-full border-b border-border bg-card dark:bg-card/70 backdrop-blur-md">

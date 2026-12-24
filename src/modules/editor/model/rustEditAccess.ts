@@ -1,3 +1,4 @@
+import { documentGone } from '@/shared/api/editorWatch';
 import { grantOf, useSessionUserStore } from '@/core/access';
 import { editorStore } from './editorStoreRef';
 export function canEditRustDraft() {
@@ -7,6 +8,7 @@ export function canEditRustDraft() {
     !currentProject ||
     scene?.backend !== 'rust' ||
     !scene.rustDocument ||
+    documentGone('scene', scene.id) ||
     scene.project_id !== currentProject.id ||
     sceneSource !== 'draft' ||
     versionPreview

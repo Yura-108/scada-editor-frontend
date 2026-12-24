@@ -1,5 +1,6 @@
 import type { restoreTable } from '../api/rustTableHistory';
 import { useRef, useState } from 'react';
+import { useDocumentNotice } from '@/shared/ui/DocumentNotice';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { confirmModal } from '@/shared/ui/dialog/confirmModal';
@@ -24,6 +25,8 @@ export function useRustTable(projectId: number | undefined, edit: boolean) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const notice = useDocumentNotice('dataTable', editor?.id, editor?.version, busy);
+  const blocked = notice?.type === 'gone';
   const dirty = !!editor?.dirty;
   async function run(action: () => Promise<void>) {
     if (pending.current) return false;
@@ -87,7 +90,7 @@ export function useRustTable(projectId: number | undefined, edit: boolean) {
     });
   }
   async function save() {
-    if (!editor || !edit || !projectId || !dirty) return false;
+    if (blocked || !editor || !edit || !projectId || !dirty) return false;
     return run(async () => {
       const saved = await saveTable(projectId, editor.id, editor.version, toDocument(editor.draft));
       setEditor({
@@ -101,7 +104,7 @@ export function useRustTable(projectId: number | undefined, edit: boolean) {
     });
   }
   async function remove() {
-    if (!edit || !editor?.id || !projectId || dirty) return;
+    if (blocked || !edit || !editor?.id || !projectId || dirty) return;
     const id = editor.id;
     if (
       !(await confirmModal({
@@ -132,5 +135,19 @@ export function useRustTable(projectId: number | undefined, edit: boolean) {
     void list.refetch();
     toast.success('Таблица восстановлена. Создана версия №' + result.version);
   }
-  return { restored, editor, list, error, busy, change, discard, save, open, remove, refresh };
+  return {
+    notice,
+    blocked,
+    restored,
+    editor,
+    list,
+    error,
+    busy,
+    change,
+    discard,
+    save,
+    open,
+    remove,
+    refresh,
+  };
 }

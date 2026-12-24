@@ -1,3 +1,4 @@
+import { documentGone } from '@/shared/api/editorWatch';
 import { toast } from 'sonner';
 import { confirmModal } from '@/shared/ui/dialog/confirmModal';
 import { withSaveLock } from './saveFlow';
@@ -127,6 +128,7 @@ export async function restoreRustVersion(versionNo: number) {
   const target = rustHistoryTarget();
   const store = editorStore();
   const canRestore = () => {
+    if (target && documentGone('scene', target.sceneId)) return false;
     const { currentProject, projectList } = store.getState();
     const project = projectList.find(({ id }) => id === currentProject?.id) ?? currentProject;
     return grantOf(project, useSessionUserStore.getState().admin).edit;

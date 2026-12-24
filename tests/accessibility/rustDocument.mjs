@@ -1,3 +1,4 @@
+import { mockEditorWatch } from './rustEditorWatch.mjs';
 import { verifyTemplateGroups } from './rustTemplateGroups.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -87,8 +88,11 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
         ],
       };
       const writes = [];
-      await context.routeWebSocket('**/*', (ws) => ws.close());
+
+      const watch = await mockEditorWatch(context);
       await context.route('**/api/**', (route) => {
+        if (route.request().url().endsWith('/ws-ticket'))
+          return route.fulfill({ json: { ticket: 'fixture' } });
         const url = new URL(route.request().url()).pathname.replace(/\/$/, '');
         if (url.endsWith('/scene') || url.endsWith('/scene/12')) return route.continue();
         if (url.endsWith('/settings')) {
@@ -146,6 +150,11 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
         await page.getByRole('option', { name, exact: true }).click();
       };
       await choose('BR1.P2');
+      await watch.version('projectSettings', 27, 8);
+      await dialog.getByText(/ivanov, версия 8/).waitFor();
+      await dialog.getByRole('button', { name: 'Перезагрузить' }).click();
+      await page.getByRole('button', { name: 'Отмена', exact: true }).last().click();
+      assert.equal(await json.inputValue(), original);
       assert.ok(await save.isEnabled());
       assert.ok(await history.isDisabled());
       await json.fill(JSON.stringify(doc));
@@ -204,6 +213,20 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
         assert.equal(w.document.internalTags[0].storage.formula, 'return 42');
       }
       await verifyEditorLayout(page);
+      await watch.version('scene', 12, 2);
+      await watch.version('scene', 12, 3);
+      await page.getByText(/ivanov, версия 3/).waitFor();
+      await page.getByText('Прямоугольник', { exact: true }).first().click();
+      await page
+        .locator('.konvajs-content')
+        .first()
+        .click({ position: { x: 390, y: 200 } });
+      const modified = btn('Сохранить (есть изменения)');
+      await modified.waitFor();
+      assert.ok(await modified.isEnabled());
+      await watch.deleted('scene', 12);
+      await page.getByText('Документ удалён. Сохранение недоступно.').waitFor();
+      assert.ok(await modified.isDisabled());
       await verifyTemplateGroups(page);
       assert.deepEqual(errors, []);
       console.log(

@@ -1,4 +1,6 @@
 'use client';
+import { DocumentNotice } from '@/shared/ui/DocumentNotice';
+import type { EditorServerFrame } from '@/shared/contracts/rust/EditorServerFrame';
 import { GroupField } from './RustTemplateGroupDialog';
 import { groupError } from '../../lib/rustTemplateGroups';
 import { useState } from 'react';
@@ -32,12 +34,20 @@ export const blankTemplate: TemplateDocument = {
 };
 export function RustTemplateDocumentDialog({
   title,
+  notice,
+  reload,
+  parentBusy,
+  parentError,
   groups,
   document,
   save,
   close,
 }: {
   title: string;
+  notice?: EditorServerFrame;
+  reload?: () => void;
+  parentBusy?: boolean;
+  parentError?: string;
   groups?: string[];
   document: TemplateDocument;
   save?: (value: unknown, group?: string) => Promise<void>;
@@ -47,10 +57,12 @@ export function RustTemplateDocumentDialog({
   const invalid = group ? groupError(group) : undefined;
   const initial = JSON.stringify(document, null, 2);
   const draft = useRustDocument(initial);
-  const [busy, setBusy] = useState(false);
+  const [pending, setBusy] = useState(false);
+  const busy = pending || !!parentBusy;
+  const blocked = notice?.type === 'gone';
   const [error, setError] = useState('');
   async function submit() {
-    if (!save || invalid) return;
+    if (blocked || !save || invalid) return;
     setError('');
     let value: unknown;
     try {
@@ -107,13 +119,15 @@ export function RustTemplateDocumentDialog({
             {save ? 'Отмена' : 'Закрыть'}
           </Button>
           {save && (
-            <Button disabled={busy || !!invalid} onClick={() => void submit()}>
+            <Button disabled={blocked || busy || !!invalid} onClick={() => void submit()}>
               {busy ? 'Сохранение…' : 'Сохранить'}
             </Button>
           )}
         </>
       }
     >
+      {parentError && <p role="alert">{parentError}</p>}
+      <DocumentNotice frame={notice} dirty={draft.dirty} reload={reload} disabled={busy} />
       {groups && (
         <div className="mb-3">
           <GroupField
