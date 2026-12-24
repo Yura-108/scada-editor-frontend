@@ -1,3 +1,4 @@
+import { enterRustGroup, leaveRustGroup } from '../../model/rustGroup';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -110,6 +111,44 @@ function SaveToPalette({
   );
 }
 
+export function RustGroupControls({ disabled }: { disabled: boolean }) {
+  const active = useEditorStore((s) =>
+    s.elements.find((e) => e.key === s.activeGroupKey && e.rustShape),
+  );
+  const group = useEditorStore((s) =>
+    s.selectedIds.length === 1
+      ? s.elements.find(
+          (e) =>
+            e.key === s.selectedIds[0] && e.type === 'group' && e.rustShape && e.children.length,
+        )
+      : undefined,
+  );
+  if (!active && !group) return null;
+  return (
+    <div className="space-y-2">
+      {active && (
+        <div className="rounded-md border border-border p-2 space-y-2">
+          <p role="status" className="break-words text-sm">
+            Внутри группы «{active.label || 'Группа'}»
+          </p>
+          <Button className="w-full" size="sm" disabled={disabled} onClick={leaveRustGroup}>
+            Выйти из группы · Esc
+          </Button>
+        </div>
+      )}
+      {group && (
+        <Button
+          className="w-full"
+          size="sm"
+          disabled={disabled}
+          onClick={() => enterRustGroup(group.key)}
+        >
+          Войти в группу
+        </Button>
+      )}
+    </div>
+  );
+}
 export function RustComponentActions({
   node,
   disabled,
@@ -120,6 +159,7 @@ export function RustComponentActions({
   const [open, setOpen] = useState(false);
   const access = useRustLibraryAccess();
   const shapes = useEditorStore((s) => {
+    if (s.activeGroupKey) return false;
     const ids = new Set(s.selectedIds);
     return (
       ids.size > 0 && s.elements.filter((e) => ids.has(e.key) && e.rustShape).length === ids.size

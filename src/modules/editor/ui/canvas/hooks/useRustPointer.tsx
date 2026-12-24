@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type PointerEvent } from 'react';
+import { enterRustGroup } from '../../../model/rustGroup';
+import { useEffect, useMemo, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useCurrentProjectGrant } from '@/core/access';
 import {
   canvasLayout,
@@ -62,9 +63,10 @@ export function useRustPointer(enabled: boolean) {
   const busy = useEditorStore(
     (s) => !!s.pendingPlacement || s.isSaving || s.sceneSource !== 'draft',
   );
-  const boxes = useMemo(() => (elements ? canvasLayout(elements) : []), [elements]);
+  const active = useEditorStore((s) => (enabled ? s.activeGroupKey : null));
+  const boxes = useMemo(() => (elements ? canvasLayout(elements, active) : []), [elements, active]);
   const [drag, setDrag] = useState<Drag | null>(null);
-  useRustKeys(enabled && edit);
+  useRustKeys(enabled && edit, !!drag);
   useEffect(() => {
     if (!drag) return;
     const cancel = (e: KeyboardEvent) => {
@@ -76,12 +78,23 @@ export function useRustPointer(enabled: boolean) {
   if (!enabled || !edit || busy || !elements || !camera || !ids)
     return { handlers: {}, overlay: null };
   const { zoom, x, y } = camera;
-  function position(e: PointerEvent<HTMLDivElement>) {
+  function position(e: MouseEvent<HTMLDivElement>) {
     const r = e.currentTarget.getBoundingClientRect();
     return { x: (e.clientX - r.left - x) / zoom, y: (e.clientY - r.top - y) / zoom };
   }
   const selected = boxes.filter((b) => ids.includes(b.key));
   const handlers = {
+    onDoubleClickCapture(e: MouseEvent<HTMLDivElement>) {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      // После setPointerCapture браузер может адресовать dblclick самой обёртке.
+      if (
+        e.target !== e.currentTarget &&
+        (!(e.target instanceof HTMLElement) || !e.target.closest('.konvajs-content'))
+      )
+        return;
+      const hit = hitBox(boxes, ids, position(e), zoom);
+      if (hit?.mode === 'move' && !hit.box.node) enterRustGroup(hit.box.key);
+    },
     onPointerDownCapture(e: PointerEvent<HTMLDivElement>) {
       if (
         e.button !== 0 ||

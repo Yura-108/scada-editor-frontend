@@ -115,6 +115,22 @@ useEditorStore.subscribe((state, prev) => {
       state.sceneSource !== prev.sceneSource)
   )
     useEditorStore.setState({ rustFrames: new Map() });
+  // Выбор через список фигур, отмена группировки и вставка также меняют
+  // уровень редактирования. Контейнер компонента для Rust группой фигур не является.
+  if (
+    state.scene?.backend === 'rust' &&
+    state.sceneSource === 'draft' &&
+    !state.versionPreview &&
+    state.selectedIds.length &&
+    (state.selectedIds !== prev.selectedIds || state.elements !== prev.elements)
+  ) {
+    const selected = state.elements.find((e) => e.key === state.selectedIds[0]);
+    if (selected) {
+      const parent = state.elements.find((e) => e.key === selected.parentKey);
+      const active = parent?.rustShape && parent.type === 'group' ? parent.key : null;
+      if (active !== state.activeGroupKey) useEditorStore.setState({ activeGroupKey: active });
+    }
+  }
   if (state.elements === prev.elements) return;
 
   // Флаг «есть несохранённые изменения» — здесь же, чтобы не заводить второй

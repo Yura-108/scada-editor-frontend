@@ -1,3 +1,4 @@
+import { leaveRustGroup } from '../../../model/rustGroup';
 import { useEffect } from 'react';
 import { isModalOpen } from '@/shared/ui/dialog/modalStore';
 import { previewElements } from '../../../model/rustFramePreview';
@@ -6,7 +7,7 @@ import { canEditRustDraft } from '../../../model/rustEditAccess';
 import { runRustAction, type RustAction } from '../../../model/rustCanvas';
 import { canvasLayout, selectionBox } from '../../../lib/rustCanvasLayout';
 
-export function useRustKeys(enabled: boolean) {
+export function useRustKeys(enabled: boolean, dragging: boolean) {
   useEffect(() => {
     if (!enabled) return;
     function keydown(e: KeyboardEvent) {
@@ -28,7 +29,10 @@ export function useRustKeys(enabled: boolean) {
       }
       if (el?.isContentEditable || el?.closest('input,textarea,select,[role="combobox"]')) return;
       if (e.code === 'Escape') {
-        state.clearSelection();
+        e.preventDefault();
+        if (dragging || e.repeat) return;
+        if (state.activeGroupKey) leaveRustGroup();
+        else state.clearSelection();
         return;
       }
       const keys: Record<string, RustAction> = ctrl
@@ -43,9 +47,10 @@ export function useRustKeys(enabled: boolean) {
         : { Delete: 'delete', Backspace: 'delete' };
       if (ctrl && e.code === 'KeyA') {
         e.preventDefault();
-        const items = canvasLayout(previewElements(state));
+        const items = canvasLayout(previewElements(state), state.activeGroupKey);
         const parent =
           items.find((b) => state.selectedIds.includes(b.key))?.parent ??
+          state.activeGroupKey ??
           state.elements.find((e) => e.rustDrawing)?.key;
         state.selectMultiple(items.filter((b) => !b.node && b.parent === parent).map((b) => b.key));
         return;
@@ -56,7 +61,7 @@ export function useRustKeys(enabled: boolean) {
         return;
       }
       if (ctrl || !e.code.startsWith('Arrow') || !state.selectedIds.length) return;
-      const selected = canvasLayout(previewElements(state)).filter((b) =>
+      const selected = canvasLayout(previewElements(state), state.activeGroupKey).filter((b) =>
         state.selectedIds.includes(b.key),
       );
       if (!selected.length) return;
@@ -73,5 +78,5 @@ export function useRustKeys(enabled: boolean) {
     }
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, [enabled]);
+  }, [enabled, dragging]);
 }

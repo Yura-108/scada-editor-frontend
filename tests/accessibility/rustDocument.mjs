@@ -1,3 +1,4 @@
+import { verifyGroup } from './rustGroup.mjs';
 import { verifyConversion } from './rustComponentConversion.mjs';
 import { chooseFrame, verifyFrames, verifyChildFrame } from './rustFrames.mjs';
 import { verifyComponentScripts, verifyActionEvent } from './rustComponentScripts.mjs';
@@ -239,6 +240,9 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
       assert.equal(template.doc.root.drawing[0].props.x, 0);
       assert.equal(template.doc.root.frames[0].overrides[0].props.text, 'Авария');
       assert.equal(savedRoot.children.length, 1);
+      assert.equal(savedRoot.drawing[2].kind, 'group');
+      assert.equal(savedRoot.drawing[1].parent, savedRoot.drawing[2].key);
+      assert.ok(savedRoot.drawing[1].props.w > savedRoot.drawing[0].props.w);
       assert.equal(savedRoot.initialFrame, savedRoot.frames[0].key);
       assert.deepEqual(savedRoot.frames[0].overrides, [
         { shape: savedRoot.drawing[0].key, props: { text: 'Авария' } },
@@ -315,6 +319,9 @@ async function verifyEditorLayout(page) {
   await verifyActionEvent(page);
   await verifyFrames(page);
   await verifyConversion(page);
+  await chooseFrame(page, 'Кадр корня', 'Базовый рисунок');
+  await verifyGroup(page, stage);
+  await chooseFrame(page, 'Кадр корня', 'Авария');
   await button('Вид монитора').click();
   await button('Вид монитора задан').click();
   await button('Вид монитора').click();

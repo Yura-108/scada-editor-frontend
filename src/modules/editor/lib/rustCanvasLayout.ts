@@ -12,12 +12,22 @@ export type HandleBox = Box & {
 };
 export const localPoint = (box: Box, p: Point) => turn(p.x - box.x, p.y - box.y, -box.rotation);
 
-// Вложенные компоненты имеют свои начала координат и повороты. Внутри группы
-// мышью выбирается сама группа, отдельный элемент доступен через список фигур.
-export function canvasLayout(elements: DiagramElement[]) {
+// В открытой группе доступны только её прямые потомки. До неё проходим
+// по всей цепочке родителей, чтобы учесть повороты компонентов и групп.
+export function canvasLayout(elements: DiagramElement[], activeGroupKey: string | null = null) {
   const index = new Map(elements.map((e) => [e.key, e]));
   const result: HandleBox[] = [];
+  const path = new Set<string>();
+  let current = activeGroupKey ? index.get(activeGroupKey) : undefined;
+  if (current?.type === 'group' && current.rustShape) {
+    while (current?.rustShape && !path.has(current.key)) {
+      path.add(current.key);
+      current = index.get(current.parentKey ?? '');
+    }
+  }
   function visit(el: DiagramElement, origin: Point, angle: number) {
+    const inside = !path.size || el.parentKey === activeGroupKey;
+    if (!inside && el.rustShape && !path.has(el.key)) return;
     const view = getRenderedElement(el);
     if (view.visible === false) return;
     const delta = turn(view.x, view.y, angle);
@@ -27,7 +37,7 @@ export function canvasLayout(elements: DiagramElement[]) {
       angle +
       ('groupTransform' in view ? (view.groupTransform?.rotation ?? 0) : (view.rustRotation ?? 0));
     const node = !!el.rustInstance || (!!el.rustDrawing && el !== root);
-    if (el.rustShape || node) {
+    if (inside && (el.rustShape || node)) {
       result.push({
         key: el.key,
         node,
@@ -44,8 +54,8 @@ export function canvasLayout(elements: DiagramElement[]) {
       });
       if (!node) return;
     }
-    if (!el.rustDrawing) return;
-    const children = [...el.composition, ...el.children]
+    if (el.type !== 'group' || (!el.rustDrawing && !path.has(el.key))) return;
+    const children = (el.rustDrawing ? [...el.composition, ...el.children] : el.children)
       .map((key) => index.get(key))
       .filter((e): e is DiagramElement => !!e);
     for (const child of sortByZIndex(children)) visit(child, { x, y }, rotation);

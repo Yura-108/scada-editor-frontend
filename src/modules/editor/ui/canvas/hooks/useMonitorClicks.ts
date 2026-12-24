@@ -59,7 +59,11 @@ export function useMonitorClicks({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       const s = useEditorStore.getState();
-      if (s.pendingPlacement?.rustScene) return s.setPendingPlacement(null);
+      if (s.pendingPlacement?.rustScene) {
+        e.preventDefault();
+        return s.setPendingPlacement(null);
+      }
+      if (isRustDraft()) return;
       if (s.activeGroupKey) s.exitGroup();
     };
     window.addEventListener('keydown', onKeyDown);

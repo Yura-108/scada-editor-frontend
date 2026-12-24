@@ -82,9 +82,11 @@ export function runRustAction(action: RustAction, ids?: string[]) {
       const patch = { ...action };
       const visible = previewElements(store.getState());
       updated = editFrameDrawing(source, frame?.key, (visual) => {
-        if (keys.length === 1) {
+        // Все участники выделения имеют одного родителя. Рамка выделения
+        // локальна для группы, а transformDrawing работает от начала компонента.
+        if (keys.length) {
           const el = visible.find((e) => wanted.has(e.key))!;
-          const item = visual.drawing.find((s) => s.key === keys[0])!;
+          const item = visual.drawing.find((s) => s.key === el.rustShape!.shape)!;
           if (patch.x !== undefined) patch.x += (item.props.x ?? 0) - el.x;
           if (patch.y !== undefined) patch.y += (item.props.y ?? 0) - el.y;
         }

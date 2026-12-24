@@ -2,7 +2,7 @@
 
 import { useDocumentNotice } from '@/shared/ui/DocumentNotice';
 import { Tabs, tabPanelProps } from '@/shared/ui/Tabs';
-import { RustComponentActions } from './RustComponentActions';
+import { RustComponentActions, RustGroupControls } from './RustComponentActions';
 import { ComponentTools } from './RustComponentTools';
 import { previewElements } from '../../model/rustFramePreview';
 import { RustNodeProperties } from './RustNodeProperties';
@@ -147,6 +147,7 @@ export function RustDraftProperties() {
       <MergeSummary />
       {canEdit && (
         <>
+          {draft && <RustGroupControls disabled={isSaving || gone} />}
           {draft && count > 0 && (
             <RustComponentActions
               key={'actions:' + node?.key}
