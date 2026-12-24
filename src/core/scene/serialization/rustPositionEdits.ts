@@ -1,3 +1,4 @@
+import { checkFrameEdits } from './rustFrameEdits';
 import { scriptsChanged, patchScripts } from './rustScriptEdits';
 import { loadedTemplates } from './rustTree';
 import { renderLoadedRustScene } from './renderRustScene';
@@ -99,6 +100,7 @@ export function collectRustPositionEdits(
     }
     if (
       !isEqual(before.drawing, after.drawing) ||
+      before.initialFrame !== after.initialFrame ||
       !isEqual(before.frames, after.frames) ||
       scriptsChanged(before, after) ||
       !isEqual(before.internalTags, after.internalTags) ||
@@ -200,10 +202,12 @@ function patchBehavior(target: Component, before: Component, after: Component) {
   }
 }
 function patchComponent(target: Component, { before, after }: DrawingEdit) {
-  if (target.initialFrame !== before.initialFrame) return mismatch();
+  checkFrameEdits(target, before, after);
   const scripts = patchScripts(target, before, after);
   patchBehavior(target, before, after);
   Object.assign(target, scripts);
+  if (after.initialFrame) target.initialFrame = after.initialFrame;
+  else delete target.initialFrame;
   // Без параллельной записи сохраняем также порядок после отмены удаления.
   if (isEqual(target.drawing, before.drawing) && isEqual(target.frames, before.frames)) {
     target.drawing = structuredClone(after.drawing);

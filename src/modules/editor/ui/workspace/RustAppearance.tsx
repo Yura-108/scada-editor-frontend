@@ -76,6 +76,11 @@ export function RustAppearance({
   }
   return (
     <div className="space-y-3 border-t border-border pt-3">
+      <Checkbox
+        label="Показывать фигуру"
+        checked={props.visible !== false}
+        onChange={(e) => change({ visible: e.target.checked })}
+      />
       {hasCaption(shape) && (
         <>
           <label className="block space-y-1 text-xs font-medium">

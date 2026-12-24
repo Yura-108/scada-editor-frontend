@@ -2,9 +2,8 @@
 
 import { useDocumentNotice } from '@/shared/ui/DocumentNotice';
 import { Tabs, tabPanelProps } from '@/shared/ui/Tabs';
-import dynamic from 'next/dynamic';
-import type { Component } from '@/shared/contracts/rust/Component';
-import { RustComponentTags } from './RustComponentTags';
+import { ComponentTools } from './RustComponentTools';
+import { previewElements } from '../../model/rustFramePreview';
 import { RustNodeProperties } from './RustNodeProperties';
 import { RustAppearance } from './RustAppearance';
 import { RustTagBinding } from './RustTagBinding';
@@ -21,27 +20,6 @@ import { runRustAction } from '../../model/rustCanvas';
 import type { Box } from '../../lib/rustGeometry';
 const fields = { x: 'X', y: 'Y', w: 'Ширина', h: 'Высота', rotation: 'Поворот, °' } as const;
 import { SaveButton } from '../tools-panel/SaveButton';
-
-const ScriptDialog = dynamic(() => import('./RustScriptDialog'), { ssr: false });
-function ComponentTools(props: {
-  component: Component;
-  root: boolean;
-  disabled: boolean;
-  id: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const { bindings, actions, reactions } = props.component;
-  const title = props.root ? 'Скрипты корня схемы' : 'Скрипты компонента';
-  return (
-    <div className="space-y-2">
-      <RustComponentTags {...props} />
-      <Button className="w-full" size="sm" disabled={props.disabled} onClick={() => setOpen(true)}>
-        {title} · {bindings.length + actions.length + reactions.length}
-      </Button>
-      {open && <ScriptDialog {...props} title={title} close={() => setOpen(false)} />}
-    </div>
-  );
-}
 
 function CoordinateInput({
   shapeKey,
@@ -108,11 +86,14 @@ export function RustDraftProperties() {
   const node = elements.find(
     (e) => e !== root && e.key === selected && (e.rustInstance || e.rustDrawing),
   );
-  const shape = elements.find((element) => element.key === selected && element.rustShape);
+  const preview = useEditorStore(previewElements);
+  const shape = preview.find((element) => element.key === selected && element.rustShape);
   const owner = shape
     ? elements.find((e) => e.rustDrawing?.key === shape.rustShape?.component)
     : node;
   const component = owner?.rustDrawing;
+  const visual =
+    preview === elements ? component : preview.find((e) => e.key === owner?.key)?.rustDrawing;
   const item = component?.drawing.find((s) => s.key === shape?.rustShape?.shape);
   return (
     <div className="space-y-3 p-3">
@@ -225,7 +206,7 @@ export function RustDraftProperties() {
                 className="min-w-0 space-y-3"
               >
                 {tab === 'tags' ? (
-                  <RustTagBinding component={component} shape={item} id={shape.key} />
+                  <RustTagBinding component={visual ?? component} shape={item} id={shape.key} />
                 ) : tab === 'events' ? (
                   <RustEvents component={component} id={owner.key} />
                 ) : (
@@ -246,7 +227,7 @@ export function RustDraftProperties() {
                         </Field>
                       ))}
                     </div>
-                    <RustAppearance component={component} shape={item} id={shape.key} />
+                    <RustAppearance component={visual ?? component} shape={item} id={shape.key} />
                   </>
                 )}
               </fieldset>

@@ -1,3 +1,4 @@
+import { chooseFrame, verifyFrames, verifyChildFrame } from './rustFrames.mjs';
 import { verifyComponentScripts, verifyActionEvent } from './rustComponentScripts.mjs';
 import { verifyComponentTags } from './rustComponentTags.mjs';
 import { mockEditorWatch } from './rustEditorWatch.mjs';
@@ -219,9 +220,17 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
         assert.equal(w.document.internalTags[0].storage.formula, 'return 42');
       }
       await verifyEditorLayout(page);
+      assert.equal(savedRoot.initialFrame, savedRoot.frames[0].key);
+      assert.deepEqual(savedRoot.frames[0].overrides, [
+        { shape: savedRoot.drawing[0].key, props: { text: 'Авария' } },
+      ]);
+      assert.notEqual(savedRoot.drawing[0].props.text, 'Авария');
       assert.deepEqual(savedRoot.properties[0].tag, { relative: 'ST' });
       assert.equal(savedRoot.properties[0].default, 3);
       const child = savedRoot.children[0].component;
+      assert.equal(child.frames[0].name, 'Пуск');
+      assert.equal(child.initialFrame, undefined);
+      assert.deepEqual(child.frames[0].overrides, []);
       assert.deepEqual(child.bindings[0].triggers, ['Режим']);
       assert.deepEqual(child.reactions[0].writes, ['Режим']);
       assert.equal(savedRoot.actions[0].script, 'self.Status = args.value;');
@@ -280,14 +289,18 @@ async function verifyEditorLayout(page) {
   await page.getByRole('tab', { name: 'Палитра' }).click();
   await verifyComponentTags(page);
   await verifyComponentScripts(page);
+  await verifyChildFrame(page);
   await page.getByText('Прямоугольник', { exact: true }).first().click();
   const stage = page.locator('.konvajs-content').first();
   await stage.click({ position: { x: 510, y: 300 } });
   await verifyActionEvent(page);
+  await verifyFrames(page);
   await button('Вид монитора').click();
   await button('Вид монитора задан').click();
   await button('Вид монитора').click();
   await button('Сохранить (есть изменения)').click();
+  await button('Сохранить — изменений нет').waitFor();
+  await chooseFrame(page, 'Кадр корня', 'Базовый рисунок');
   await button('Сохранить — изменений нет').waitFor();
 
   await button('Вид монитора задан').waitFor();

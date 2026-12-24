@@ -1,4 +1,7 @@
 import { create } from 'zustand/react';
+import { sceneView } from './rustFramePreview';
+import type { FrameSelection } from '../lib/rustFrames';
+import type { SceneViewState } from '@/core/scene';
 import { temporal } from 'zundo';
 import type { EditorProject } from '@/core/project';
 import { bindEditorStore } from './editorStoreRef';
@@ -34,12 +37,13 @@ export type EditorState = CameraSlice &
   ElementsSlice &
   ClipboardSlice &
   GroupsSlice & {
-    // removeElements: (ids: string[]) => void;
+    rustFrames: FrameSelection;
   };
 
 export const useEditorStore = create<EditorState>()(
   temporal(
     (set, get) => ({
+      rustFrames: new Map(),
       ...createCameraSlice(set, get),
       ...createSelectionSlice(set, get),
       ...createSaveSlice(set, get),
@@ -72,7 +76,12 @@ bindEditorStore(useEditorStore);
 // getRenderedElement (core/scene) читает активные состояния элементов через эту регистрацию.
 bindActiveStateReader(() => useEditorStore.getState().currentComponentStateByElementKey);
 // Холст (core/canvas) подписывается на сцену через эту регистрацию (core/scene) — тем же стором.
-bindSceneViewStore(useEditorStore);
+function useCanvasView<T>(selector: (s: SceneViewState) => T) {
+  return useEditorStore((s) => selector(sceneView(s)));
+}
+bindSceneViewStore(
+  Object.assign(useCanvasView, { getState: () => sceneView(useEditorStore.getState()) }),
+);
 // Права (core/access) читают текущий проект и список проектов через эту регистрацию.
 bindCurrentProjectStore(useEditorStore);
 // Монитор читает открытый проект и сцену и загружает схемы через эту регистрацию (core/project).
@@ -99,6 +108,13 @@ export const ensureEditorStore = () => useEditorStore;
  * здесь не меняется.
  */
 useEditorStore.subscribe((state, prev) => {
+  if (
+    state.rustFrames.size &&
+    (state.scene?.id !== prev.scene?.id ||
+      state.currentProject?.id !== prev.currentProject?.id ||
+      state.sceneSource !== prev.sceneSource)
+  )
+    useEditorStore.setState({ rustFrames: new Map() });
   if (state.elements === prev.elements) return;
 
   // Флаг «есть несохранённые изменения» — здесь же, чтобы не заводить второй

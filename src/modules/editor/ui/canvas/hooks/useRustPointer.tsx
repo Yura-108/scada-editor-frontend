@@ -8,6 +8,7 @@ import {
   type HandleBox,
 } from '../../../lib/rustCanvasLayout';
 import { turn, bounds, type Box } from '../../../lib/rustGeometry';
+import { previewElements } from '../../../model/rustFramePreview';
 import { useEditorStore } from '../../../model/editorStore';
 import { canEditRustDraft } from '../../../model/rustEditAccess';
 import { runRustAction } from '../../../model/rustCanvas';
@@ -55,7 +56,7 @@ function preview(box: HandleBox, drag: Drag | null): Box {
 
 export function useRustPointer(enabled: boolean) {
   const edit = useCurrentProjectGrant().edit;
-  const elements = useEditorStore((s) => (enabled ? s.elements : null));
+  const elements = useEditorStore((s) => (enabled ? previewElements(s) : null));
   const camera = useEditorStore((s) => (enabled ? s.camera : null));
   const ids = useEditorStore((s) => (enabled ? s.selectedIds : null));
   const busy = useEditorStore(

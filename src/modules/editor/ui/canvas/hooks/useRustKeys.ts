@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { isModalOpen } from '@/shared/ui/dialog/modalStore';
+import { previewElements } from '../../../model/rustFramePreview';
 import { useEditorStore } from '../../../model/editorStore';
 import { canEditRustDraft } from '../../../model/rustEditAccess';
 import { runRustAction, type RustAction } from '../../../model/rustCanvas';
@@ -42,7 +43,7 @@ export function useRustKeys(enabled: boolean) {
         : { Delete: 'delete', Backspace: 'delete' };
       if (ctrl && e.code === 'KeyA') {
         e.preventDefault();
-        const items = canvasLayout(state.elements);
+        const items = canvasLayout(previewElements(state));
         const parent =
           items.find((b) => state.selectedIds.includes(b.key))?.parent ??
           state.elements.find((e) => e.rustDrawing)?.key;
@@ -55,7 +56,7 @@ export function useRustKeys(enabled: boolean) {
         return;
       }
       if (ctrl || !e.code.startsWith('Arrow') || !state.selectedIds.length) return;
-      const selected = canvasLayout(state.elements).filter((b) =>
+      const selected = canvasLayout(previewElements(state)).filter((b) =>
         state.selectedIds.includes(b.key),
       );
       if (!selected.length) return;

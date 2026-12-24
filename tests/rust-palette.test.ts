@@ -71,14 +71,16 @@ it('группирует, перемещает, копирует с кадром
   expect(group.kind).toBe('group');
   expect(act({ x: 100, y: 120 })).toBe(true);
   expect(drawing().frames[0].overrides[0].props.x).toBe(100);
+  const moved = structuredClone(drawing().frames[0].overrides);
+  expect(new Set(moved.map((o) => o.shape))).toEqual(new Set(drawing().drawing.map((s) => s.key)));
   expect(act('copy')).toBe(true);
   expect(act('paste')).toBe(true);
   const duplicate = drawing().drawing.at(-1)!;
   expect(duplicate.key).not.toBe(group.key);
   expect(drawing().drawing.filter((s) => s.parent === duplicate.key)).toHaveLength(2);
-  expect(drawing().frames[0].overrides).toHaveLength(2);
+  expect(drawing().frames[0].overrides).toHaveLength(moved.length * 2);
   expect(act('delete')).toBe(true);
-  expect(drawing().frames[0].overrides).toHaveLength(1);
+  expect(new Set(drawing().frames[0].overrides)).toEqual(new Set(moved));
   expect(act('undo')).toBe(true);
   expect(drawing().drawing).toHaveLength(6);
   expect(act('redo')).toBe(true);
@@ -102,12 +104,13 @@ it('меняет размер и угол, переносит правки че�
   });
   vi.stubGlobal('fetch', send);
   expect(await store.getState().exportScene()).toBe(true);
-  expect(drawing().drawing[0].props).toMatchObject({ w: 120, h: 60, rotation: 90 });
+  expect(drawing().drawing).toEqual(document.root.drawing);
+  expect(drawing().frames[0].overrides[0].props).toEqual({ x: 20, w: 120, h: 60, rotation: 90 });
   expect(act('undo')).toBe(true);
   expect(await store.getState().exportScene()).toBe(true);
   expect(drawing().drawing).toEqual(document.root.drawing);
   expect(act('redo')).toBe(true);
-  expect(drawing().drawing[0].props.rotation).toBe(90);
+  expect(drawing().frames[0].overrides[0].props.rotation).toBe(90);
 });
 
 it('учитывает поворот компонента при перетаскивании, разгруппирует без потери фигур', async () => {
@@ -123,13 +126,15 @@ it('учитывает поворот компонента при перетас
   ).toBe(true);
   expect(act({ rotation: 90 })).toBe(true);
   expect(act('ungroup')).toBe(true);
-  expect(drawing().drawing.every((s) => !s.parent && s.props.rotation === 90)).toBe(true);
+  expect(drawing().drawing.every((s) => !s.parent && !s.props.rotation)).toBe(true);
+  expect(drawing().frames[0].overrides.map((o) => o.props.rotation)).toEqual([90, 90]);
   expect(store.getState().selectedIds).toHaveLength(2);
 });
 
 it('отклоняет изменения устаревшей группы и не затирает чужой стиль', async () => {
   const { elements } = await open();
   const key = elements.at(-1)!.key;
+  store.setState({ rustFrames: new Map([[elements.find((e) => e.rustDrawing)!.key, null]]) });
   act({ w: 200 }, [key]);
   const latest = structuredClone(document);
   latest.root.drawing[0].props.color = 'red';
@@ -210,7 +215,11 @@ it('сохраняет вставку вместе с координатами �
   const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
   expect(body).toMatchObject({ basedOnVersion: 7, saveKind: 'manual' });
   expect(body.document.root.frames[0].overrides[0].props.x).toBe(77);
-  expect(body.document.root.drawing[1]).toMatchObject({ kind: 'circle', props: { x: 55, y: 60 } });
+  expect(body.document.root.drawing[1]).toMatchObject({ kind: 'circle', props: { x: 40, y: 60 } });
+  expect(body.document.root.frames[0].overrides[1]).toEqual({
+    shape: body.document.root.drawing[1].key,
+    props: { x: 55 },
+  });
   expect(store.getState()).toMatchObject({ isDirty: false, sceneVersion: 8, selectedIds: [key] });
   setRustShapePosition(key, 'x', 80);
   expect(await store.getState().exportScene({ silent: true, kind: 'AUTOSAVE' })).toBe(true);

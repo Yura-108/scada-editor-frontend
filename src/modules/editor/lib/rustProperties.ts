@@ -10,6 +10,7 @@ import { createUuid } from '@/shared/lib/createUuid';
 
 type Style = Pick<
   ShapeProps,
+  | 'visible'
   | 'color'
   | 'bg'
   | 'strokeColor'

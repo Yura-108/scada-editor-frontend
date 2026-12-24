@@ -1,3 +1,5 @@
+import { activeFrame, editFrameDrawing } from '../lib/rustFrames';
+import { previewElements } from './rustFramePreview';
 import { toast } from 'sonner';
 import { replaceRustDrawing } from '@/core/scene';
 import {
@@ -65,31 +67,36 @@ export function runRustAction(action: RustAction, ids?: string[]) {
       return true;
     }
     // Копируем только изменяемую часть компонента, без поддерева, тегов и скриптов.
-    const component = {
-      ...source,
-      drawing: structuredClone(source.drawing),
-      frames: structuredClone(source.frames),
-    };
-    if (typeof action === 'object' && keys.length === 1) {
-      const el = elements.find((e) => wanted.has(e.key))!;
+    const component =
+      typeof action === 'object'
+        ? source
+        : {
+            ...source,
+            drawing: structuredClone(source.drawing),
+            frames: structuredClone(source.frames),
+          };
+    const frame = activeFrame(source, parent.key, store.getState().rustFrames);
+    let updated = component;
+    let selection = keys;
+    if (typeof action === 'object') {
       const patch = { ...action };
-      const container = elements.find((e) => e.key === el.parentKey);
-      if (container?.rustShape) {
-        const item = component.drawing.find((s) => s.key === keys[0])!;
-        const frame = component.frames
-          .find((f) => f.key === component.initialFrame)
-          ?.overrides.find((o) => o.shape === item.key);
-        const visual = { ...item.props, ...frame?.props };
-        if (patch.x !== undefined) patch.x += (visual.x ?? 0) - el.x;
-        if (patch.y !== undefined) patch.y += (visual.y ?? 0) - el.y;
-      }
-      action = patch;
-    }
-    const selection =
-      action === 'paste'
-        ? pasteDrawing(component, clipboard!.data, clipboard!.offset)
-        : changeDrawing(component, keys, action);
-    const next = replaceRustDrawing(elements, parent.key, component);
+      const visible = previewElements(store.getState());
+      updated = editFrameDrawing(source, frame?.key, (visual) => {
+        if (keys.length === 1) {
+          const el = visible.find((e) => wanted.has(e.key))!;
+          const item = visual.drawing.find((s) => s.key === keys[0])!;
+          if (patch.x !== undefined) patch.x += (item.props.x ?? 0) - el.x;
+          if (patch.y !== undefined) patch.y += (item.props.y ?? 0) - el.y;
+        }
+        changeDrawing(visual, keys, patch);
+        return visual;
+      });
+    } else
+      selection =
+        action === 'paste'
+          ? pasteDrawing(component, clipboard!.data, clipboard!.offset)
+          : changeDrawing(component, keys, action);
+    const next = replaceRustDrawing(elements, parent.key, updated);
     store.setState({
       elements: next,
       selectedIds:

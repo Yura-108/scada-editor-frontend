@@ -19,11 +19,13 @@ import { withSaveLock } from './saveFlow';
 import { RustValidationError, sceneIssues } from '../lib/rustValidation';
 import { requestSaveRustScene } from '../api/saveRustScene';
 
+import { previewElements } from './rustFramePreview';
 export function setRustShapePosition(key: string, axis: 'x' | 'y', value: number) {
   if (!canEditRustDraft() || !Number.isFinite(value) || Math.abs(value) > RUST_MAX_COORDINATE)
     return;
   const store = editorStore();
-  const { elements, isSaving } = store.getState();
+  const { isSaving } = store.getState();
+  const elements = previewElements(store.getState());
   if (isSaving || !elements.some((el) => el.key === key && el.rustShape && el[axis] !== value))
     return;
   runRustAction({ [axis]: value }, [key]);

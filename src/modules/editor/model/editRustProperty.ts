@@ -1,5 +1,6 @@
 import type { Component } from '@/shared/contracts/rust/Component';
 import { changeComponentTag, type TagEdit } from '../lib/rustComponentTags';
+import { activeFrame, editFrameDrawing } from '../lib/rustFrames';
 import { toast } from 'sonner';
 import isEqual from 'lodash/isEqual';
 import { replaceRustDrawing } from '@/core/scene';
@@ -34,7 +35,12 @@ export function editRustProperty(id: string, edit: PropertyEdit) {
   const parent = elements.find((e) => e.rustDrawing?.key === ref.component);
   if (!parent?.rustDrawing) return false;
   try {
-    const next = editProperty(parent.rustDrawing, ref.shape, edit);
+    const c = parent.rustDrawing;
+    const frame = activeFrame(c, parent.key, store.getState().rustFrames);
+    const next =
+      'on' in edit
+        ? editProperty(c, ref.shape, edit)
+        : editFrameDrawing(c, frame?.key, (visual) => editProperty(visual, ref.shape, edit));
     if (!isEqual(next, parent.rustDrawing))
       store.setState({ elements: replaceRustDrawing(elements, parent.key, next) });
     return true;
