@@ -1,6 +1,7 @@
 import type { Component } from '@/shared/contracts/rust/Component';
 import type { Shape } from '@/shared/contracts/rust/Shape';
 import { editRustProperty } from '../../model/editRustProperty';
+import { RustExtraAppearance } from './RustExtraAppearance';
 import { ColorField } from '@/shared/ui/field/ColorField';
 import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { TextInput } from '@/shared/ui/field/TextInput';
@@ -51,7 +52,7 @@ export function RustAppearance({
     );
   }
   function number(
-    field: 'rx' | 'strokeWidth' | 'fontSize' | 'opacity',
+    field: 'rx' | 'ry' | 'strokeWidth' | 'fontSize' | 'opacity',
     label: string,
     value: number,
     min = 1,
@@ -81,6 +82,7 @@ export function RustAppearance({
         checked={props.visible !== false}
         onChange={(e) => change({ visible: e.target.checked })}
       />
+      <RustExtraAppearance kind={kind} component={component} props={props} change={change} />
       {hasCaption(shape) && (
         <>
           <label className="block space-y-1 text-xs font-medium">
@@ -120,6 +122,7 @@ export function RustAppearance({
         'rectangle',
         'circle',
         'polygon',
+        'path',
         'arc',
         'button',
         'checkbox',
@@ -139,6 +142,7 @@ export function RustAppearance({
         'gauge',
         'chart',
         'table',
+        'trend',
         'input',
         'dropdown',
       ].includes(kind) && color('textColor', 'Цвет текста')}
@@ -160,6 +164,7 @@ export function RustAppearance({
           {color('gridColor', 'Сетка')}
         </>
       )}
+      {kind === 'trend' && color('gridColor', 'Сетка')}
       {kind === 'table' && color('headerColor', 'Заголовок')}
       {kind === 'arc' && (
         <Checkbox
@@ -174,6 +179,9 @@ export function RustAppearance({
         'polygon',
         'line',
         'curve',
+        'path',
+        'trend',
+        'progressBar',
         'arc',
         'checkbox',
         'input',
@@ -183,9 +191,15 @@ export function RustAppearance({
         'table',
       ].includes(kind) && color('strokeColor', 'Контур')}
       <div className="grid grid-cols-2 gap-2">
-        {['rectangle', 'circle', 'polygon', 'line', 'curve', 'arc'].includes(kind) &&
+        {['rectangle', 'circle', 'polygon', 'line', 'curve', 'arc', 'path'].includes(kind) &&
           number('strokeWidth', 'Контур, px', props.strokeWidth ?? 1)}
-        {['rectangle', 'button'].includes(kind) && number('rx', 'Радиус, px', props.rx ?? 0, 0)}
+        {kind === 'button' && number('rx', 'Радиус, px', props.rx ?? 0, 0)}
+        {kind === 'rectangle' && (
+          <>
+            {number('rx', 'Радиус X, px', props.rx ?? 0, 0)}
+            {number('ry', 'Радиус Y, px', props.ry ?? props.rx ?? 0, 0)}
+          </>
+        )}
         {number('opacity', 'Непрозрачность, %', (props.opacity ?? 1) * 100, 0, 100)}
       </div>
     </div>

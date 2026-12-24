@@ -3,7 +3,7 @@
 import React from 'react';
 import { Group, Circle } from 'react-konva';
 import Konva from 'konva';
-import { circleFill, circleRadius, LeafElement } from '@/core/scene';
+import { parseDashArray, circleFill, circleRadius, LeafElement } from '@/core/scene';
 import type { ShapeElementProps, ThemeColors } from '../types';
 import { CircleResizeHandle } from './CircleResizeHandle';
 import { ShapeInscription } from './ShapeInscription';
@@ -39,6 +39,7 @@ export function CircleShapeElement({
         x={cx}
         y={cy}
         radius={r}
+        dash={parseDashArray(rendered.strokeDasharray)}
         fill={circleFill(rendered)}
         stroke={
           isSelected ? themeColors.selection : rendered.strokeColor || themeColors.strokeDefault

@@ -1,3 +1,4 @@
+import { rustDrawingFields } from './rustDrawingFields';
 import { prepareTemplates, instanceDefaults, templateKeyOf, type Templates } from './rustTree';
 import type { Instance } from '@/shared/contracts/rust/Instance';
 import type { MonitorComponent } from '@/shared/contracts/rust/MonitorComponent';
@@ -48,6 +49,7 @@ export function shapeElement(
   parentKey: string,
   parentProps: ShapeProps | undefined,
   defaults: Defaults,
+  fields: ReturnType<typeof rustDrawingFields>,
 ): DiagramElement {
   const { cells, trend, source, value, text, rotation, ...visual } = props;
   const displayValue = (source ? defaults.get(source) : undefined) ?? value;
@@ -76,7 +78,7 @@ export function shapeElement(
     ...(cells && {
       cells: Object.fromEntries(
         cells.map(({ row, col, source, ...cell }) => {
-          const field = source?.field === 'value' ? defaults.get(source.property) : undefined;
+          const field = source ? fields.cell(source) : undefined;
           return [
             `${row}_${col}`,
             { ...cell, value: field === undefined ? cell.value : String(field) },
@@ -94,12 +96,13 @@ export function shapeElement(
 }
 
 export function addDrawing(
-  component: Pick<Component, 'drawing' | 'key' | 'frames' | 'initialFrame'>,
+  component: Component | MonitorComponent,
   container: GroupElement,
   elements: DiagramElement[],
   editable: boolean,
   defaults: Defaults,
 ) {
+  const fields = rustDrawingFields(component, defaults);
   const initialFrame = component.frames.find((frame) => frame.key === component.initialFrame);
   const overrides = new Map(initialFrame?.overrides.map((entry) => [entry.shape, entry.props]));
   const shapes = new Map(component.drawing.map((shape) => [shape.key, shape]));
@@ -127,7 +130,13 @@ export function addDrawing(
       parent ? shapeKey(parent.key) : container.key,
       parent ? visual(parent) : undefined,
       defaults,
+      fields,
     );
+    if (shape.kind === 'trend')
+      fields.pens(
+        el,
+        (shape.props.trend?.pens ?? []).map((p) => p.property),
+      );
     if (editable) {
       el.rustShape = { component: component.key, shape: shape.key };
     }
@@ -169,31 +178,6 @@ export function renderMonitorDrawing(
   const elements: DiagramElement[] = [];
   const group: GroupElement = { ...baseElement(component.id, ''), type: 'group' };
   addDrawing({ ...component, drawing }, group, elements, false, values);
-  const fields = new Map(
-    [...component.properties, ...component.internalTags].map((p) => [p.name, p]),
-  );
-  drawing.forEach((shape, index) => {
-    if (shape.kind !== 'trend') return;
-    elements[index].properties = (shape.props.trend?.pens ?? []).flatMap(({ property }) => {
-      const tag = fields.get(property);
-      if (!tag) return [];
-      return [
-        {
-          name: property,
-          label: 'label' in tag ? tag.label : property,
-          tag_id: tag.path,
-          component_id: null,
-          property_type: 'Тег',
-          value_type: tag.valueType,
-          default_value: '',
-          logging: false,
-          onChange: '',
-          OnCanChange: '',
-          access_level: 1,
-        },
-      ];
-    });
-  });
   return elements;
 }
 

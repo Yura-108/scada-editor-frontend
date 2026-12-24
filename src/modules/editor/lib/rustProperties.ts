@@ -1,6 +1,5 @@
 import type { Component } from '@/shared/contracts/rust/Component';
 import type { Shape } from '@/shared/contracts/rust/Shape';
-import type { ShapeProps } from '@/shared/contracts/rust/ShapeProps';
 import type { GestureKind } from '@/shared/contracts/rust/GestureKind';
 import type { UiAction } from '@/shared/contracts/rust/UiAction';
 import type { ValueType } from '@/shared/contracts/rust/ValueType';
@@ -8,31 +7,7 @@ import { checkTagName, tagAddress } from './rustTagFields';
 import { TEXT_MAX_CHARS } from '@/shared/contracts/rust/constants';
 import { createUuid } from '@/shared/lib/createUuid';
 
-type Style = Pick<
-  ShapeProps,
-  | 'visible'
-  | 'color'
-  | 'bg'
-  | 'strokeColor'
-  | 'strokeWidth'
-  | 'textColor'
-  | 'text'
-  | 'fontSize'
-  | 'bold'
-  | 'fontFamily'
-  | 'align'
-  | 'autoWidth'
-  | 'opacity'
-  | 'backgroundColor'
-  | 'rx'
-  | 'strokeDasharray'
-  | 'barColor'
-  | 'gridColor'
-  | 'headerColor'
-  | 'arrowStart'
-  | 'arrowEnd'
-  | 'arcClosed'
->;
+import { stylePatch, type Style } from './rustAppearance';
 export type PropertyEdit =
   | { style: Style }
   | { source: string; tag?: { path: string; valueType: ValueType; relative?: boolean } }
@@ -112,8 +87,13 @@ export function editProperty(original: Component, key: string, edit: PropertyEdi
   if ('source' in edit) bind(c, s, edit);
   else {
     const frame = initialProps(c, s);
-    for (const [field, value] of Object.entries(edit.style)) {
-      const props = frame && Object.hasOwn(frame, field) ? frame : s.props;
+    for (const [field, value] of Object.entries(
+      stylePatch(s, { ...s.props, ...frame }, edit.style),
+    )) {
+      const props =
+        frame && !['cells', 'trend'].includes(field) && Object.hasOwn(frame, field)
+          ? frame
+          : s.props;
       Object.assign(props, { [field]: value });
     }
   }

@@ -1,5 +1,6 @@
 import type { Component } from '@/shared/contracts/rust/Component';
 import { changeComponentTag, type TagEdit } from '../lib/rustComponentTags';
+import { validateAppearance } from '../lib/rustAppearance';
 import { activeFrame, editFrameDrawing } from '../lib/rustFrames';
 import { toast } from 'sonner';
 import isEqual from 'lodash/isEqual';
@@ -41,6 +42,7 @@ export function editRustProperty(id: string, edit: PropertyEdit) {
       'on' in edit
         ? editProperty(c, ref.shape, edit)
         : editFrameDrawing(c, frame?.key, (visual) => editProperty(visual, ref.shape, edit));
+    if ('style' in edit) validateAppearance(next, ref.shape);
     if (!isEqual(next, parent.rustDrawing))
       store.setState({ elements: replaceRustDrawing(elements, parent.key, next) });
     return true;

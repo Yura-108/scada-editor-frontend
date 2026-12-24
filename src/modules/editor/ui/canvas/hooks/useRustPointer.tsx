@@ -1,3 +1,4 @@
+import { RustContour } from './RustContour';
 import { enterRustGroup } from '../../../model/rustGroup';
 import { useEffect, useMemo, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useCurrentProjectGrant } from '@/core/access';
@@ -204,7 +205,7 @@ export function useRustPointer(enabled: boolean) {
             key={item.key}
             transform={`translate(${x + box.x * zoom} ${y + box.y * zoom}) rotate(${box.rotation})`}
           >
-            <rect width={w} height={h} strokeDasharray={drag ? '5 3' : undefined} />
+            <RustContour elements={elements} item={item} box={box} zoom={zoom} />
             {selected.length === 1 && (
               <>
                 <path d={`M${w / 2},0 v-26`} />

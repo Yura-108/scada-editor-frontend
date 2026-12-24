@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+export async function verifyAppearance(page, stage) {
+  const panel = page.getByRole('complementary', { name: 'Свойства' });
+  const create = async (name, x, y) => {
+    await page.getByText(name, { exact: true }).first().click();
+    await stage.click({ position: { x, y } });
+  };
+  const field = async (name, value) => {
+    const input = panel.getByLabel(name, { exact: true });
+    await input.fill(String(value));
+    await input.press('Tab');
+  };
+  const choose = async (name, value) => {
+    await panel.getByRole('combobox', { name, exact: true }).click();
+    await page.getByRole('option', { name: value, exact: true }).click();
+  };
+  await create('Многоугольник', 705, 300);
+  await field('Количество углов', 6);
+  await choose('Стиль контура', 'Пунктир');
+  const selected = page.locator('[data-rust-contour="polygon"] polygon');
+  assert.equal((await selected.getAttribute('points')).split(' ').length, 12);
+  await panel.getByRole('button', { name: 'Создать компонент', exact: true }).click();
+  await page.locator('[data-rust-contour="group"] polygon').waitFor({ state: 'attached' });
+  await panel.getByRole('button', { name: 'Разобрать компонент', exact: true }).click();
+  await create('Таблица', 340, 420);
+  await field('Строк', 5);
+  await field('Строка', 2);
+  await field('Вес ширины', 2);
+  await choose('Источник ячейки', 'Status');
+  await choose('Поле тега', 'Имя');
+  await create('Тренды', 690, 420);
+  await field('Окно, с', 900);
+  await choose('Добавить перо', 'Status');
+  await field('Коэффициент', 2);
+}
+export function checkAppearance(root) {
+  const props = (kind) => root.drawing.find((s) => s.kind === kind).props;
+  assert.equal(props('polygon').points.length, 12);
+  assert.equal(props('polygon').sides, 6);
+  assert.equal(props('polygon').strokeDasharray, '6 4');
+  assert.equal(props('table').rows, 5);
+  assert.deepEqual(props('table').colWidths, [2, 1, 1]);
+  assert.deepEqual(props('table').cells, [
+    { row: 1, col: 0, source: { field: 'name', property: 'Status' } },
+  ]);
+  assert.equal(props('trend').trend.window, 900);
+  assert.deepEqual(props('trend').trend.pens, [{ property: 'Status', k: 2 }]);
+}

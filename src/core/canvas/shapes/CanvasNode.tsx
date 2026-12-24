@@ -51,7 +51,7 @@ function CanvasNodeBase({ elementKey, ctx }: CanvasNodeProps) {
       ctx={ctx}
       // Когда к фигуре прицеплен Transformer, его рамка заменяет собственную
       // пунктирную рамку (двойная рамка выглядит грязно).
-      isSelected={state.isSelected && !state.isTransformerTarget}
+      isSelected={!el.rustShape && state.isSelected && !state.isTransformerTarget}
       isEditing={state.isEditing}
       focusedCell={state.focusedCell}
       // Смена состояния (и рантайм-значения монитора) не меняют сам элемент —
@@ -90,7 +90,9 @@ function GroupNode({ group, ctx, state }: GroupNodeProps) {
   // у контейнера в overrides лежат x/y/w/h, и при переключении состояния рамка
   // должна ехать вместе с содержимым.
   const rendered = getRenderedElementWith(group, state.stateId, state.runtime);
-  const showFrame = isActiveGroup || isSelected;
+  // У Rust контур выделения отрисован поверх холста с учётом видимого рисунка.
+  const showFrame =
+    isActiveGroup || (isSelected && !group.rustDrawing && !group.rustShape && !group.rustInstance);
 
   return (
     <Group

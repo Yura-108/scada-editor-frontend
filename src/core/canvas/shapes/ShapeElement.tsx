@@ -1,6 +1,7 @@
 'use client';
 
-import { Group } from 'react-konva';
+import { parseDashArray } from '@/core/scene';
+import { Group, Path } from 'react-konva';
 import React from 'react';
 import { DiagramElement, LeafElement } from '@/core/scene';
 import { getRenderedElementWith } from '@/core/scene';
@@ -67,6 +68,19 @@ function ShapeElementBase({
   // так `stateId`/`runtime` и потерялись бы у половины типов.
   const leafProps = { el, isSelected, snap, onElementClick, updateElementVisual, stateId, runtime };
 
+  if (rendered.type === 'path' && rendered.explicitShapeText && rendered.d)
+    return (
+      <Path
+        id={el.key}
+        x={rendered.x}
+        y={rendered.y}
+        data={rendered.d}
+        fill={rendered.color || rendered.bg}
+        stroke={rendered.strokeColor || themeColors.strokeDefault}
+        strokeWidth={rendered.strokeWidth ?? 1}
+        dash={parseDashArray(rendered.strokeDasharray)}
+      />
+    );
   if (rendered.type === 'polygon') {
     return (
       <PolygonShapeElement
