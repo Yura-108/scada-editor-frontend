@@ -2,6 +2,8 @@
 
 import { useDocumentNotice } from '@/shared/ui/DocumentNotice';
 import { Tabs, tabPanelProps } from '@/shared/ui/Tabs';
+import dynamic from 'next/dynamic';
+import type { Component } from '@/shared/contracts/rust/Component';
 import { RustComponentTags } from './RustComponentTags';
 import { RustNodeProperties } from './RustNodeProperties';
 import { RustAppearance } from './RustAppearance';
@@ -19,6 +21,27 @@ import { runRustAction } from '../../model/rustCanvas';
 import type { Box } from '../../lib/rustGeometry';
 const fields = { x: 'X', y: 'Y', w: 'Ширина', h: 'Высота', rotation: 'Поворот, °' } as const;
 import { SaveButton } from '../tools-panel/SaveButton';
+
+const ScriptDialog = dynamic(() => import('./RustScriptDialog'), { ssr: false });
+function ComponentTools(props: {
+  component: Component;
+  root: boolean;
+  disabled: boolean;
+  id: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const { bindings, actions, reactions } = props.component;
+  const title = props.root ? 'Скрипты корня схемы' : 'Скрипты компонента';
+  return (
+    <div className="space-y-2">
+      <RustComponentTags {...props} />
+      <Button className="w-full" size="sm" disabled={props.disabled} onClick={() => setOpen(true)}>
+        {title} · {bindings.length + actions.length + reactions.length}
+      </Button>
+      {open && <ScriptDialog {...props} title={title} close={() => setOpen(false)} />}
+    </div>
+  );
+}
 
 function CoordinateInput({
   shapeKey,
@@ -138,7 +161,7 @@ export function RustDraftProperties() {
       {canEdit && (
         <>
           {root?.rustDrawing && (
-            <RustComponentTags
+            <ComponentTools
               key={root.key}
               id={root.key}
               root
@@ -156,7 +179,7 @@ export function RustDraftProperties() {
             onValueChange={(key) => selectMultiple([key])}
           />
           {owner && owner !== root && component && (
-            <RustComponentTags
+            <ComponentTools
               key={owner.key}
               id={owner.key}
               root={false}
@@ -204,7 +227,7 @@ export function RustDraftProperties() {
                 {tab === 'tags' ? (
                   <RustTagBinding component={component} shape={item} id={shape.key} />
                 ) : tab === 'events' ? (
-                  <RustEvents component={component} id={shape.key} />
+                  <RustEvents component={component} id={owner.key} />
                 ) : (
                   <>
                     <p className="text-xs text-muted-foreground">

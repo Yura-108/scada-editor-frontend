@@ -84,20 +84,24 @@ function bind(c: Component, s: Shape, edit: Extract<PropertyEdit, { source: stri
   } else throw new Error('Фигура не поддерживает привязку значения.');
 }
 
+export function editGesture(original: Component, edit: Extract<PropertyEdit, { on: GestureKind }>) {
+  const c = { ...original };
+  const { on, run } = edit;
+  if (run?.kind === 'action' && !c.actions.some((a) => a.key === run.action))
+    throw new Error('Действие отсутствует в компоненте.');
+  const existing = c.gestures.find((g) => g.on === on);
+  if (!run) c.gestures = c.gestures.filter((g) => g.on !== on);
+  else if (existing) c.gestures = c.gestures.map((g) => (g === existing ? { on, run } : g));
+  else c.gestures = [...c.gestures, { on, run }];
+
+  return c;
+}
+
 export function editProperty(original: Component, key: string, edit: PropertyEdit): Component {
   const c = { ...original, drawing: [...original.drawing] };
   const index = c.drawing.findIndex((s) => s.key === key);
   if (index < 0) throw new Error('Фигура удалена.');
-  if ('on' in edit) {
-    const { on, run } = edit;
-    if (run?.kind === 'action' && !c.actions.some((a) => a.key === run.action))
-      throw new Error('Действие отсутствует в компоненте.');
-    const existing = c.gestures.find((g) => g.on === on);
-    if (!run) c.gestures = c.gestures.filter((g) => g.on !== on);
-    else if (existing) c.gestures = c.gestures.map((g) => (g === existing ? { on, run } : g));
-    else c.gestures = [...c.gestures, { on, run }];
-    return c;
-  }
+  if ('on' in edit) return editGesture(original, edit);
   const old = c.drawing[index];
   const s = { ...old, props: { ...old.props } };
   c.drawing[index] = s;

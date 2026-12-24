@@ -58,7 +58,10 @@ export function firstSyntaxError(scripts: DocumentScript[]) {
 }
 
 // Только статический анализ. Права записи, реальные пути и типы значений проверяет Rust при выпуске.
-export function checkRustScript(script: DocumentScript, code: string): Issue[] {
+export function checkRustScript(
+  script: Pick<DocumentScript, 'kind' | 'actions' | 'writes'>,
+  code: string,
+): Issue[] {
   const issues: Issue[] = [];
   const { kind } = script;
   function report(node: Node, message: string, warning = false) {

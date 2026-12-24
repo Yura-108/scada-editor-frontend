@@ -1,3 +1,4 @@
+import { verifyComponentScripts, verifyActionEvent } from './rustComponentScripts.mjs';
 import { verifyComponentTags } from './rustComponentTags.mjs';
 import { mockEditorWatch } from './rustEditorWatch.mjs';
 import { verifyTemplateGroups } from './rustTemplateGroups.mjs';
@@ -220,6 +221,19 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
       await verifyEditorLayout(page);
       assert.deepEqual(savedRoot.properties[0].tag, { relative: 'ST' });
       assert.equal(savedRoot.properties[0].default, 3);
+      const child = savedRoot.children[0].component;
+      assert.deepEqual(child.bindings[0].triggers, ['Режим']);
+      assert.deepEqual(child.reactions[0].writes, ['Режим']);
+      assert.equal(savedRoot.actions[0].script, 'self.Status = args.value;');
+      assert.equal(savedRoot.actions[0].level, 4);
+      assert.deepEqual(savedRoot.gestures.find((g) => g.on === 'doubleClick').run, {
+        kind: 'menu',
+      });
+      assert.deepEqual(savedRoot.gestures.find((g) => g.on === 'click').run, {
+        kind: 'action',
+        action: savedRoot.actions[0].key,
+        args: [{ name: 'value', value: 5 }],
+      });
       const internal = savedRoot.children[0].component.internalTags[0];
       assert.deepEqual(internal.archive, { deadband: 0.5 });
       assert.deepEqual(internal.writers, [{ kind: 'scripts' }, { kind: 'operator', level: 4 }]);
@@ -265,9 +279,11 @@ async function verifyEditorLayout(page) {
   await modal.getByRole('button', { name: 'Создать' }).click();
   await page.getByRole('tab', { name: 'Палитра' }).click();
   await verifyComponentTags(page);
+  await verifyComponentScripts(page);
   await page.getByText('Прямоугольник', { exact: true }).first().click();
   const stage = page.locator('.konvajs-content').first();
   await stage.click({ position: { x: 510, y: 300 } });
+  await verifyActionEvent(page);
   await button('Вид монитора').click();
   await button('Вид монитора задан').click();
   await button('Вид монитора').click();

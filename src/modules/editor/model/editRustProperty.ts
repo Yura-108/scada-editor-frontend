@@ -8,12 +8,19 @@ import { editorStore } from './editorStoreRef';
 import { canEditRustDraft } from './rustEditAccess';
 
 export function editComponentTag(id: string, expected: Component, edit: TagEdit) {
+  editComponent(id, expected, (current) => changeComponentTag(current, edit));
+}
+export function editComponent(
+  id: string,
+  expected: Component,
+  change: (current: Component) => Component,
+) {
   const store = editorStore();
   const { elements, isSaving } = store.getState();
   const current = elements.find((e) => e.key === id)?.rustDrawing;
   if (!canEditRustDraft() || isSaving || !current || !isEqual(current, expected))
     throw Error('Компонент изменился или редактирование недоступно. Откройте форму заново.');
-  const next = changeComponentTag(current, edit);
+  const next = change(current);
   if (!isEqual(next, current)) store.setState({ elements: replaceRustDrawing(elements, id, next) });
 }
 

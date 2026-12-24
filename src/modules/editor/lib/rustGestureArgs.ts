@@ -2,6 +2,29 @@ import type { Action } from '@/shared/contracts/rust/Action';
 import type { ActionArg } from '@/shared/contracts/rust/ActionArg';
 import type { SceneArg } from '@/shared/contracts/rust/SceneArg';
 
+export function actionArguments(action: Action, entries: ReadonlyMap<string, string>): ActionArg[] {
+  const values: ActionArg[] = [];
+  for (const arg of action.args) {
+    const raw = entries.get(arg.name);
+    if (raw === undefined) continue;
+    let value: ActionArg['value'] = raw;
+    if (arg.valueType === 'bool') {
+      if (raw !== 'true' && raw !== 'false') throw Error('Выберите логическое значение.');
+      value = raw === 'true';
+    } else if (arg.valueType !== 'string') {
+      if (!raw.trim() || !Number.isFinite(Number(raw)))
+        throw Error('Введите число для «' + arg.name + '».');
+      value = Number(raw);
+    }
+    values.push({ name: arg.name, value });
+  }
+  try {
+    return readGestureArgs(JSON.stringify(values), action);
+  } catch {
+    throw Error('Проверьте типы и диапазоны аргументов действия.');
+  }
+}
+
 export function readGestureArgs(raw: string, target: 'openScene'): SceneArg[];
 export function readGestureArgs(raw: string, target: Action): ActionArg[];
 export function readGestureArgs(raw: string, target: 'openScene' | Action) {

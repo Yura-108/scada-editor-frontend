@@ -1,5 +1,6 @@
 import type { Component } from '@/shared/contracts/rust/Component';
-import { editRustProperty } from '../../model/editRustProperty';
+import { editGesture } from '../../lib/rustProperties';
+import { editComponent } from '../../model/editRustProperty';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import type { GestureKind } from '@/shared/contracts/rust/GestureKind';
@@ -12,7 +13,9 @@ import { Select } from '@/shared/ui/field/Select';
 import { Textarea } from '@/shared/ui/field/Textarea';
 import { PickerSelect } from '@/shared/ui/field/PickerSelect';
 import { useEditorStore } from '../../model/editorStore';
-import { readGestureArgs } from '../../lib/rustGestureArgs';
+import type { Action } from '@/shared/contracts/rust/Action';
+import { Checkbox } from '@/shared/ui/field/Checkbox';
+import { actionArguments, readGestureArgs } from '../../lib/rustGestureArgs';
 
 type Props = { component: Component; id: string };
 const kinds = {
@@ -24,14 +27,82 @@ const kinds = {
 };
 const labels = { click: 'Щелчок', doubleClick: 'Двойной щелчок' };
 
+function ArgumentValues({
+  action,
+  values,
+  change,
+}: {
+  action: Action;
+  values: Map<string, string>;
+  change: (next: Map<string, string>) => void;
+}) {
+  function set(name: string, value?: string) {
+    const next = new Map(values);
+    if (value === undefined) next.delete(name);
+    else next.set(name, value);
+    change(next);
+  }
+  return (
+    <>
+      <p className="text-xs text-muted-foreground">
+        Неотмеченные значения запросит монитор у оператора.
+      </p>
+      {action.args.map((a) => {
+        const name = a.label || a.name;
+        const value = values.get(a.name);
+        return (
+          <div key={a.name} className="space-y-1">
+            <Checkbox
+              label={'Задать ' + name}
+              checked={value !== undefined}
+              onChange={(e) =>
+                set(a.name, e.target.checked ? (a.valueType === 'bool' ? 'false' : '') : undefined)
+              }
+            />
+            {value !== undefined && (
+              <Field size="sm" label={name}>
+                {a.valueType === 'bool' ? (
+                  <Select
+                    className="w-full"
+                    value={value}
+                    onValueChange={(v) => set(a.name, v)}
+                    options={[
+                      { value: 'true', label: 'Истина' },
+                      { value: 'false', label: 'Ложь' },
+                    ]}
+                  />
+                ) : (
+                  <Input
+                    value={value}
+                    placeholder={
+                      a.valueType === 'string' ? 'Строка' : (a.min ?? '−∞') + ' … ' + (a.max ?? '∞')
+                    }
+                    onChange={(e) => set(a.name, e.target.value)}
+                  />
+                )}
+              </Field>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 function EventForm({ component, id, on, run }: Props & { on: GestureKind; run?: UiAction }) {
   const scenes = useEditorStore((s) => s.sceneList);
   const [kind, setKind] = useState<keyof typeof kinds>(run?.kind ?? 'none');
   const [action, setAction] = useState(run?.kind === 'action' ? run.action : '');
   const [scene, setScene] = useState(run?.kind === 'openScene' ? run.scene : '');
   const [code, setCode] = useState(run?.kind === 'script' ? run.code : '');
+  const [values, setValues] = useState(
+    () =>
+      new Map(
+        run?.kind === 'action' ? run.args?.map((a) => [a.name, String(a.value)] as const) : [],
+      ),
+  );
   const [args, setArgs] = useState(
-    run && 'args' in run && run.args?.length ? JSON.stringify(run.args) : '',
+    run?.kind === 'openScene' && run.args?.length ? JSON.stringify(run.args) : '',
   );
   const selected = component.actions.find((a) => a.key === action);
   function apply() {
@@ -41,13 +112,14 @@ function EventForm({ component, id, on, run }: Props & { on: GestureKind; run?: 
       if (kind === 'script') next = { kind, code };
       if (kind === 'openScene') next = { kind, scene, args: readGestureArgs(args, 'openScene') };
       if (kind === 'action' && selected) {
-        const values = readGestureArgs(args, selected);
+        const params = actionArguments(selected, values);
         next =
-          values.length || (run?.kind === 'action' && run.args)
-            ? { kind, action, args: values }
+          params.length || (run?.kind === 'action' && run.args)
+            ? { kind, action, args: params }
             : { kind, action };
       }
-      if (editRustProperty(id, { on, run: next })) toast.success('Событие применено к компоненту');
+      editComponent(id, component, (current) => editGesture(current, { on, run: next }));
+      toast.success('Событие применено к компоненту');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Проверьте параметры.');
     }
@@ -75,20 +147,19 @@ function EventForm({ component, id, on, run }: Props & { on: GestureKind; run?: 
             value={action || null}
             onValueChange={(v) => {
               setAction(v);
+              setValues(new Map());
               setArgs('');
             }}
             emptyText="В компоненте нет действий"
           />
           {!component.actions.length && (
             <p className="text-xs text-muted-foreground">
-              Сначала добавьте действие в документ компонента.
+              Сначала добавьте действие в разделе скриптов компонента или корня схемы.
             </p>
           )}
-          {selected?.args.map((arg) => (
-            <p key={arg.name} className="text-xs">
-              {arg.name} · {arg.valueType}
-            </p>
-          ))}
+          {!!selected?.args.length && (
+            <ArgumentValues action={selected} values={values} change={setValues} />
+          )}
         </>
       )}
       {kind === 'openScene' && (
@@ -105,13 +176,11 @@ function EventForm({ component, id, on, run }: Props & { on: GestureKind; run?: 
           emptyText="Нет доступных схем"
         />
       )}
-      {(kind === 'openScene' || (kind === 'action' && (selected?.args.length || args))) && (
+      {kind === 'openScene' && (
         <Field size="sm" label="Параметры (JSON, необязательно)">
           <Input
             value={args}
-            placeholder={
-              kind === 'action' ? '[{"name":"n","value":1}]' : '[{"param":"line","value":"A"}]'
-            }
+            placeholder='[{"param":"line","value":"A"}]'
             onChange={(e) => setArgs(e.target.value)}
           />
         </Field>

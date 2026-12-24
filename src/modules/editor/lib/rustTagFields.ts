@@ -61,7 +61,7 @@ export function tagFields(internal: boolean, tag?: ComponentTag) {
 }
 export type TagFields = ReturnType<typeof tagFields>;
 export type FieldProps = { data: TagFields; update: (changes: Partial<TagFields>) => void };
-function validName(value: string) {
+export function validName(value: string) {
   return (
     !!value &&
     value === value.trim() &&
