@@ -10,10 +10,16 @@
 
 ## Контракты Rust-бэкенда
 
-Типы, константы и объявления API скриптов версии `1.28.0` находятся в `src/shared/contracts/rust/`.
-Источник — [папка `ts/` в коммите `5cee0b14`](https://github.com/Bidway/scada-backend-rust/tree/5cee0b14d5142f88bf0d7bb0c91f8303d389f1d9/crates/contracts/ts).
+Типы, константы и объявления API скриптов версии `1.31.0` находятся в `src/shared/contracts/rust/`.
+Источник — [папка `ts/` в коммите `a08b6ed0`](https://github.com/Bidway/scada-backend-rust/tree/a08b6ed0a54e9a11416052a3c6d8b07ac9dcda6c/crates/contracts/ts).
 При обновлении замените папку целиком и сверьтесь с [журналом изменений контрактов](https://github.com/Bidway/scada-backend-rust/tree/main/crates/contracts/docs).
 Файлы генерируются на стороне бэкенда и копируются без форматирования.
+
+Контракты 1.29–1.31 добавляют уведомления редактора по `/ws/editor`, группы шаблонов и
+необязательную область `canvas.monitorView` для схемы и её экземпляров в выпуске.
+Форматы описаны в [модели](https://github.com/Bidway/scada-backend-rust/blob/a08b6ed0a54e9a11416052a3c6d8b07ac9dcda6c/crates/contracts/docs/contract-2-model.md)
+и [API редактора](https://github.com/Bidway/scada-backend-rust/blob/a08b6ed0a54e9a11416052a3c6d8b07ac9dcda6c/crates/contracts/docs/contract-6-editor.md).
+Обновление сгенерированных типов само по себе не включает эти возможности в интерфейсе.
 
 Для создания и сохранения схемы и ручного сохранения настроек показываем все поля ответа `400 validation_failed`. В ответе `200` поле `warnings` относится к принятой версии сцены. Новый ответ заменяет список целиком. В настройках проекта доступно только ручное сохранение. Адрес внутреннего тега без устройства включает префикс проекта. Монитор использует адреса выпуска, скрипты сохраняют обращение `project.X`.
 

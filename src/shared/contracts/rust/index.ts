@@ -1,6 +1,6 @@
-// Контракт SCADA v1.28.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
+// Контракт SCADA v1.31.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
 
-export const CONTRACT_VERSION = "1.28.0";
+export const CONTRACT_VERSION = "1.31.0";
 
 export * from "./ErrorCode";
 export * from "./FieldError";
@@ -141,6 +141,7 @@ export * from "./TemplateParam";
 export * from "./TemplateDocument";
 export * from "./SceneParam";
 export * from "./Canvas";
+export * from "./MonitorView";
 export * from "./SceneDocument";
 export * from "./ProjectDocument";
 export * from "./SceneId";
@@ -153,6 +154,8 @@ export * from "./SceneList";
 export * from "./DeleteQuery";
 export * from "./ComponentTemplateSummary";
 export * from "./ComponentTemplateList";
+export * from "./CreateTemplateQuery";
+export * from "./MoveTemplates";
 export * from "./UpgradeRequest";
 export * from "./UpgradedScene";
 export * from "./DroppedArg";
@@ -212,6 +215,11 @@ export * from "./ServerFrame";
 export * from "./ActionStatus";
 export * from "./ClientFrame";
 export * from "./CloseReason";
+export * from "./DocumentKind";
+export * from "./DocumentKey";
+export * from "./EditorClientFrame";
+export * from "./GoneReason";
+export * from "./EditorServerFrame";
 export * from "./CreateRelease";
 export * from "./ReleaseSummary";
 export * from "./CreatedRelease";

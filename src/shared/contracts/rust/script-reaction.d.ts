@@ -1,4 +1,4 @@
-// Контракт SCADA v1.28.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
+// Контракт SCADA v1.31.0. Сгенерировано: cargo xtask gen-contracts. Не править руками.
 type ScriptValue = number | boolean | string;
 type Quality = "good" | "bad";
 interface Scope { $quality(path: string): Quality; readonly $device: string | null; readonly $parent: Scope; [name: string]: any; }
