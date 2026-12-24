@@ -1,3 +1,4 @@
+import { verifyConversion } from './rustComponentConversion.mjs';
 import { chooseFrame, verifyFrames, verifyChildFrame } from './rustFrames.mjs';
 import { verifyComponentScripts, verifyActionEvent } from './rustComponentScripts.mjs';
 import { verifyComponentTags } from './rustComponentTags.mjs';
@@ -13,9 +14,21 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
   const host = '127.0.0.1';
   const port = await freePort();
   const origin = 'http://' + host + ':' + port;
-  let scene, savedView, savedRoot;
+  let scene, savedView, savedRoot, template;
+
   const mock = createServer(async (q, s) => {
     s.setHeader('content-type', 'application/json');
+    if (q.url.startsWith('/api/v1/editor/templates') && q.method === 'POST') {
+      let body = '';
+      for await (const chunk of q) body += chunk;
+      template = {
+        doc: JSON.parse(body),
+        group: new URL(q.url, 'http://localhost').searchParams.get('group'),
+      };
+      s.statusCode = 201;
+      s.setHeader('Location', '/api/v1/editor/templates/92');
+      return s.end('{}');
+    }
     const create = q.url.endsWith('/scenes') && q.method === 'POST';
     const save = q.url.endsWith('/scenes/12') && q.method === 'PUT';
     if (create || save) {
@@ -101,6 +114,7 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
         if (route.request().url().endsWith('/ws-ticket'))
           return route.fulfill({ json: { ticket: 'fixture' } });
         const url = new URL(route.request().url()).pathname.replace(/\/$/, '');
+        if (url.endsWith('/rust/templates')) return route.continue();
         if (url.endsWith('/scene') || url.endsWith('/scene/12')) return route.continue();
         if (url.endsWith('/settings')) {
           if (route.request().method() === 'PUT') {
@@ -220,6 +234,11 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
         assert.equal(w.document.internalTags[0].storage.formula, 'return 42');
       }
       await verifyEditorLayout(page);
+      assert.equal(template.group, 'Индикация');
+      assert.equal(template.doc.name, 'Сигнал аварии');
+      assert.equal(template.doc.root.drawing[0].props.x, 0);
+      assert.equal(template.doc.root.frames[0].overrides[0].props.text, 'Авария');
+      assert.equal(savedRoot.children.length, 1);
       assert.equal(savedRoot.initialFrame, savedRoot.frames[0].key);
       assert.deepEqual(savedRoot.frames[0].overrides, [
         { shape: savedRoot.drawing[0].key, props: { text: 'Авария' } },
@@ -295,6 +314,7 @@ async function verifyEditorLayout(page) {
   await stage.click({ position: { x: 510, y: 300 } });
   await verifyActionEvent(page);
   await verifyFrames(page);
+  await verifyConversion(page);
   await button('Вид монитора').click();
   await button('Вид монитора задан').click();
   await button('Вид монитора').click();

@@ -2,6 +2,7 @@
 
 import { useDocumentNotice } from '@/shared/ui/DocumentNotice';
 import { Tabs, tabPanelProps } from '@/shared/ui/Tabs';
+import { RustComponentActions } from './RustComponentActions';
 import { ComponentTools } from './RustComponentTools';
 import { previewElements } from '../../model/rustFramePreview';
 import { RustNodeProperties } from './RustNodeProperties';
@@ -43,6 +44,40 @@ function CoordinateInput({
   );
 }
 
+function MergeSummary() {
+  const merge = useEditorStore((s) => s.scene?.rustMerge);
+  if (!merge) return null;
+  return (
+    <section role="status" className="space-y-1 break-words text-sm">
+      <p>
+        Слияние версий {merge.baseVersion} и {merge.mergedWithVersion}
+      </p>
+      {merge.changes.some((c) => c.change === 'reorder_dropped') && (
+        <p className="font-medium">
+          Сохранён ваш порядок. Перестановка другого пользователя не применена.
+        </p>
+      )}
+      <details>
+        <summary className="cursor-pointer">Правки ({merge.changes.length})</summary>
+        <ul className="max-h-48 overflow-auto">
+          {merge.changes.map((c, i) => (
+            <li key={i}>
+              {
+                {
+                  added: 'Добавлено',
+                  deleted: 'Удалено',
+                  modified: 'Изменено',
+                  reorder_dropped: 'Пропущена перестановка',
+                }[c.change]
+              }{' '}
+              — {c.label} {c.author}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
 export function RustDraftProperties() {
   const [tab, setTab] = useState<'view' | 'tags' | 'events'>('view');
   const elements = useEditorStore((state) => state.elements);
@@ -57,7 +92,7 @@ export function RustDraftProperties() {
   const gone =
     useDocumentNotice('scene', scene?.backend === 'rust' && draft ? scene.id : undefined, null)
       ?.type === 'gone';
-  const merge = scene?.rustMerge;
+
   const promote = useEditorStore(
     (state) =>
       !state.isDirty && !state.versionPreview && state.scene?.rustVersionKind === 'autosave',
@@ -109,38 +144,16 @@ export function RustDraftProperties() {
         </Button>
       )}
       <SceneIssues />
-      {merge && (
-        <section role="status" className="space-y-1 break-words text-sm">
-          <p>
-            Слияние версий {merge.baseVersion} и {merge.mergedWithVersion}
-          </p>
-          {merge.changes.some((c) => c.change === 'reorder_dropped') && (
-            <p className="font-medium">
-              Сохранён ваш порядок. Перестановка другого пользователя не применена.
-            </p>
-          )}
-          <details>
-            <summary className="cursor-pointer">Правки ({merge.changes.length})</summary>
-            <ul className="max-h-48 overflow-auto">
-              {merge.changes.map((c, i) => (
-                <li key={i}>
-                  {
-                    {
-                      added: 'Добавлено',
-                      deleted: 'Удалено',
-                      modified: 'Изменено',
-                      reorder_dropped: 'Пропущена перестановка',
-                    }[c.change]
-                  }{' '}
-                  — {c.label} {c.author}
-                </li>
-              ))}
-            </ul>
-          </details>
-        </section>
-      )}
+      <MergeSummary />
       {canEdit && (
         <>
+          {draft && count > 0 && (
+            <RustComponentActions
+              key={'actions:' + node?.key}
+              disabled={isSaving || gone}
+              node={node}
+            />
+          )}
           {root?.rustDrawing && (
             <ComponentTools
               key={root.key}
@@ -161,7 +174,7 @@ export function RustDraftProperties() {
           />
           {owner && owner !== root && component && (
             <ComponentTools
-              key={owner.key}
+              key={'tools:' + owner.key}
               id={owner.key}
               root={false}
               component={component}
