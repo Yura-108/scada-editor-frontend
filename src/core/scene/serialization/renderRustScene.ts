@@ -217,6 +217,7 @@ export function renderLoadedRustScene(
     type: 'rectangle' as const,
     visible: false,
     contur_meta: true,
+    ...(document.canvas.monitorView ? { monitorView: document.canvas.monitorView } : {}),
     canvas: {
       width: document.canvas.w,
       height: document.canvas.h,

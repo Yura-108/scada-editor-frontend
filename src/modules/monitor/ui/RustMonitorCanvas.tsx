@@ -1,4 +1,5 @@
 'use client';
+import { monitorTransform } from '../model/rustMonitorView';
 import { componentAt } from '../model/rustComponentMenu';
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
@@ -118,7 +119,11 @@ function Targets({
   );
 }
 const ActionTargets = memo(Targets);
-export function RustMonitorCanvas({
+export function RustMonitorCanvas(props: Parameters<typeof SceneCanvas>[0]) {
+  const { id, canvas } = props.scene;
+  return <SceneCanvas key={JSON.stringify([id, canvas.monitorView])} {...props} />;
+}
+function SceneCanvas({
   scene,
   values,
   gesture,
@@ -158,7 +163,32 @@ export function RustMonitorCanvas({
     return () => observer.disconnect();
   }, []);
   const { w, h, background } = scene.canvas;
-  const scale = Math.min(size.width / w, size.height / h);
+  const [top, setTop] = useState<number>();
+  const { scale, x: left, y: offset, top: visibleTop } = monitorTransform(scene.canvas, size, top);
+  const transform = {
+    scaleX: scale,
+    scaleY: scale,
+    x: left,
+    y: offset,
+    clipWidth: w,
+    clipHeight: h,
+  };
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || visibleTop === undefined) return;
+    function wheel(event: WheelEvent) {
+      event.preventDefault();
+      if (event.ctrlKey || !event.deltaY) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size.height : 1;
+      setTop((previous) => {
+        const current = monitorTransform(scene.canvas, size, previous).top;
+        if (current === undefined) return previous;
+        return monitorTransform(scene.canvas, size, current + (event.deltaY * unit) / scale).top;
+      });
+    }
+    box.addEventListener('wheel', wheel, { passive: false });
+    return () => box.removeEventListener('wheel', wheel);
+  }, [scene.canvas, size, scale, visibleTop]);
   return (
     <div
       ref={ref}
@@ -166,8 +196,8 @@ export function RustMonitorCanvas({
         if (!contextMenu || !scale) return;
         const bounds = event.currentTarget.getBoundingClientRect();
         const point = { x: event.clientX, y: event.clientY };
-        const x = (point.x - bounds.left - (size.width - w * scale) / 2) / scale;
-        const y = (point.y - bounds.top - (size.height - h * scale) / 2) / scale;
+        const x = (point.x - bounds.left - left) / scale;
+        const y = (point.y - bounds.top - offset) / scale;
         if (x < 0 || y < 0 || x >= w || y >= h) return;
         const node = componentAt(scene.root, { x, y });
         if (!node) return;
@@ -181,28 +211,14 @@ export function RustMonitorCanvas({
     >
       <Stage {...size} listening={!!gesture}>
         <Layer listening={false}>
-          <Group
-            scaleX={scale}
-            scaleY={scale}
-            x={(size.width - w * scale) / 2}
-            y={(size.height - h * scale) / 2}
-            clipWidth={w}
-            clipHeight={h}
-          >
+          <Group {...transform}>
             <Rect width={w} height={h} fill={background || themeColors.canvasBg} />
             <MemoDrawing frames={frames} node={scene.root} values={values} ctx={ctx} />
           </Group>
         </Layer>
         {presses && (
           <Layer>
-            <Group
-              scaleX={scale}
-              scaleY={scale}
-              x={(size.width - w * scale) / 2}
-              y={(size.height - h * scale) / 2}
-              clipWidth={w}
-              clipHeight={h}
-            >
+            <Group {...transform}>
               <ActionTargets node={scene.root} press={presses.press} />
             </Group>
           </Layer>

@@ -10,7 +10,7 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
   const host = '127.0.0.1';
   const port = await freePort();
   const origin = 'http://' + host + ':' + port;
-  let scene;
+  let scene, savedView;
   const mock = createServer(async (q, s) => {
     s.setHeader('content-type', 'application/json');
     const create = q.url.endsWith('/scenes') && q.method === 'POST';
@@ -19,6 +19,7 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
       let body = '';
       for await (const chunk of q) body += chunk;
       const payload = JSON.parse(body);
+      if (save) savedView = payload.document.canvas.monitorView;
       if (save)
         return s.end(
           JSON.stringify({ document: payload.document, version: { versionNo: 2, kind: 'manual' } }),
@@ -213,6 +214,12 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
         assert.equal(w.document.internalTags[0].storage.formula, 'return 42');
       }
       await verifyEditorLayout(page);
+      assert.ok(
+        savedView?.w > 0 &&
+          savedView.h > 0 &&
+          Number.isFinite(savedView.x) &&
+          Number.isFinite(savedView.y),
+      );
       await watch.version('scene', 12, 2);
       await watch.version('scene', 12, 3);
       await page.getByText(/ivanov, версия 3/).waitFor();
@@ -251,9 +258,14 @@ async function verifyEditorLayout(page) {
   await page.getByText('Прямоугольник', { exact: true }).first().click();
   const stage = page.locator('.konvajs-content').first();
   await stage.click({ position: { x: 510, y: 300 } });
+  await button('Вид монитора').click();
+  await button('Вид монитора задан').click();
+  await button('Вид монитора').click();
   await button('Сохранить (есть изменения)').click();
   await button('Сохранить — изменений нет').waitFor();
 
+  await button('Вид монитора задан').waitFor();
+  await button('Уменьшить').click();
   const header = page
     .getByRole('heading', { name: 'Редактор', exact: true })
     .locator('..')

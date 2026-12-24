@@ -38,6 +38,8 @@ function snapshot(scene: SceneType) {
       throw new Error('Схема изменилась. Повторите операцию.');
     validateTree(root);
     const next = renderLoadedRustScene({ ...scene.rustDocument, root }, scene.id, templates);
+    // Перестроение дерева не должно сбрасывать ещё не сохранённый вид листа.
+    next[0] = elements[0];
     const selected =
       key && next.find((e) => e.rustDrawing?.key === key || e.rustInstance?.key === key);
     store.setState({

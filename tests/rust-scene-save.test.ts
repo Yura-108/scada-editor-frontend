@@ -10,7 +10,12 @@ import {
 } from '@/app/api/editor/projects/[projectId]/settings/route';
 import { saveRustSettings } from '@/modules/editor/api/rustProjectSettings';
 import { PUT } from '@/app/api/editor/scene/[id]/route';
-import { applyRustPositionEdits, collectRustPositionEdits, renderRustScene } from '@/core/scene';
+import {
+  resolveMonitorView,
+  applyRustPositionEdits,
+  collectRustPositionEdits,
+  renderRustScene,
+} from '@/core/scene';
 import type { MergeReport } from '@/shared/contracts/rust/MergeReport';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
 import { requestSaveRustScene } from '@/modules/editor/api/saveRustScene';
@@ -187,6 +192,52 @@ afterEach(() => {
   useEditorStore.setState(useEditorStore.getInitialState());
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+describe('вид монитора Rust', () => {
+  const view = { x: -20.5, y: 80, w: 320.5, h: 420 };
+  it('сохраняет область отдельно от рисунка и удаляет поле при снятии фиксации', async () => {
+    const entry = await readRustScene({ document: scene, version }, 7, 70);
+    const baseline = entry.elements!;
+    const changed = baseline.map((el, i) => (i === 0 ? { ...el, monitorView: view } : el));
+    const edits = collectRustPositionEdits(scene, baseline, changed);
+    const latest = { ...scene, canvas: { ...scene.canvas, background: '#333333' } };
+    const saved = applyRustPositionEdits(latest, edits);
+    expect(saved).toEqual({ ...latest, canvas: { ...latest.canvas, monitorView: view } });
+    const reloaded = (await readRustScene({ document: saved, version }, 7, 70)).elements!;
+    expect(resolveMonitorView(reloaded)).toEqual(view);
+    const cleared = collectRustPositionEdits(
+      saved,
+      reloaded,
+      reloaded.map((el, i) => {
+        if (i) return el;
+        const copy = { ...el } as typeof el & { monitorView?: typeof view };
+        delete copy.monitorView;
+        return copy;
+      }),
+    );
+    expect(applyRustPositionEdits(saved, cleared)).toEqual(latest);
+    expect(() =>
+      applyRustPositionEdits(
+        { ...saved, canvas: { ...saved.canvas, monitorView: { ...view, y: 30 } } },
+        cleared,
+      ),
+    ).toThrow('Вид монитора изменился');
+  });
+  it('оставляет серверный вид при изменении только фигуры', async () => {
+    const latest = { ...scene, canvas: { ...scene.canvas, monitorView: view } };
+    expect(applyRustPositionEdits(latest, await editsFromDocument()).canvas).toEqual(latest.canvas);
+  });
+  it('отклоняет пустую область', async () => {
+    const els = (await readRustScene({ document: scene, version }, 7, 70)).elements!;
+    expect(() =>
+      collectRustPositionEdits(
+        scene,
+        els,
+        els.map((el, i) => (i ? el : { ...el, monitorView: { ...view, w: 0 } })),
+      ),
+    ).toThrow();
+  });
 });
 
 describe('координаты черновика Rust', () => {

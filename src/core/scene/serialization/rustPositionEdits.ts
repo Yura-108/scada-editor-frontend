@@ -9,6 +9,8 @@ import { replaceRustDrawing } from './rustInsertions';
 import { SHAPES_MAX } from '@/shared/contracts/rust/constants';
 
 export const RUST_MAX_COORDINATE = 10_000_000;
+type View = SceneDocument['canvas']['monitorView'];
+type SceneEdit = DrawingEdit | { view: true; before: View; after: View };
 type DrawingEdit = { before: Component; after: Component; tree?: boolean };
 
 function unsupported(): never {
@@ -38,8 +40,8 @@ export function collectRustPositionEdits(
   source: SceneDocument,
   baseline: DiagramElement[],
   elements: DiagramElement[],
-): DrawingEdit[] {
-  const changes: DrawingEdit[] = [];
+): SceneEdit[] {
+  const changes: SceneEdit[] = [];
   const currentRoot = elements.find((e) => e.rustDrawing)?.rustDrawing;
   if (!currentRoot || currentRoot.key !== source.root.key || elements[0]?.key !== baseline[0]?.key)
     return unsupported();
@@ -58,6 +60,22 @@ export function collectRustPositionEdits(
     const parent = baseline[i],
       current = elements[i + offset];
     if (!current || parent.key !== current.key) return unsupported();
+    if (i === 0 && !isEqual(parent, current)) {
+      const { monitorView: before, ...sheet } = parent as DiagramElement & { monitorView?: View };
+      const { monitorView: after, ...edited } = current as DiagramElement & { monitorView?: View };
+      if (!isEqual(sheet, edited) || !isEqual(before, source.canvas.monitorView))
+        return unsupported();
+      if (
+        after !== undefined &&
+        (!after ||
+          ![after.x, after.y, after.w, after.h].every(Number.isFinite) ||
+          after.w <= 0 ||
+          after.h <= 0)
+      )
+        return unsupported();
+      changes.push({ view: true, before, after });
+      continue;
+    }
     const before = parent.rustDrawing;
     if (!before) {
       if (!isEqual(parent, current)) return unsupported();
@@ -234,17 +252,14 @@ function patchComponent(target: Component, { before, after }: DrawingEdit) {
     return mismatch();
 }
 
-export function applyRustPositionEdits(
-  document: SceneDocument,
-  edits: DrawingEdit[],
-): SceneDocument {
+export function applyRustPositionEdits(document: SceneDocument, edits: SceneEdit[]): SceneDocument {
   const updated = structuredClone(document);
   const components = new Map<string, Component>();
   function visit(component: Component) {
     components.set(component.key, component);
     for (const child of component.children) if ('component' in child) visit(child.component);
   }
-  const tree = edits.find((edit) => edit.tree);
+  const tree = edits.find((edit): edit is DrawingEdit => !('view' in edit) && !!edit.tree);
   if (tree) {
     if (!isEqual(updated.root.children, tree.before.children))
       throw new Error(
@@ -254,6 +269,14 @@ export function applyRustPositionEdits(
   }
   visit(updated.root);
   for (const edit of edits) {
+    if ('view' in edit) {
+      const remote = updated.canvas.monitorView;
+      if (!isEqual(remote, edit.before) && !isEqual(remote, edit.after))
+        throw new Error('Вид монитора изменился на сервере. Локальные правки остались на холсте.');
+      if (edit.after) updated.canvas.monitorView = { ...edit.after };
+      else delete updated.canvas.monitorView;
+      continue;
+    }
     if (edit.tree) continue;
     const component = components.get(edit.before.key);
     if (!component) return mismatch();

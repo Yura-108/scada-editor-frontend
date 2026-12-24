@@ -1,5 +1,6 @@
 'use client';
 
+import { RustViewContext, toggleRustView } from './rustView';
 import React from 'react';
 import { Minus, Plus, Maximize, RotateCcw, FileText, Monitor } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
@@ -49,7 +50,8 @@ export function ZoomControls({
     'absolute bottom-4 z-toolbar flex items-center gap-0.5 rounded-lg border bg-card/90 backdrop-blur px-1.5 py-1 shadow-lg select-none transition-[right] duration-300 ease-in-out';
   const style = { right: 'calc(var(--ws-right-m, 0px) + 16px)' };
 
-  if (readOnly && viewLocked) {
+  const rustView = React.useContext(RustViewContext);
+  if (!rustView && readOnly && viewLocked) {
     return (
       <div
         style={style}
@@ -71,7 +73,7 @@ export function ZoomControls({
       <IconButton icon={Maximize} label="Вписать схему" onClick={onFit} />
       <IconButton icon={FileText} label="Вписать лист" onClick={onFitSheet} />
       <IconButton icon={RotateCcw} label="Сбросить масштаб (100%)" onClick={onReset} />
-      {!readOnly && (
+      {(!readOnly || rustView === 'edit') && (
         <>
           <div className="mx-0.5 h-4 w-px bg-border" />
           {/* Значок монитора с подписью, а не замок: замок читался как «редактирование
@@ -79,7 +81,7 @@ export function ZoomControls({
           <button
             type="button"
             aria-pressed={viewLocked}
-            onClick={onToggleViewLock}
+            onClick={rustView ? (e) => toggleRustView(e.currentTarget) : onToggleViewLock}
             title={
               viewLocked
                 ? 'Вид для монитора зафиксирован (рамка на холсте) — нажмите, чтобы снять'

@@ -1,5 +1,8 @@
+import { useCurrentProjectGrant } from '@/core/access';
+import { useDocumentNotice } from '@/shared/ui/DocumentNotice';
 import { useEffect } from 'react';
 import { useRustPointer } from '../canvas/hooks/useRustPointer';
+import { RustViewContext } from '../canvas/rustView';
 import { Canvas } from '../canvas';
 import { PlacementHint } from '../canvas/PlacementHint';
 import { useEditorStore } from '../../model/editorStore';
@@ -20,6 +23,16 @@ export function EditorPanel() {
   const isVersionPreview = useEditorStore((s) => s.versionPreview !== null);
   const isRustDraft = useEditorStore((s) => s.scene?.backend === 'rust');
   const scene = useEditorStore((s) => s.scene);
+  const draft = useEditorStore((s) => s.sceneSource === 'draft');
+  const saving = useEditorStore((s) => s.isSaving);
+  const gone =
+    useDocumentNotice('scene', isRustDraft && draft ? scene?.id : undefined, null)?.type === 'gone';
+  const edit = useCurrentProjectGrant().edit;
+  const rustView = isRustDraft
+    ? draft && !isVersionPreview && edit && !saving && !gone
+      ? 'edit'
+      : 'preview'
+    : undefined;
   useEffect(
     () => () => {
       const state = useEditorStore.getState();
@@ -37,7 +50,9 @@ export function EditorPanel() {
 
   return (
     <div className="relative h-full w-full" {...handlers}>
-      <Canvas readOnly={isVersionPreview || isRustDraft} archive={isRustDraft} />
+      <RustViewContext.Provider value={rustView}>
+        <Canvas readOnly={isVersionPreview || isRustDraft} archive={isRustDraft} />
+      </RustViewContext.Provider>
       {overlay}
       {!isVersionPreview && <PlacementHint />}
     </div>

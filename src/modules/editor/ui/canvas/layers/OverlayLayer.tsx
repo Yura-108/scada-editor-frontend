@@ -1,14 +1,16 @@
-"use client";
+'use client';
 
-import type { RefObject } from "react";
-import type Konva from "konva";
-import { Layer, Line, Rect } from "react-konva";
-import type { DiagramElement } from "@/core/scene";
-import type {MonitorView, SheetSize} from "@/core/scene";
-import type { SelectionRect, ThemeColors } from "@/core/canvas";
-import type { HoverHighlight } from "../hooks/useHoverHighlight";
-import {NoDataOverlay, SelectionTransformer} from "@/core/canvas";
-import { HoverHighlightShape } from "./HoverHighlightShape";
+import { RustViewContext } from '../rustView';
+import { useContext } from 'react';
+import type { RefObject } from 'react';
+import type Konva from 'konva';
+import { Layer, Line, Rect } from 'react-konva';
+import type { DiagramElement } from '@/core/scene';
+import type { MonitorView, SheetSize } from '@/core/scene';
+import type { SelectionRect, ThemeColors } from '@/core/canvas';
+import type { HoverHighlight } from '../hooks/useHoverHighlight';
+import { NoDataOverlay, SelectionTransformer } from '@/core/canvas';
+import { HoverHighlightShape } from './HoverHighlightShape';
 
 interface OverlayLayerProps {
   readOnly: boolean;
@@ -33,15 +35,28 @@ interface OverlayLayerProps {
  * перетаскивании перерисовывало только его, а не всю сцену.
  */
 export function OverlayLayer({
-  readOnly, themeColors, zoom, sheet, monitorView, noDataElementKeys, elements, elementsMap,
-  hoverHighlight, selectionRect, guides, transformTarget, stageRef, updateElementVisual,
+  readOnly,
+  themeColors,
+  zoom,
+  sheet,
+  monitorView,
+  noDataElementKeys,
+  elements,
+  elementsMap,
+  hoverHighlight,
+  selectionRect,
+  guides,
+  transformTarget,
+  stageRef,
+  updateElementVisual,
 }: OverlayLayerProps) {
+  const rustView = useContext(RustViewContext);
   return (
     <Layer listening={!readOnly}>
       {/* Рамка вида для монитора — только в редакторе: инженер видит, что именно
           зафиксировал. Ширина — точно то, что монитор впишет во всю ширину экрана;
           высота — сколько было видно у инженера (в мониторе по вертикали прокручивают). */}
-      {!readOnly && monitorView && (
+      {(!readOnly || rustView) && monitorView && (
         <Rect
           name="monitor-view-frame"
           x={monitorView.x}
@@ -58,7 +73,11 @@ export function OverlayLayer({
 
       {/* «Нет данных» (монитор, docs/contract/TAG_CONTRACT_CHANGES.md B2/B4): пустой набор
           вне монитора — движок рантайма там не запущен. */}
-      <NoDataOverlay noDataElementKeys={noDataElementKeys} elements={elements} elementsMap={elementsMap} />
+      <NoDataOverlay
+        noDataElementKeys={noDataElementKeys}
+        elements={elements}
+        elementsMap={elementsMap}
+      />
 
       {hoverHighlight && !selectionRect && (
         <HoverHighlightShape highlight={hoverHighlight} color={themeColors.selection} />
