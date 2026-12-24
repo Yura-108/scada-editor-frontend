@@ -99,6 +99,7 @@ export function collectRustPositionEdits(
     if (
       !isEqual(before.drawing, after.drawing) ||
       !isEqual(before.frames, after.frames) ||
+      !isEqual(before.internalTags, after.internalTags) ||
       !isEqual(before.properties, after.properties) ||
       !isEqual(before.gestures, after.gestures)
     )
@@ -143,6 +144,7 @@ function patchShape(before: Shape, after: Shape, current: Shape) {
 function patchBehavior(target: Component, before: Component, after: Component) {
   const byKey = new Map(before.drawing.map((s) => [s.key, s.props]));
   const bindingChanged =
+    !isEqual(before.internalTags, after.internalTags) ||
     !isEqual(before.properties, after.properties) ||
     after.drawing.some((shape) => {
       const previous = byKey.get(shape.key);
@@ -159,15 +161,24 @@ function patchBehavior(target: Component, before: Component, after: Component) {
       !isEqual(target.device, before.device))
   )
     throw new Error('В компоненте изменились теги. Проверьте привязки перед сохранением.');
-  if (!isEqual(before.properties, after.properties)) {
-    // Отмена добавления после сохранения не должна удалить тег, который уже используется в другой правке.
+  // Смена имени, типа или удаление могут нарушить новые ссылки в параллельной правке.
+  for (const field of ['properties', 'internalTags'] as const) {
+    if (isEqual(before[field], after[field])) continue;
     if (
-      before.properties.some((p) => !after.properties.some((a) => a.key === p.key)) &&
-      !isEqual(target, before)
+      !isEqual(target, before) &&
+      before[field].some(
+        (old) =>
+          !after[field].some(
+            (t) => t.key === old.key && t.name === old.name && t.valueType === old.valueType,
+          ),
+      )
     )
       return mismatch();
-    target.properties = structuredClone(after.properties);
   }
+  if (!isEqual(before.properties, after.properties))
+    target.properties = structuredClone(after.properties);
+  if (!isEqual(before.internalTags, after.internalTags))
+    target.internalTags = structuredClone(after.internalTags);
   for (const on of ['click', 'doubleClick'] as const) {
     const previous = before.gestures.find((g) => g.on === on),
       edited = after.gestures.find((g) => g.on === on);

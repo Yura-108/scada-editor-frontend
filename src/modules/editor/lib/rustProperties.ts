@@ -4,7 +4,8 @@ import type { ShapeProps } from '@/shared/contracts/rust/ShapeProps';
 import type { GestureKind } from '@/shared/contracts/rust/GestureKind';
 import type { UiAction } from '@/shared/contracts/rust/UiAction';
 import type { ValueType } from '@/shared/contracts/rust/ValueType';
-import { NAME_MAX_CHARS, PATH_MAX_CHARS, TEXT_MAX_CHARS } from '@/shared/contracts/rust/constants';
+import { checkTagName, tagAddress } from './rustTagFields';
+import { TEXT_MAX_CHARS } from '@/shared/contracts/rust/constants';
 import { createUuid } from '@/shared/lib/createUuid';
 
 type Style = Pick<
@@ -33,7 +34,7 @@ type Style = Pick<
 >;
 export type PropertyEdit =
   | { style: Style }
-  | { source: string; tag?: { path: string; valueType: ValueType } }
+  | { source: string; tag?: { path: string; valueType: ValueType; relative?: boolean } }
   | { on: GestureKind; run?: UiAction };
 
 export const hasCaption = (s: Shape) =>
@@ -63,31 +64,10 @@ function bind(c: Component, s: Shape, edit: Extract<PropertyEdit, { source: stri
   }
   if (tag) {
     const { path, valueType } = tag;
-    if (
-      !source.trim() ||
-      source.length > NAME_MAX_CHARS ||
-      /^[\s$]|[.{}\/\\\u0000-\u001f]|\s$/.test(source)
-    )
-      throw new Error('Проверьте имя свойства. Укажите один сегмент без точек и скобок.');
-    if (
-      !path ||
-      path.length > PATH_MAX_CHARS ||
-      path.split('.').some((p) => !p.trim() || p !== p.trim())
-    )
-      throw new Error('Укажите полный путь канала через точку.');
-    if (
-      [...c.properties, ...c.internalTags, ...c.links].some((p) => p.name === source) ||
-      c.children.some(
-        (child) =>
-          'component' in child && child.component.device && child.component.name === source,
-      )
-    )
-      throw new Error(
-        'Имя уже занято в компоненте. Выберите существующее свойство или другое имя.',
-      );
+    checkTagName(c, source);
     c.properties = [
       ...c.properties,
-      { name: source, key: createUuid(), tag: { absolute: path }, valueType },
+      { name: source, key: createUuid(), tag: tagAddress(path, !!tag.relative), valueType },
     ];
   }
   const property = [...c.properties, ...c.internalTags].find((p) => p.name === source);

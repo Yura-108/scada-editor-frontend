@@ -1,6 +1,7 @@
 import type { Component } from '@/shared/contracts/rust/Component';
 import type { Shape } from '@/shared/contracts/rust/Shape';
 import { editRustProperty } from '../../model/editRustProperty';
+import { Checkbox } from '@/shared/ui/field/Checkbox';
 import { useState } from 'react';
 import { pickTag } from '@/core/devices';
 import type { ValueType } from '@/shared/contracts/rust/ValueType';
@@ -21,6 +22,7 @@ export function RustTagBinding({
   shape: Shape;
   id: string;
 }) {
+  const [relative, setRelative] = useState(false);
   const [path, setPath] = useState('');
   const [name, setName] = useState('');
   const [type, setType] = useState<ValueType | null>(null);
@@ -48,6 +50,7 @@ export function RustTagBinding({
   async function choose() {
     const selected = await pickTag();
     if (selected) {
+      setRelative(false);
       setPath(selected);
       setName(selected.split('.').at(-1) ?? '');
     }
@@ -95,9 +98,14 @@ export function RustTagBinding({
         <Button size="sm" className="w-full" onClick={choose}>
           Выбрать из базы каналов
         </Button>
-        <Field size="sm" label="Полный путь">
+        <Checkbox
+          label="От устройства компонента"
+          checked={relative}
+          onChange={(e) => setRelative(e.target.checked)}
+        />
+        <Field size="sm" label={relative ? 'Относительный путь' : 'Полный путь'}>
           <Input
-            placeholder="BN1.CIP.V101.ST"
+            placeholder={relative ? 'ST' : 'BN1.CIP.V101.ST'}
             value={path}
             onChange={(e) => setPath(e.target.value)}
           />
@@ -119,7 +127,10 @@ export function RustTagBinding({
           disabled={!path.trim() || !name.trim()}
           onClick={() => {
             if (
-              editRustProperty(id, { source: name.trim(), tag: { path: path.trim(), valueType } })
+              editRustProperty(id, {
+                source: name.trim(),
+                tag: { path: path.trim(), valueType, relative },
+              })
             ) {
               setPath('');
               setName('');

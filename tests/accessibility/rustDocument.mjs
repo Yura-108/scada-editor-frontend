@@ -1,3 +1,4 @@
+import { verifyComponentTags } from './rustComponentTags.mjs';
 import { mockEditorWatch } from './rustEditorWatch.mjs';
 import { verifyTemplateGroups } from './rustTemplateGroups.mjs';
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
   const host = '127.0.0.1';
   const port = await freePort();
   const origin = 'http://' + host + ':' + port;
-  let scene, savedView;
+  let scene, savedView, savedRoot;
   const mock = createServer(async (q, s) => {
     s.setHeader('content-type', 'application/json');
     const create = q.url.endsWith('/scenes') && q.method === 'POST';
@@ -19,7 +20,10 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
       let body = '';
       for await (const chunk of q) body += chunk;
       const payload = JSON.parse(body);
-      if (save) savedView = payload.document.canvas.monitorView;
+      if (save) {
+        savedView = payload.document.canvas.monitorView;
+        savedRoot = payload.document.root;
+      }
       if (save)
         return s.end(
           JSON.stringify({ document: payload.document, version: { versionNo: 2, kind: 'manual' } }),
@@ -214,6 +218,11 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
         assert.equal(w.document.internalTags[0].storage.formula, 'return 42');
       }
       await verifyEditorLayout(page);
+      assert.deepEqual(savedRoot.properties[0].tag, { relative: 'ST' });
+      assert.equal(savedRoot.properties[0].default, 3);
+      const internal = savedRoot.children[0].component.internalTags[0];
+      assert.deepEqual(internal.archive, { deadband: 0.5 });
+      assert.deepEqual(internal.writers, [{ kind: 'scripts' }, { kind: 'operator', level: 4 }]);
       assert.ok(
         savedView?.w > 0 &&
           savedView.h > 0 &&
@@ -255,6 +264,7 @@ async function verifyEditorLayout(page) {
   await modal.getByRole('textbox').fill('Линия розлива');
   await modal.getByRole('button', { name: 'Создать' }).click();
   await page.getByRole('tab', { name: 'Палитра' }).click();
+  await verifyComponentTags(page);
   await page.getByText('Прямоугольник', { exact: true }).first().click();
   const stage = page.locator('.konvajs-content').first();
   await stage.click({ position: { x: 510, y: 300 } });

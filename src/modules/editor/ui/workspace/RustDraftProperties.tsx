@@ -2,6 +2,7 @@
 
 import { useDocumentNotice } from '@/shared/ui/DocumentNotice';
 import { Tabs, tabPanelProps } from '@/shared/ui/Tabs';
+import { RustComponentTags } from './RustComponentTags';
 import { RustNodeProperties } from './RustNodeProperties';
 import { RustAppearance } from './RustAppearance';
 import { RustTagBinding } from './RustTagBinding';
@@ -51,7 +52,7 @@ export function RustDraftProperties() {
   const selectMultiple = useEditorStore((state) => state.selectMultiple);
   const isSaving = useEditorStore((state) => state.isSaving);
   const scene = useEditorStore((state) => state.scene);
-  const draft = useEditorStore((s) => s.sceneSource === 'draft');
+  const draft = useEditorStore((s) => s.sceneSource === 'draft' && !s.versionPreview);
   const gone =
     useDocumentNotice('scene', scene?.backend === 'rust' && draft ? scene.id : undefined, null)
       ?.type === 'gone';
@@ -85,8 +86,10 @@ export function RustDraftProperties() {
     (e) => e !== root && e.key === selected && (e.rustInstance || e.rustDrawing),
   );
   const shape = elements.find((element) => element.key === selected && element.rustShape);
-  const component =
-    shape && elements.find((e) => e.rustDrawing?.key === shape.rustShape?.component)?.rustDrawing;
+  const owner = shape
+    ? elements.find((e) => e.rustDrawing?.key === shape.rustShape?.component)
+    : node;
+  const component = owner?.rustDrawing;
   const item = component?.drawing.find((s) => s.key === shape?.rustShape?.shape);
   return (
     <div className="space-y-3 p-3">
@@ -134,6 +137,15 @@ export function RustDraftProperties() {
       )}
       {canEdit && (
         <>
+          {root?.rustDrawing && (
+            <RustComponentTags
+              key={root.key}
+              id={root.key}
+              root
+              component={root.rustDrawing}
+              disabled={gone || isSaving || !draft}
+            />
+          )}
           <PickerSelect
             aria-label="Фигура"
             className="w-full"
@@ -143,6 +155,15 @@ export function RustDraftProperties() {
             items={items}
             onValueChange={(key) => selectMultiple([key])}
           />
+          {owner && owner !== root && component && (
+            <RustComponentTags
+              key={owner.key}
+              id={owner.key}
+              root={false}
+              component={component}
+              disabled={gone || isSaving || !draft}
+            />
+          )}
           {node && (
             <fieldset key={node.key} disabled={isSaving} className="min-w-0 space-y-3">
               <div className="grid grid-cols-2 gap-2">

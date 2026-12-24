@@ -1,9 +1,21 @@
+import type { Component } from '@/shared/contracts/rust/Component';
+import { changeComponentTag, type TagEdit } from '../lib/rustComponentTags';
 import { toast } from 'sonner';
 import isEqual from 'lodash/isEqual';
 import { replaceRustDrawing } from '@/core/scene';
 import { editProperty, type PropertyEdit } from '../lib/rustProperties';
 import { editorStore } from './editorStoreRef';
 import { canEditRustDraft } from './rustEditAccess';
+
+export function editComponentTag(id: string, expected: Component, edit: TagEdit) {
+  const store = editorStore();
+  const { elements, isSaving } = store.getState();
+  const current = elements.find((e) => e.key === id)?.rustDrawing;
+  if (!canEditRustDraft() || isSaving || !current || !isEqual(current, expected))
+    throw Error('Компонент изменился или редактирование недоступно. Откройте форму заново.');
+  const next = changeComponentTag(current, edit);
+  if (!isEqual(next, current)) store.setState({ elements: replaceRustDrawing(elements, id, next) });
+}
 
 export function editRustProperty(id: string, edit: PropertyEdit) {
   const store = editorStore();
