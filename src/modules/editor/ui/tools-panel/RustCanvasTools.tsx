@@ -1,3 +1,4 @@
+import { RustSceneFiles } from './RustSceneFiles';
 import { useStore } from 'zustand';
 import {
   Copy,
@@ -64,6 +65,7 @@ export function RustCanvasTools() {
   ] as const;
   return (
     <>
+      <RustSceneFiles disabled={disabled} />
       <ToolbarDivider />
       {tools.map(([Icon, label, action, blocked]) => (
         <TooltipBtn

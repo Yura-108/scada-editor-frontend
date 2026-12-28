@@ -1,3 +1,4 @@
+import { exportSceneFile, importSceneFile } from './rustSceneFile.mjs';
 import { verifyAppearance, checkAppearance } from './rustAppearance.mjs';
 import { verifyGroup } from './rustGroup.mjs';
 import { verifyConversion } from './rustComponentConversion.mjs';
@@ -16,6 +17,7 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
   const host = '127.0.0.1';
   const port = await freePort();
   const origin = 'http://' + host + ':' + port;
+  const sceneWrites = [];
   let scene, savedView, savedRoot, template;
 
   const mock = createServer(async (q, s) => {
@@ -38,6 +40,7 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
       for await (const chunk of q) body += chunk;
       const payload = JSON.parse(body);
       if (save) {
+        sceneWrites.push(payload);
         savedView = payload.document.canvas.monitorView;
         savedRoot = payload.document.root;
       }
@@ -236,6 +239,14 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
         assert.equal(w.document.internalTags[0].storage.formula, 'return 42');
       }
       await verifyEditorLayout(page);
+      assert.equal(sceneWrites.length, 2);
+      const expected = structuredClone(sceneWrites[0].document);
+      expected.root.drawing[0].name = 'Импортированная фигура';
+      assert.deepEqual(sceneWrites[1], {
+        document: expected,
+        basedOnVersion: 2,
+        saveKind: 'manual',
+      });
       assert.equal(template.group, 'Индикация');
       assert.equal(template.doc.name, 'Сигнал аварии');
       assert.equal(template.doc.root.drawing[0].props.x, 0);
@@ -328,8 +339,10 @@ async function verifyEditorLayout(page) {
   await button('Вид монитора').click();
   await button('Вид монитора задан').click();
   await button('Вид монитора').click();
+  const file = await exportSceneFile(page);
   await button('Сохранить (есть изменения)').click();
   await button('Сохранить — изменений нет').waitFor();
+  await importSceneFile(page, file);
   await chooseFrame(page, 'Кадр корня', 'Базовый рисунок');
   await button('Сохранить — изменений нет').waitFor();
 

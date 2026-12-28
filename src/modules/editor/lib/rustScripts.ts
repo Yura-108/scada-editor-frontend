@@ -32,7 +32,10 @@ export type DocumentScript = {
 // Разбираем отдельную копию JSON. Меняется только поле выбранного скрипта.
 // Ссылки на экземпляры шаблонов не раскрываем и не заменяем их содержимым.
 export function readScripts(text: string) {
-  const document: SceneDocument | ProjectDocument = JSON.parse(text);
+  return documentScripts(JSON.parse(text));
+}
+
+export function documentScripts(document: SceneDocument | ProjectDocument) {
   const scripts: DocumentScript[] = [];
   function visit(node: Component | ProjectDocument, path: string, key: string) {
     const actions = 'actions' in node ? node.actions : [];
