@@ -1,3 +1,5 @@
+import { editRustLayer } from '@/modules/editor/model/rustNodes';
+import { changeLayer } from '@/modules/editor/lib/rustLayers';
 import { it, expect, afterEach } from 'vitest';
 import type { SceneDocument } from '@/shared/contracts/rust/SceneDocument';
 import { readRustScene } from '@/core/project';
@@ -131,4 +133,56 @@ it('не входит в примитивы, компоненты и групп�
   store.setState({ isSaving: false, sceneSource: 'release' });
   enterRustGroup(id('outer'));
   expect(store.getState().activeGroupKey).toBeNull();
+});
+it('сохраняет порядок слоя, отменяет и повторяет изменение', async () => {
+  const { id, layout, save } = await setup();
+  store.getState().select(id('outside'));
+  expect(editRustLayer('back')).toBe(true);
+  expect(layout()[0].key).toBe(id('outside'));
+  expect(save().root.drawing.at(-1)?.props.zIndex).toBe(-1);
+  expect(runRustAction('undo')).toBe(true);
+  expect(save()).toEqual(doc);
+  expect(runRustAction('redo')).toBe(true);
+  expect(editRustLayer('front')).toBe(true);
+  expect(layout().at(-1)?.key).toBe(id('outside'));
+  store.setState({ sceneSource: 'release' });
+  expect(editRustLayer('back')).toBe(false);
+});
+it('переносит во вложенную группу без сдвига, не даёт создать цикл', async () => {
+  const { id, layout, save } = await setup();
+  const outside = layout().at(-1)!;
+  const before = canvasLayout(store.getState().elements, id('inner'))[0];
+  store.getState().select(id('outer'));
+  expect(editRustLayer({ group: 'inner' })).toBe(false);
+  store.getState().select(id('outside'));
+  expect(editRustLayer({ group: 'inner' })).toBe(true);
+  expect(save().root.drawing.at(-1)?.parent).toBe('inner');
+  for (const original of [outside, before]) {
+    const now = layout().find((b) => b.key === original.key)!;
+    expect(now.x).toBeCloseTo(original.x);
+    expect(now.y).toBeCloseTo(original.y);
+    expect(now.rotation).toBeCloseTo(original.rotation);
+  }
+  expect(runRustAction('undo')).toBe(true);
+  expect(save()).toEqual(doc);
+});
+it('пересчитывает повороты в каждом кадре при выходе из группы', () => {
+  const c = structuredClone(doc.root);
+  c.frames = [
+    { key: 'other', name: 'Другой', overrides: [{ shape: 'outer', props: { rotation: 0 } }] },
+  ];
+  changeLayer(c, ['a', 'b'], false, { group: null });
+  expect(c.drawing[2].parent).toBeUndefined();
+  expect(c.drawing[2].props.rotation).toBe(0);
+  expect(c.frames[0].overrides.find((o) => o.shape === 'a')?.props.rotation).toBe(90);
+});
+it('учитывает компоненты и сохраняет порядок внутри выделения независимо от порядка кликов', () => {
+  const c = structuredClone(doc.root);
+  c.children = [{ component: { ...doc.root, key: 'sub', zIndex: 12, drawing: [] } }];
+  changeLayer(c, ['outside', 'outer'], false, 'front');
+  expect(c.drawing[0].props.zIndex).toBe(13);
+  expect(c.drawing.at(-1)?.props.zIndex).toBe(14);
+  changeLayer(c, ['sub'], true, 'front');
+  expect(c.children[0]).toMatchObject({ component: { zIndex: 15 } });
+  expect(c.drawing[1].props.zIndex).toBeUndefined();
 });

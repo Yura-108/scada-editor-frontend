@@ -1,4 +1,27 @@
 import assert from 'node:assert/strict';
+async function verifyMenu(page, stage) {
+  const menu = async (x, y, name) => {
+    await stage.click({ position: { x, y }, button: 'right' });
+    await page.getByRole('button', { name, exact: true }).last().click();
+  };
+  const polygon = (name) => menu(730, 330, name);
+  await polygon('На задний план');
+  await polygon('На передний план');
+  await polygon('Копировать');
+  await menu(430, 160, 'Вставить');
+  await menu(770, 370, 'Удалить');
+  await polygon('Переместить в группу');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /Группа №1/ })
+    .click();
+  await page.getByRole('button', { name: 'Выйти из группы · Esc' }).waitFor();
+  await stage.click({ position: { x: 730, y: 330 }, button: 'right' });
+  await page.getByRole('button', { name: 'На передний план', exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Выйти из группы · Esc' }).waitFor();
+  await page.keyboard.press('Escape');
+}
 export async function verifyAppearance(page, stage) {
   const panel = page.getByRole('complementary', { name: 'Свойства' });
   const create = async (name, x, y) => {
@@ -22,6 +45,7 @@ export async function verifyAppearance(page, stage) {
   await panel.getByRole('button', { name: 'Создать компонент', exact: true }).click();
   await page.locator('[data-rust-contour="group"] polygon').waitFor({ state: 'attached' });
   await panel.getByRole('button', { name: 'Разобрать компонент', exact: true }).click();
+  await verifyMenu(page, stage);
   await create('Таблица', 340, 420);
   await field('Строк', 5);
   await field('Строка', 2);
@@ -34,6 +58,10 @@ export async function verifyAppearance(page, stage) {
   await field('Коэффициент', 2);
 }
 export function checkAppearance(root) {
+  const polygons = root.drawing.filter((s) => s.kind === 'polygon');
+  assert.equal(polygons.length, 1);
+  assert.equal(polygons[0].parent, root.drawing.find((s) => s.kind === 'group').key);
+  assert.ok(polygons[0].props.zIndex > 0);
   const props = (kind) => root.drawing.find((s) => s.kind === kind).props;
   assert.equal(props('polygon').points.length, 12);
   assert.equal(props('polygon').sides, 6);

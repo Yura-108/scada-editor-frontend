@@ -1,3 +1,4 @@
+import { useRustMenu } from './useRustMenu';
 import { RustContour } from './RustContour';
 import { enterRustGroup } from '../../../model/rustGroup';
 import { useEffect, useMemo, useState, type MouseEvent, type PointerEvent } from 'react';
@@ -67,7 +68,8 @@ export function useRustPointer(enabled: boolean) {
   const active = useEditorStore((s) => (enabled ? s.activeGroupKey : null));
   const boxes = useMemo(() => (elements ? canvasLayout(elements, active) : []), [elements, active]);
   const [drag, setDrag] = useState<Drag | null>(null);
-  useRustKeys(enabled && edit, !!drag);
+  const context = useRustMenu();
+  useRustKeys(enabled && edit && !context.menu, !!drag);
   useEffect(() => {
     if (!drag) return;
     const cancel = (e: KeyboardEvent) => {
@@ -85,6 +87,9 @@ export function useRustPointer(enabled: boolean) {
   }
   const selected = boxes.filter((b) => ids.includes(b.key));
   const handlers = {
+    onContextMenuCapture(e: MouseEvent<HTMLDivElement>) {
+      if (!drag) context.open(e, hitBox(boxes, ids, position(e), zoom)?.box.key);
+    },
     onDoubleClickCapture(e: MouseEvent<HTMLDivElement>) {
       if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
       // После setPointerCapture браузер может адресовать dblclick самой обёртке.
@@ -230,5 +235,13 @@ export function useRustPointer(enabled: boolean) {
       )}
     </svg>
   );
-  return { handlers, overlay };
+  return {
+    handlers,
+    overlay: (
+      <>
+        {overlay}
+        {context.menu}
+      </>
+    ),
+  };
 }

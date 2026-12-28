@@ -1,3 +1,4 @@
+import { changeLayer, type LayerAction } from '../lib/rustLayers';
 import { emptyComponent, extractComponent, unpackComponent } from '../lib/rustComponentConversion';
 import { toast } from 'sonner';
 import { loadRustTemplate } from '@/core/project';
@@ -65,6 +66,38 @@ function snapshot(scene: SceneType) {
     return true;
   }
   return { root, templates, elements, commit };
+}
+
+export function editRustLayer(action: LayerAction) {
+  const { scene, isSaving, selectedIds, pendingPlacement } = editorStore().getState();
+  if (!scene || isSaving || pendingPlacement || !canEditRustDraft()) return false;
+  try {
+    const { root, elements, commit } = snapshot(scene);
+    const ids = new Set(selectedIds);
+    const selected = elements.filter((e) => ids.has(e.key));
+    const first = selected[0];
+    if (
+      !first ||
+      selected.length !== ids.size ||
+      selected.some((e) => e.parentKey !== first.parentKey)
+    )
+      return false;
+    const node = first.rustDrawing ?? first.rustInstance;
+    if (node) {
+      const owner = elements.find((e) => e.key === first.parentKey)?.rustDrawing;
+      if (!owner || selected.length !== 1) return false;
+      changeLayer(findParent(root, owner.key), [node.key], true, action);
+      return commit(node.key);
+    }
+    const owner = first.rustShape?.component;
+    if (!owner || selected.some((e) => e.rustShape?.component !== owner)) return false;
+    const keys = selected.map((e) => e.rustShape!.shape);
+    changeLayer(findParent(root, owner), keys, false, action);
+    return commit(owner, keys);
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : 'Не удалось изменить слой.');
+    return false;
+  }
 }
 
 export function editRustNode(id: string, change: NodeChange) {
