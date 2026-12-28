@@ -10,25 +10,21 @@ export type HandleBox = Box & {
   round: boolean;
   node?: boolean;
   offset?: Point;
+  parts?: HandleBox[];
 };
 export const localPoint = (box: Box, p: Point) => turn(p.x - box.x, p.y - box.y, -box.rotation);
 
-// В открытой группе доступны только её прямые потомки. До неё проходим
-// по всей цепочке родителей, чтобы учесть повороты компонентов и групп.
 export function canvasLayout(elements: DiagramElement[], activeGroupKey: string | null = null) {
+  return canvasScope(elements, activeGroupKey).boxes;
+}
+
+// Только прямые дети открытого контейнера доступны для выбора. У закрытого
+// учитываем и выступающие части рисунка, но возвращаем ключ самого контейнера.
+export function canvasScope(elements: DiagramElement[], activeGroupKey: string | null) {
   const index = new Map(elements.map((e) => [e.key, e]));
-  const result: HandleBox[] = [];
-  const path = new Set<string>();
-  let current = activeGroupKey ? index.get(activeGroupKey) : undefined;
-  if (current?.type === 'group' && current.rustShape) {
-    while (current?.rustShape && !path.has(current.key)) {
-      path.add(current.key);
-      current = index.get(current.parentKey ?? '');
-    }
-  }
-  function visit(el: DiagramElement, origin: Point, angle: number) {
-    const inside = !path.size || el.parentKey === activeGroupKey;
-    if (!inside && el.rustShape && !path.has(el.key)) return;
+  const root = elements.find((e) => e.rustDrawing);
+  let container: HandleBox | undefined;
+  function visit(el: DiagramElement, origin: Point, angle: number): HandleBox | undefined {
     const view = getRenderedElement(el);
     if (view.visible === false) return;
     const measured = measuredBox(view);
@@ -40,34 +36,42 @@ export function canvasLayout(elements: DiagramElement[], activeGroupKey: string 
     const rotation =
       angle +
       ('groupTransform' in view ? (view.groupTransform?.rotation ?? 0) : (view.rustRotation ?? 0));
-    const node = !!el.rustInstance || (!!el.rustDrawing && el !== root);
-    if (inside && (el.rustShape || node)) {
-      result.push({
-        key: el.key,
-        node,
-        parent: el.parentKey,
-        localX,
-        localY,
-        offset: measured && turn(view.x - localX, view.y - localY, -measured.rotation),
-        x,
-        y,
-        rotation,
-        parentAngle: angle,
-        w: measured?.w ?? (view.w || 80),
-        h: measured?.h ?? Math.max(view.h || 40, 1),
-        round: el.type === 'circle' || el.type === 'arc',
-      });
-      if (!node) return;
+    const node = !!el.rustInstance || !!el.rustDrawing;
+    const box: HandleBox = {
+      key: el.key,
+      node,
+      parent: el.parentKey,
+      localX,
+      localY,
+      offset: measured && turn(view.x - localX, view.y - localY, -measured.rotation),
+      x,
+      y,
+      rotation,
+      parentAngle: angle,
+      w: measured?.w ?? (view.w || 80),
+      h: measured?.h ?? Math.max(view.h || 40, 1),
+      round: el.type === 'circle' || el.type === 'arc',
+    };
+    if (el.type === 'group' && !el.rustInstance) {
+      if (el !== root && el.key === activeGroupKey) container = box;
+      const children = (el.rustDrawing ? [...el.composition, ...el.children] : el.children)
+        .map((key) => index.get(key))
+        .filter((e): e is DiagramElement => !!(e?.rustShape || e?.rustDrawing || e?.rustInstance));
+      box.parts = sortByZIndex(children)
+        .map((child) => visit(child, { x, y }, rotation))
+        .filter((b): b is HandleBox => !!b);
     }
-    if (el.type !== 'group' || (!el.rustDrawing && !path.has(el.key))) return;
-    const children = (el.rustDrawing ? [...el.composition, ...el.children] : el.children)
-      .map((key) => index.get(key))
-      .filter((e): e is DiagramElement => !!e);
-    for (const child of sortByZIndex(children)) visit(child, { x, y }, rotation);
+    return box;
   }
-  const root = elements.find((el) => el.rustDrawing);
-  if (root) visit(root, { x: 0, y: 0 }, 0);
-  return result;
+  const scene = root && visit(root, { x: 0, y: 0 }, 0);
+  return { boxes: (container ?? scene)?.parts ?? [], container };
+}
+export function containsPoint(box: HandleBox, point: Point, pad = 0): boolean {
+  const p = localPoint(box, point);
+  return (
+    (p.x >= -pad && p.y >= -pad && p.x <= box.w + pad && p.y <= box.h + pad) ||
+    !!box.parts?.some((part) => containsPoint(part, point, pad))
+  );
 }
 export function hitBox(items: HandleBox[], selected: string[], point: Point, zoom: number) {
   const chosen = items.filter((item) => selected.includes(item.key));
@@ -77,15 +81,10 @@ export function hitBox(items: HandleBox[], selected: string[], point: Point, zoo
     if (Math.hypot(p.x - box.w, p.y - box.h) * zoom <= 10) return { box, mode: 'size' } as const;
     if (Math.hypot(p.x - box.w / 2, p.y + 26 / zoom) * zoom <= 10)
       return { box, mode: 'turn' } as const;
-    if (box.node && p.x >= 0 && p.y >= 0 && p.x <= box.w && p.y <= box.h)
-      return { box, mode: 'move' } as const;
   }
   for (let i = items.length - 1; i >= 0; i--) {
-    const box = items[i],
-      p = localPoint(box, point);
-    const pad = 4 / zoom;
-    if (p.x >= -pad && p.y >= -pad && p.x <= box.w + pad && p.y <= box.h + pad)
-      return { box, mode: 'move' } as const;
+    const box = items[i];
+    if (containsPoint(box, point, 4 / zoom)) return { box, mode: 'move' } as const;
   }
 }
 export function dragChange(

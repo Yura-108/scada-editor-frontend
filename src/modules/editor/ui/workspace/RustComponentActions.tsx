@@ -113,13 +113,15 @@ function SaveToPalette({
 
 export function RustGroupControls({ disabled }: { disabled: boolean }) {
   const active = useEditorStore((s) =>
-    s.elements.find((e) => e.key === s.activeGroupKey && e.rustShape),
+    s.elements.find((e) => e.key === s.activeGroupKey && (e.rustShape || e.rustDrawing)),
   );
   const group = useEditorStore((s) =>
     s.selectedIds.length === 1
       ? s.elements.find(
           (e) =>
-            e.key === s.selectedIds[0] && e.type === 'group' && e.rustShape && e.children.length,
+            e.key === s.selectedIds[0] &&
+            e.type === 'group' &&
+            (e.rustDrawing || (e.rustShape && e.children.length)),
         )
       : undefined,
   );
@@ -129,10 +131,10 @@ export function RustGroupControls({ disabled }: { disabled: boolean }) {
       {active && (
         <div className="rounded-md border border-border p-2 space-y-2">
           <p role="status" className="break-words text-sm">
-            Внутри группы «{active.label || 'Группа'}»
+            Внутри {active.rustDrawing ? 'компонента' : 'группы'} «{active.label || 'Группа'}»
           </p>
           <Button className="w-full" size="sm" disabled={disabled} onClick={leaveRustGroup}>
-            Выйти из группы · Esc
+            {active.rustDrawing ? 'Выйти из компонента · Esc' : 'Выйти из группы · Esc'}
           </Button>
         </div>
       )}
@@ -143,7 +145,7 @@ export function RustGroupControls({ disabled }: { disabled: boolean }) {
           disabled={disabled}
           onClick={() => enterRustGroup(group.key)}
         >
-          Войти в группу
+          {group.rustDrawing ? 'Войти в компонент' : 'Войти в группу'}
         </Button>
       )}
     </div>
@@ -159,7 +161,8 @@ export function RustComponentActions({
   const [open, setOpen] = useState(false);
   const access = useRustLibraryAccess();
   const shapes = useEditorStore((s) => {
-    if (s.activeGroupKey) return false;
+    if (s.activeGroupKey && s.elements.some((e) => e.key === s.activeGroupKey && e.rustShape))
+      return false;
     const ids = new Set(s.selectedIds);
     return (
       ids.size > 0 && s.elements.filter((e) => ids.has(e.key) && e.rustShape).length === ids.size

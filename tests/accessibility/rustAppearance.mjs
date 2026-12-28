@@ -65,6 +65,7 @@ export async function verifyAppearance(page, stage) {
   assert.equal((await selected.getAttribute('points')).split(' ').length, 12);
   await panel.getByRole('button', { name: 'Создать компонент', exact: true }).click();
   await page.locator('[data-rust-contour="group"] polygon').waitFor({ state: 'attached' });
+  await verifyNavigation(page, stage, panel);
   await panel.getByRole('button', { name: 'Разобрать компонент', exact: true }).click();
   await verifyMenu(page, stage);
   await create('Таблица', 340, 420);
@@ -78,6 +79,50 @@ export async function verifyAppearance(page, stage) {
   await choose('Добавить перо', 'Status');
   await field('Коэффициент', 2);
 }
+async function verifyNavigation(page, stage, panel) {
+  const button = (name) => panel.getByRole('button', { name, exact: true });
+  const point = { position: { x: 730, y: 330 } };
+  const outside = { position: { x: 430, y: 160 } };
+  const enter = button('Войти в компонент');
+  const exit = button('Выйти из компонента · Esc');
+  await stage.click(outside);
+  await stage.click(point);
+  await enter.waitFor();
+  const x = async () => Number(await panel.getByLabel('X', { exact: true }).inputValue());
+  const before = await x();
+  const rect = await stage.boundingBox();
+  const drag = async (from, to) => {
+    await page.mouse.move(rect.x + from, rect.y + point.position.y);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + to, rect.y + point.position.y, { steps: 4 });
+    await page.mouse.up();
+    await enter.waitFor();
+  };
+  await drag(730, 690);
+  assert.equal(await x(), before - 40);
+  await drag(690, 730);
+  assert.equal(await x(), before);
+  await stage.dblclick(point);
+  await exit.waitFor();
+  await stage.click(point);
+  await page.locator('[data-rust-contour="polygon"]').waitFor({ state: 'attached' });
+  if (process.env.SCADA_NAV_SCREENSHOT)
+    await page.screenshot({ path: process.env.SCADA_NAV_SCREENSHOT, animations: 'disabled' });
+  await button('Создать компонент').click();
+  await enter.waitFor();
+  await stage.dblclick(point);
+  await stage.click(point);
+  await page.locator('[data-rust-contour="polygon"]').waitFor({ state: 'attached' });
+  await page.keyboard.press('Escape');
+  await enter.waitFor();
+  await exit.waitFor();
+  await button('Разобрать компонент').click();
+  await button('Создать компонент').waitFor();
+  await stage.click(outside);
+  await exit.waitFor({ state: 'hidden' });
+  await enter.waitFor();
+}
+
 export function checkAppearance(root) {
   const polygons = root.drawing.filter((s) => s.kind === 'polygon');
   assert.equal(polygons.length, 1);

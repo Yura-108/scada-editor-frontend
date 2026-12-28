@@ -116,7 +116,7 @@ useEditorStore.subscribe((state, prev) => {
   )
     useEditorStore.setState({ rustFrames: new Map() });
   // Выбор через список фигур, отмена группировки и вставка также меняют
-  // уровень редактирования. Контейнер компонента для Rust группой фигур не является.
+  // уровень редактирования. Корень схемы соответствует уровню null.
   if (
     state.scene?.backend === 'rust' &&
     state.sceneSource === 'draft' &&
@@ -127,7 +127,12 @@ useEditorStore.subscribe((state, prev) => {
     const selected = state.elements.find((e) => e.key === state.selectedIds[0]);
     if (selected) {
       const parent = state.elements.find((e) => e.key === selected.parentKey);
-      const active = parent?.rustShape && parent.type === 'group' ? parent.key : null;
+      const active =
+        parent?.type === 'group' &&
+        (parent.rustShape ||
+          (parent.rustDrawing && parent !== state.elements.find((e) => e.rustDrawing)))
+          ? parent.key
+          : null;
       if (active !== state.activeGroupKey) useEditorStore.setState({ activeGroupKey: active });
     }
   }

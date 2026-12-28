@@ -1,10 +1,11 @@
 import { useRustMenu } from './useRustMenu';
 import { RustContour } from './RustContour';
-import { enterRustGroup } from '../../../model/rustGroup';
+import { enterRustGroup, leaveRustGroup } from '../../../model/rustGroup';
 import { useEffect, useMemo, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useCurrentProjectGrant } from '@/core/access';
 import {
-  canvasLayout,
+  canvasScope,
+  containsPoint,
   dragChange,
   hitBox,
   selectionBox,
@@ -66,7 +67,10 @@ export function useRustPointer(enabled: boolean) {
     (s) => !!s.pendingPlacement || s.isSaving || s.sceneSource !== 'draft',
   );
   const active = useEditorStore((s) => (enabled ? s.activeGroupKey : null));
-  const boxes = useMemo(() => (elements ? canvasLayout(elements, active) : []), [elements, active]);
+  const { boxes, container } = useMemo(
+    () => canvasScope(elements ?? [], active),
+    [elements, active],
+  );
   const [drag, setDrag] = useState<Drag | null>(null);
   const context = useRustMenu();
   useRustKeys(enabled && edit && !context.menu, !!drag);
@@ -99,7 +103,7 @@ export function useRustPointer(enabled: boolean) {
       )
         return;
       const hit = hitBox(boxes, ids, position(e), zoom);
-      if (hit?.mode === 'move' && !hit.box.node) enterRustGroup(hit.box.key);
+      if (hit?.mode === 'move') enterRustGroup(hit.box.key);
     },
     onPointerDownCapture(e: PointerEvent<HTMLDivElement>) {
       if (
@@ -153,11 +157,19 @@ export function useRustPointer(enabled: boolean) {
       if (!drag || drag.id !== e.pointerId) return;
       setDrag(null);
       const end = position(e);
-      if (
-        elements !== drag.source ||
-        Math.hypot(end.x - drag.start.x, end.y - drag.start.y) * zoom < 3
-      )
+      if (elements !== drag.source) return;
+      if (Math.hypot(end.x - drag.start.x, end.y - drag.start.y) * zoom < 3) {
+        if (
+          container &&
+          !drag.hit &&
+          !e.shiftKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !containsPoint(container, end)
+        )
+          leaveRustGroup();
         return;
+      }
       if (drag.hit) {
         runRustAction(
           proposal({ ...drag, point: end, precise: e.altKey }),

@@ -15,7 +15,14 @@ import { editRustNode, placeRustNode } from '@/modules/editor/model/rustNodes';
 import { runRustAction as act } from '@/modules/editor/model/rustCanvas';
 import { placeRustShape } from '@/modules/editor/model/placeRustShape';
 import { editRustProperty } from '@/modules/editor/model/editRustProperty';
-import { canvasLayout } from '@/modules/editor/lib/rustCanvasLayout';
+import { enterRustGroup, leaveRustGroup } from '@/modules/editor/model/rustGroup';
+import {
+  canvasLayout,
+  canvasScope,
+  hitBox,
+  dragChange,
+  containsPoint,
+} from '@/modules/editor/lib/rustCanvasLayout';
 import { changeNode, validateTree } from '@/modules/editor/lib/rustNodes';
 const place = { x: 0, y: 0, w: 800, h: 600 };
 const document: SceneDocument = {
@@ -128,6 +135,56 @@ it('сохраняет правки фигур до и после поворот
     saved,
   );
 });
+it('выбирает целое поддерево, входит по одному уровню и переносит в координатах родителя', async () => {
+  const { scene, elements } = await open();
+  await placeRustNode(scene, 'component', { x: 200, y: 100 });
+  const outer = selected();
+  editRustNode(outer, { place: { rotation: 90, w: 50, h: 50 } });
+  await placeRustNode(scene, 'component', { x: 100, y: 160 }, outer);
+  const inner = selected();
+  await placeRustShape(scene, 'rectangle', 80, 200, inner);
+  const shape = selected();
+  const scope = () => canvasScope(current(), store.getState().activeGroupKey);
+  const point = { x: 70, y: 210 };
+  const hit = () => hitBox(scope().boxes, [], point, 1)?.box;
+  expect(store.getState().activeGroupKey).toBe(inner);
+  expect(hit()?.key).toBe(shape);
+  leaveRustGroup();
+  expect(selected()).toBe(inner);
+  expect(store.getState().activeGroupKey).toBe(outer);
+  expect(containsPoint(scope().container!, point)).toBe(true);
+  expect(containsPoint(scope().container!, { x: 500, y: 500 })).toBe(false);
+  leaveRustGroup();
+  expect(selected()).toBe(outer);
+  expect(store.getState().activeGroupKey).toBeNull();
+  expect(scope().boxes.map((b) => b.key)).toEqual([outer]);
+  expect(hit()?.key).toBe(outer);
+  enterRustGroup(inner);
+  expect(store.getState().activeGroupKey).toBeNull();
+  const before = current();
+  enterRustGroup(outer);
+  expect(hit()?.key).toBe(inner);
+  enterRustGroup(inner);
+  expect(hit()?.key).toBe(shape);
+  leaveRustGroup();
+  expect(current()).toBe(before);
+  const box = hit()!;
+  const child = before.find((e) => e.key === inner)!.rustDrawing!;
+  expect(act(dragChange(box, 'move', point, { x: 50, y: 250 }, true))).toBe(true);
+  const saved = applyRustPositionEdits(
+    document,
+    collectRustPositionEdits(document, elements, current()),
+  );
+  expect(saved.root.children[0]).toMatchObject({
+    component: {
+      place: { x: 200, y: 100 },
+      children: [{ component: { ...child, place: { ...child.place, x: 100, y: 120 } } }],
+    },
+  });
+  expect(store.getState().activeGroupKey).toBe(outer);
+  expect(act('undo')).toBe(true);
+  expect(treeRoot(current())).toEqual(treeRoot(before));
+});
 it('изолирует параметры экземпляров, не разворачивает шаблон в PUT', async () => {
   const { scene, elements } = await open();
   const get = vi
@@ -143,6 +200,8 @@ it('изолирует параметры экземпляров, не разв�
     editRustNode(first, { place: { w: 240 }, label: 'А', args: [{ param: 'rate', value: 0 }] }),
   ).toBe(true);
   expect(canvasLayout(current())).toHaveLength(2);
+  enterRustGroup(first);
+  expect(store.getState().activeGroupKey).toBeNull();
   expect(
     current()
       .filter((e) => e.type === 'text')
