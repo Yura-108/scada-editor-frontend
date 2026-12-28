@@ -55,6 +55,17 @@ export function useRustKeys(enabled: boolean, dragging: boolean) {
         state.selectMultiple(items.filter((b) => !b.node && b.parent === parent).map((b) => b.key));
         return;
       }
+      if (
+        !ctrl &&
+        e.shiftKey &&
+        !dragging &&
+        (e.code === 'KeyH' || e.code === 'KeyV') &&
+        state.elements.some((el) => el.rustShape && el.key === state.selectedIds[0])
+      ) {
+        e.preventDefault();
+        if (!e.repeat) runRustAction(e.code === 'KeyH' ? 'flipX' : 'flipY');
+        return;
+      }
       if (keys[e.code]) {
         e.preventDefault();
         if (!e.repeat && (ctrl || state.selectedIds.length)) runRustAction(keys[e.code]);

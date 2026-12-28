@@ -38,6 +38,17 @@ export async function verifyAppearance(page, stage) {
     await page.getByRole('option', { name: value, exact: true }).click();
   };
   await create('Многоугольник', 705, 300);
+  const outline = page.locator('[data-rust-contour="polygon"] polygon');
+  const transform = () => outline.locator('..').getAttribute('transform');
+  await page
+    .getByRole('button', { name: 'Отразить по вертикали (Shift + V)', exact: true })
+    .click();
+  assert.match(await transform(), /scale\(1 -1\)/);
+  await stage.click({ position: { x: 730, y: 330 }, button: 'right' });
+  await page.getByRole('button', { name: 'Отразить по горизонтали', exact: true }).click();
+  assert.match(await transform(), /scale\(-1 -1\)/);
+  await page.keyboard.press('Shift+h');
+  assert.match(await transform(), /scale\(1 -1\)/);
   await field('Количество углов', 6);
   await choose('Стиль контура', 'Пунктир');
   const selected = page.locator('[data-rust-contour="polygon"] polygon');
@@ -65,6 +76,8 @@ export function checkAppearance(root) {
   const props = (kind) => root.drawing.find((s) => s.kind === kind).props;
   assert.equal(props('polygon').points.length, 12);
   assert.equal(props('polygon').sides, 6);
+  assert.equal(props('polygon').flipY, true);
+  assert.ok(!props('polygon').flipX);
   assert.equal(props('polygon').strokeDasharray, '6 4');
   assert.equal(props('table').rows, 5);
   assert.deepEqual(props('table').colWidths, [2, 1, 1]);

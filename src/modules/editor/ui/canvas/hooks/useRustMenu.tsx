@@ -43,6 +43,10 @@ function items(hit: string | undefined, close: () => void): CanvasMenuState['ite
     command('На задний план', () => editRustLayer('back')),
   ];
   if (c) {
+    menu.push(
+      command('Отразить по горизонтали', () => runRustAction('flipX', ids)),
+      command('Отразить по вертикали', () => runRustAction('flipY', ids)),
+    );
     const groups = groupTargets(c, keys);
     const options = groups.map((g, i) => ({
       id: String(i),

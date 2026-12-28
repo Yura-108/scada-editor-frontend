@@ -1,3 +1,4 @@
+import { flipDrawing, type FlipAxis } from '../lib/rustFlip';
 import { activeFrame, editFrameDrawing } from '../lib/rustFrames';
 import { previewElements } from './rustFramePreview';
 import { toast } from 'sonner';
@@ -12,7 +13,7 @@ import { editRustNode } from './rustNodes';
 import { editorStore } from './editorStoreRef';
 import { canEditRustDraft } from './rustEditAccess';
 
-export type RustAction = DrawingAction | 'copy' | 'paste' | 'undo' | 'redo';
+export type RustAction = FlipAxis | DrawingAction | 'copy' | 'paste' | 'undo' | 'redo';
 let clipboard:
   | { scene: number; project: number; data: ReturnType<typeof copyDrawing>; offset: number }
   | undefined;
@@ -36,6 +37,8 @@ export function runRustAction(action: RustAction, ids?: string[]) {
     if (node && action !== 'paste') {
       if (typeof action === 'object') return editRustNode(node.key, { place: action });
       if (action === 'delete' || action === 'duplicate') return editRustNode(node.key, action);
+      if (action === 'flipX' || action === 'flipY')
+        throw Error('Для отражения выберите фигуры рисунка.');
       throw new Error('Для копии компонента используйте Ctrl+D.');
     }
     const refs = elements.filter((e) => wanted.has(e.key) && e.rustShape).map((e) => e.rustShape!);
@@ -67,8 +70,9 @@ export function runRustAction(action: RustAction, ids?: string[]) {
       return true;
     }
     // Копируем только изменяемую часть компонента, без поддерева, тегов и скриптов.
+    const flip = action === 'flipX' || action === 'flipY';
     const component =
-      typeof action === 'object'
+      flip || typeof action === 'object'
         ? source
         : {
             ...source,
@@ -78,7 +82,8 @@ export function runRustAction(action: RustAction, ids?: string[]) {
     const frame = activeFrame(source, parent.key, store.getState().rustFrames);
     let updated = component;
     let selection = keys;
-    if (typeof action === 'object') {
+    if (flip) updated = flipDrawing(source, frame?.key, keys, action);
+    else if (typeof action === 'object') {
       const patch = { ...action };
       const visible = previewElements(store.getState());
       updated = editFrameDrawing(source, frame?.key, (visual) => {

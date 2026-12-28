@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import {
+  rustMirror,
   circleRadius,
   parseCurvePoints,
   GRID,
@@ -130,11 +131,19 @@ export function RustContour({
       el.type === 'group'
         ? [...el.composition, ...el.children].filter((k) => byKey[k]?.visible !== false)
         : [];
+    const mirror = rustMirror(el);
     const transform = top
       ? ''
       : `translate(${el.x} ${el.y}) rotate(${group?.rotation ?? el.rustRotation ?? 0})`;
     return (
-      <g key={el.key} transform={transform}>
+      <g
+        key={el.key}
+        transform={
+          mirror
+            ? `${transform} translate(${mirror.x} ${mirror.y}) scale(${mirror.sx} ${mirror.sy})`
+            : transform
+        }
+      >
         {children.length ? (
           <g transform={`scale(${group?.scaleX ?? 1} ${group?.scaleY ?? 1})`}>
             {children.map((k) => draw(byKey[k]))}

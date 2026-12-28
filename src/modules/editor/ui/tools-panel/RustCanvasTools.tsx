@@ -7,6 +7,8 @@ import {
   Undo2,
   Redo2,
   Trash2,
+  FlipHorizontal2,
+  FlipVertical2,
   RotateCw,
   CopyPlus,
 } from 'lucide-react';
@@ -56,6 +58,8 @@ export function RustCanvasTools() {
       },
       !selected || count !== 1,
     ],
+    [FlipHorizontal2, 'Отразить по горизонтали (Shift + H)', 'flipX', !selected?.rustShape],
+    [FlipVertical2, 'Отразить по вертикали (Shift + V)', 'flipY', !selected?.rustShape],
     [Trash2, 'Удалить (Delete)', 'delete', !selected],
   ] as const;
   return (

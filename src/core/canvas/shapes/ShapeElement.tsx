@@ -1,6 +1,6 @@
 'use client';
 
-import { parseDashArray } from '@/core/scene';
+import { parseDashArray, rustMirror } from '@/core/scene';
 import { Group, Path } from 'react-konva';
 import React from 'react';
 import { DiagramElement, LeafElement } from '@/core/scene';
@@ -191,12 +191,15 @@ export const ShapeElement = React.memo(function ShapeElement(props: ShapeElement
   const node = <ShapeElementBase {...props} />;
   const opacity =
     el.explicitShapeText && el.type !== 'image' && 'opacity' in el ? el.opacity : undefined;
-  return el.rustRotation || (opacity !== undefined && opacity !== 1) ? (
+  const mirror = rustMirror(el);
+  return mirror || el.rustRotation || (opacity !== undefined && opacity !== 1) ? (
     <Group
       x={el.x}
       y={el.y}
-      offsetX={el.x}
-      offsetY={el.y}
+      offsetX={el.x + (mirror?.x ?? 0)}
+      offsetY={el.y + (mirror?.y ?? 0)}
+      scaleX={mirror?.sx}
+      scaleY={mirror?.sy}
       rotation={el.rustRotation}
       opacity={opacity}
     >
