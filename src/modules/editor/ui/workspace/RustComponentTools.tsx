@@ -1,3 +1,4 @@
+import { RustMenuSettings } from './RustMenuSettings';
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { Component } from '@/shared/contracts/rust/Component';
@@ -21,6 +22,7 @@ export function ComponentTools(props: {
       <Button className="w-full" size="sm" disabled={props.disabled} onClick={() => setOpen(true)}>
         {title} · {bindings.length + actions.length + reactions.length}
       </Button>
+      <RustMenuSettings {...props} />
       {open && <ScriptDialog {...props} title={title} close={() => setOpen(false)} />}
     </div>
   );

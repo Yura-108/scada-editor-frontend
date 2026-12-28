@@ -1,3 +1,4 @@
+import { patchMonitorMenu } from './rustMenuEdits';
 import { checkFrameEdits } from './rustFrameEdits';
 import { scriptsChanged, patchScripts } from './rustScriptEdits';
 import { loadedTemplates } from './rustTree';
@@ -102,6 +103,7 @@ export function collectRustPositionEdits(
       !isEqual(before.drawing, after.drawing) ||
       before.initialFrame !== after.initialFrame ||
       !isEqual(before.frames, after.frames) ||
+      !isEqual(before.monitorMenu, after.monitorMenu) ||
       scriptsChanged(before, after) ||
       !isEqual(before.internalTags, after.internalTags) ||
       !isEqual(before.properties, after.properties) ||
@@ -205,6 +207,7 @@ function patchComponent(target: Component, { before, after }: DrawingEdit) {
   checkFrameEdits(target, before, after);
   const scripts = patchScripts(target, before, after);
   patchBehavior(target, before, after);
+  if (!isEqual(before.monitorMenu, after.monitorMenu)) patchMonitorMenu(target, before, after);
   Object.assign(target, scripts);
   if (after.initialFrame) target.initialFrame = after.initialFrame;
   else delete target.initialFrame;

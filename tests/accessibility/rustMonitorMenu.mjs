@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+export async function verifyMonitorMenu(page) {
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const root = button('Меню монитора · корень схемы');
+  const child = button('Меню монитора · компонент');
+  const dialog = page.getByRole('dialog');
+  const field = (name) => dialog.getByRole('textbox', { name, exact: true });
+  const apply = dialog.getByRole('button', { name: 'Применить к схеме' });
+  const width = field('Ширина, px');
+  await root.click();
+  await width.fill('119');
+  assert.ok(await apply.isDisabled());
+  await width.fill('200');
+  await field('Шрифт, px').fill('14');
+  await field('Высота пункта, px').fill('32');
+  const preview = dialog.getByRole('group', { name: 'Предпросмотр меню' });
+  const item = preview.getByText('Установить', { exact: true });
+  assert.equal(await preview.evaluate((el) => el.offsetWidth), 200);
+  assert.equal(await item.evaluate((el) => el.offsetHeight), 32);
+  assert.equal(await item.evaluate((el) => getComputedStyle(el).fontSize), '14px');
+  await apply.click();
+  await child.click();
+  assert.equal(await width.inputValue(), '');
+  await width.fill('260');
+  await apply.click();
+  await child.click();
+  await button('По умолчанию').click();
+  assert.equal(await width.inputValue(), '');
+  await dialog.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await child.click();
+  assert.equal(await width.inputValue(), '260');
+  await dialog.getByRole('button', { name: 'Отмена', exact: true }).click();
+}

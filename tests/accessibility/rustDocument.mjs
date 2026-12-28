@@ -1,3 +1,4 @@
+import { verifyMonitorMenu } from './rustMonitorMenu.mjs';
 import { exportSceneFile, importSceneFile } from './rustSceneFile.mjs';
 import { verifyAppearance, checkAppearance } from './rustAppearance.mjs';
 import { verifyGroup } from './rustGroup.mjs';
@@ -264,6 +265,8 @@ export async function verifyRustDocument(browser, freePort, waitForServer) {
       assert.deepEqual(savedRoot.properties[0].tag, { relative: 'ST' });
       assert.equal(savedRoot.properties[0].default, 3);
       const child = savedRoot.children[0].component;
+      assert.deepEqual(savedRoot.monitorMenu, { width: 200, fontSize: 14, itemHeight: 32 });
+      assert.deepEqual(child.monitorMenu, { width: 260 });
       assert.equal(child.frames[0].name, 'Пуск');
       assert.equal(child.initialFrame, undefined);
       assert.deepEqual(child.frames[0].overrides, []);
@@ -325,6 +328,7 @@ async function verifyEditorLayout(page) {
   await page.getByRole('tab', { name: 'Палитра' }).click();
   await verifyComponentTags(page);
   await verifyComponentScripts(page);
+  await verifyMonitorMenu(page);
   await verifyChildFrame(page);
   await page.getByText('Прямоугольник', { exact: true }).first().click();
   const stage = page.locator('.konvajs-content').first();

@@ -1,4 +1,4 @@
-import { monitorMenuStyles, readMonitorMenu } from '@/core/scene';
+import { rustMonitorMenuStyles } from '@/core/scene';
 import type { MonitorComponent } from '@/shared/contracts/rust';
 import { DropdownMenu } from 'radix-ui';
 import type { MenuChoice } from '../model/rustClick';
@@ -22,7 +22,7 @@ export function RustClickMenu({
   select: (choice: Choice) => void;
   close: () => void;
 }) {
-  const styles = monitorMenuStyles(readMonitorMenu(node.monitorMenu));
+  const styles = rustMonitorMenuStyles(node.monitorMenu);
   return (
     <DropdownMenu.Root
       open

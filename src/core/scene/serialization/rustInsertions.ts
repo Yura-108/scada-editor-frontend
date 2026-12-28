@@ -17,7 +17,12 @@ export function replaceRustDrawing(
     throw new Error('Компонент схемы изменился.');
   if (component.drawing.length > SHAPES_MAX)
     throw new Error('В рисунке допускается до ' + SHAPES_MAX + ' фигур.');
-  const container: GroupElement = { ...parent, type: 'group', rustDrawing: component };
+  const container: GroupElement = {
+    ...parent,
+    type: 'group',
+    rustDrawing: component,
+    monitorMenu: component.monitorMenu,
+  };
   const drawing: DiagramElement[] = [];
   const defaults = new Map(
     [...component.properties, ...component.internalTags].map((p) => [p.name, p.default]),

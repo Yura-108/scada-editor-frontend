@@ -22,6 +22,7 @@ export * from './element/circleFill';
 export * from './element/circleRadius';
 export * from './element/dashArray';
 export * from './element/monitorMenu';
+export { rustMonitorMenuStyles } from './element/rustMonitorMenu';
 export * from './element/trendSettings';
 export * from './element/curvePoints';
 export * from './element/tableBindings';
