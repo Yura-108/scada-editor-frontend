@@ -77,6 +77,7 @@ export {
   templateParams,
 } from './serialization/rustTree';
 export {
+  shapeElement,
   renderRustScene,
   renderMonitorDrawing,
   renderLoadedRustScene,

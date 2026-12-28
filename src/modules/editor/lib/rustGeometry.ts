@@ -1,3 +1,11 @@
+import {
+  renderedLeafBounds,
+  parseCurvePoints,
+  rustMirror,
+  shapeElement,
+  type DiagramElement,
+} from '@/core/scene';
+import { rustPolygonPoints } from './rustAppearance';
 import type { Component } from '@/shared/contracts/rust/Component';
 import type { Shape } from '@/shared/contracts/rust/Shape';
 import type { ShapeProps } from '@/shared/contracts/rust/ShapeProps';
@@ -7,8 +15,46 @@ export function turn(x: number, y: number, angle: number) {
   const a = (angle * Math.PI) / 180;
   return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) };
 }
+const defaults = new Map<string, never>();
+
+// Рамка в координатах родителя. Отступ до начала рисунка поворачивается
+// вместе с фигурой, родительские преобразования применяет canvasLayout.
+export function measuredBox(view: DiagramElement): Box | undefined {
+  if (
+    view.type !== 'line' &&
+    view.type !== 'polygon' &&
+    view.type !== 'curve' &&
+    view.type !== 'text'
+  )
+    return;
+  if (view.type === 'text' && !view.text) return;
+  const points =
+    view.type === 'polygon'
+      ? rustPolygonPoints(view)
+      : view.type === 'curve'
+        ? parseCurvePoints(view.points)
+        : undefined;
+  const b = renderedLeafBounds(points && points !== view.points ? { ...view, points } : view);
+  const mirror = rustMirror(view);
+  const dx = mirror?.sx === -1 ? mirror.x - (b.maxX - view.x) : b.minX - view.x;
+  const dy = mirror?.sy === -1 ? mirror.y - (b.maxY - view.y) : b.minY - view.y;
+  const rotation = view.rustRotation ?? 0;
+  const offset = turn(dx, dy, rotation);
+  return {
+    x: view.x + offset.x,
+    y: view.y + offset.y,
+    w: b.maxX - b.minX,
+    h: b.maxY - b.minY,
+    rotation,
+  };
+}
+
 export function geometry(shape: Shape, override?: ShapeProps): Box {
   const p = { ...shape.props, ...override };
+  if (['line', 'polygon', 'curve', 'text'].includes(shape.kind)) {
+    const box = measuredBox(shapeElement(shape, p, shape.key, '', undefined, defaults));
+    if (box) return box;
+  }
   const size = p.radius ? 2 * p.radius : undefined;
   return {
     x: p.x ?? 0,
@@ -67,12 +113,14 @@ export function transformDrawing(component: Component, keys: string[], change: P
   const target = { ...original, ...change };
   if (
     !Object.values(target).every((n) => Number.isFinite(n) && Math.abs(n) <= 1e7) ||
-    target.w <= 0 ||
-    target.h <= 0
+    target.w < 0 ||
+    target.h < 0 ||
+    (target.w === 0) !== (original.w === 0) ||
+    (target.h === 0) !== (original.h === 0)
   )
     throw new Error('Проверьте размер и координаты фигуры.');
-  const scaleX = target.w / original.w,
-    scaleY = target.h / original.h;
+  const scaleX = original.w ? target.w / original.w : 1,
+    scaleY = original.h ? target.h / original.h : 1;
   const affected = descendants(component.drawing, keys);
   for (const shape of component.drawing) {
     if (!affected.has(shape.key)) continue;
@@ -91,21 +139,36 @@ export function transformDrawing(component: Component, keys: string[], change: P
     const y = target.y + (before.y - original.y) * scaleY;
     const w = before.w * scaleX,
       h = before.h * scaleY;
-    if (x !== before.x) write({ x });
-    if (y !== before.y) write({ y });
+    // Масштабируем и смещение опорной точки. У линии она часто находится в середине.
+    const ox = visual.x ?? 0,
+      oy = visual.y ?? 0;
+    const shift = turn(ox - before.x, oy - before.y, -before.rotation);
+    // При отражении Konva использует ширину и высоту модели как смещение.
+    const mx = visual.flipX ? (visual.w || 80) * scaleX - (w || 80) : 0;
+    const my = visual.flipY ? (visual.h || 40) * scaleY - (h || 40) : 0;
+    const delta = turn(shift.x * scaleX + mx, shift.y * scaleY + my, before.rotation);
+    const nx = scaleX === 1 && scaleY === 1 ? ox + (x - before.x) : x + delta.x;
+    const ny = scaleX === 1 && scaleY === 1 ? oy + (y - before.y) : y + delta.y;
+    if (nx !== ox) write({ x: nx });
+    if (ny !== oy) write({ y: ny });
     if (change.rotation !== undefined && keys.includes(shape.key))
       write({ rotation: target.rotation });
     if (
       shape.kind === 'line' &&
-      (scaleX !== 1 || scaleY !== 1 || visual.x1 !== undefined || visual.x2 !== undefined)
+      (scaleX !== 1 ||
+        scaleY !== 1 ||
+        visual.x1 !== undefined ||
+        visual.x2 !== undefined ||
+        visual.y1 !== undefined ||
+        visual.y2 !== undefined)
     ) {
-      const px = (v: number) => x + (v - before.x) * scaleX,
-        py = (v: number) => y + (v - before.y) * scaleY;
+      const px = (v: number) => nx + (v - ox) * scaleX,
+        py = (v: number) => ny + (v - oy) * scaleY;
       write({
-        x1: px(visual.x1 ?? before.x),
-        y1: py(visual.y1 ?? before.y),
-        x2: px(visual.x2 ?? before.x + before.w),
-        y2: py(visual.y2 ?? before.y),
+        x1: px(visual.x1 ?? ox),
+        y1: py(visual.y1 ?? oy),
+        x2: px(visual.x2 ?? ox + 80),
+        y2: py(visual.y2 ?? oy),
       });
     }
     if (scaleX === 1 && scaleY === 1) continue;
@@ -121,8 +184,13 @@ export function transformDrawing(component: Component, keys: string[], change: P
       });
     } else {
       write({ w, h });
-      if (visual.points)
-        write({ points: visual.points.map((n, i) => n * (i % 2 ? scaleY : scaleX)) });
+      const points =
+        shape.kind === 'polygon'
+          ? rustPolygonPoints(visual)
+          : shape.kind === 'curve'
+            ? parseCurvePoints(visual.points)
+            : visual.points;
+      if (points) write({ points: points.map((n, i) => n * (i % 2 ? scaleY : scaleX)) });
       if (shape.kind === 'text')
         write({
           autoWidth: false,

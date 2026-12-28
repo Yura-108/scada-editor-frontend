@@ -48,7 +48,11 @@ export function flipDrawing(
       const i = byKey.get(key)!;
       const s = layout.drawing[i];
       const p = s.props;
-      const b = boxes.get(key)!;
+      const measured = boxes.get(key)!;
+      // Отражение в Konva задано относительно начала модели и её w/h.
+      const b = ['line', 'polygon', 'curve', 'text'].includes(s.kind)
+        ? { x: p.x ?? 0, y: p.y ?? 0, w: p.w || 80, h: p.h || 40, rotation: measured.rotation }
+        : measured;
       const offset = turn(horizontal ? b.w : 0, horizontal ? 0 : b.h, -b.rotation);
       const x = coordinate(dx + (horizontal ? -b.x : b.x) - offset.x);
       const y = coordinate(dy + (horizontal ? b.y : -b.y) - offset.y);

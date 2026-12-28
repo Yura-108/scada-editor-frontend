@@ -14,6 +14,14 @@ export function polygonPoints(n: number, w: number, h: number) {
   }
   return points;
 }
+// Как в PolygonShapeElement, вершины могут отсутствовать в импортированной схеме.
+export function rustPolygonPoints(p: Pick<ShapeProps, 'points' | 'sides' | 'radius' | 'w' | 'h'>) {
+  const count = Math.max(3, Math.min(1000, Math.round(p.sides || 3)));
+  if (p.points?.length === count * 2) return p.points;
+  const d = 2 * (p.radius || 40);
+  return polygonPoints(count, d, d).map((v, i) => v + (((i % 2 ? p.h : p.w) ?? 0) - d) / 2);
+}
+
 export function resizeTracks(values: number[] | undefined, count: number) {
   if (!Number.isInteger(count) || count < 1 || count > TABLE_SIDE_MAX)
     throw Error('Проверьте размер таблицы.');

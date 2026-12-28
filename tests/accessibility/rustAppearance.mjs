@@ -37,6 +37,16 @@ export async function verifyAppearance(page, stage) {
     await panel.getByRole('combobox', { name, exact: true }).click();
     await page.getByRole('option', { name: value, exact: true }).click();
   };
+  await create('Линия', 705, 300);
+  const contour = page.locator('[data-rust-contour="line"]');
+  await contour.waitFor({ state: 'attached' });
+  assert.doesNotMatch(await contour.innerHTML(), /NaN|Infinity/);
+  assert.equal(await panel.getByLabel('Высота', { exact: true }).inputValue(), '0');
+  await field('Ширина', 140);
+  assert.equal(await panel.getByLabel('Ширина', { exact: true }).inputValue(), '140');
+  if (process.env.SCADA_LINE_SCREENSHOT)
+    await page.screenshot({ path: process.env.SCADA_LINE_SCREENSHOT, animations: 'disabled' });
+  await page.getByRole('button', { name: 'Удалить (Delete)', exact: true }).click();
   await create('Многоугольник', 705, 300);
   const outline = page.locator('[data-rust-contour="polygon"] polygon');
   const transform = () => outline.locator('..').getAttribute('transform');

@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import {
+  measureText,
   rustMirror,
   circleRadius,
   parseCurvePoints,
@@ -8,7 +9,7 @@ import {
   type DiagramElement,
   type LeafElement,
 } from '@/core/scene';
-import { polygonPoints } from '../../../lib/rustAppearance';
+import { rustPolygonPoints } from '../../../lib/rustAppearance';
 import type { HandleBox } from '../../../lib/rustCanvasLayout';
 import type { Box } from '../../../lib/rustGeometry';
 
@@ -48,19 +49,16 @@ function outline(el: LeafElement) {
   const vectorEffect = 'non-scaling-stroke';
   const w = el.w || 80,
     h = el.h || 40;
+  if (el.type === 'text' && el.text) {
+    const size = measureText(el);
+    return <rect vectorEffect={vectorEffect} width={size.w} height={size.h} />;
+  }
   if (el.type === 'circle') {
     const r = circleRadius(el.radius, el.w);
     return <circle vectorEffect={vectorEffect} cx={r} cy={r} r={r} />;
   }
   if (el.type === 'polygon') {
-    const n = el.sides || 3;
-    const diameter = 2 * (el.radius || 40);
-    const points =
-      el.points?.length === n * 2
-        ? el.points
-        : polygonPoints(Math.max(3, Math.min(1000, Math.round(n))), diameter, diameter).map(
-            (v, i) => v + ((i % 2 ? h : w) - diameter) / 2,
-          );
+    const points = rustPolygonPoints(el);
     return <polygon vectorEffect={vectorEffect} points={points.join(' ')} />;
   }
   if (el.type === 'arc')
@@ -154,12 +152,15 @@ export function RustContour({
       </g>
     );
   }
-  const sx = item.node && !root.rustInstance ? 1 : box.w / item.w;
-  const sy = item.node && !root.rustInstance ? 1 : box.h / item.h;
+  const sx = !item.w || (item.node && !root.rustInstance) ? 1 : box.w / item.w;
+  const sy = !item.h || (item.node && !root.rustInstance) ? 1 : box.h / item.h;
   return (
     <g data-rust-contour={root.type} strokeLinejoin="round" strokeLinecap="round">
       <defs>
-        <g id={id} transform={`scale(${zoom * sx} ${zoom * sy})`}>
+        <g
+          id={id}
+          transform={`scale(${zoom * sx} ${zoom * sy}) translate(${item.offset?.x ?? 0} ${item.offset?.y ?? 0})`}
+        >
           {draw(root, true)}
         </g>
         <mask

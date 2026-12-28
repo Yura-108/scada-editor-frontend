@@ -49,7 +49,7 @@ export function shapeElement(
   parentKey: string,
   parentProps: ShapeProps | undefined,
   defaults: Defaults,
-  fields: ReturnType<typeof rustDrawingFields>,
+  fields?: ReturnType<typeof rustDrawingFields>,
 ): DiagramElement {
   const { cells, trend, source, value, text, rotation, ...visual } = props;
   const displayValue = (source ? defaults.get(source) : undefined) ?? value;
@@ -78,7 +78,7 @@ export function shapeElement(
     ...(cells && {
       cells: Object.fromEntries(
         cells.map(({ row, col, source, ...cell }) => {
-          const field = source ? fields.cell(source) : undefined;
+          const field = source ? fields?.cell(source) : undefined;
           return [
             `${row}_${col}`,
             { ...cell, value: field === undefined ? cell.value : String(field) },

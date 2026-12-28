@@ -50,7 +50,7 @@ const doc: SceneDocument = {
         props: { x: 105, y: 155, x1: 105, y1: 155, x2: 140, y2: 160 },
       },
       { key: 'label', kind: 'text', props: { x: 200, y: 130, w: 80, h: 20 } },
-      { key: 'poly', kind: 'polygon', props: { x: 300, y: 150, points: [0, 0, 20, 20] } },
+      { key: 'poly', kind: 'polygon', props: { x: 300, y: 150, points: [0, 0, 20, 20, 0, 20] } },
     ],
   },
 };
@@ -71,7 +71,7 @@ it('пересчитывает координаты группы и концов
 it('оставляет точки локальными, сохраняет поворот и разрешает совпадение ключей', () => {
   const root = structuredClone(doc.root);
   const c = extractComponent(root, ['poly']);
-  expect(c.drawing[0].props.points).toEqual([0, 0, 20, 20]);
+  expect(c.drawing[0].props.points).toEqual([0, 0, 20, 20, 0, 20]);
   root.drawing.push({ key: 'poly', kind: 'circle', props: {} });
   c.place.rotation = 45;
   const [group] = unpackComponent(root, c.key);

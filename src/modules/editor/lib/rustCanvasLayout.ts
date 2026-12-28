@@ -1,5 +1,5 @@
 import { getRenderedElement, sortByZIndex, type DiagramElement } from '@/core/scene';
-import { bounds, turn, type Box } from './rustGeometry';
+import { bounds, measuredBox, turn, type Box } from './rustGeometry';
 type Point = { x: number; y: number };
 export type HandleBox = Box & {
   key: string;
@@ -9,6 +9,7 @@ export type HandleBox = Box & {
   parent: string | null;
   round: boolean;
   node?: boolean;
+  offset?: Point;
 };
 export const localPoint = (box: Box, p: Point) => turn(p.x - box.x, p.y - box.y, -box.rotation);
 
@@ -30,7 +31,10 @@ export function canvasLayout(elements: DiagramElement[], activeGroupKey: string 
     if (!inside && el.rustShape && !path.has(el.key)) return;
     const view = getRenderedElement(el);
     if (view.visible === false) return;
-    const delta = turn(view.x, view.y, angle);
+    const measured = measuredBox(view);
+    const localX = measured?.x ?? view.x,
+      localY = measured?.y ?? view.y;
+    const delta = turn(localX, localY, angle);
     const x = origin.x + delta.x,
       y = origin.y + delta.y;
     const rotation =
@@ -42,14 +46,15 @@ export function canvasLayout(elements: DiagramElement[], activeGroupKey: string 
         key: el.key,
         node,
         parent: el.parentKey,
-        localX: view.x,
-        localY: view.y,
+        localX,
+        localY,
+        offset: measured && turn(view.x - localX, view.y - localY, -measured.rotation),
         x,
         y,
         rotation,
         parentAngle: angle,
-        w: view.w || 80,
-        h: Math.max(view.h || 40, 1),
+        w: measured?.w ?? (view.w || 80),
+        h: measured?.h ?? Math.max(view.h || 40, 1),
         round: el.type === 'circle' || el.type === 'arc',
       });
       if (!node) return;
@@ -98,8 +103,8 @@ export function dragChange(
   }
   if (mode === 'size') {
     const p = localPoint(box, point);
-    const w = Math.max(1, snap(p.x));
-    return { w, h: box.round ? w : Math.max(1, snap(p.y)) };
+    const w = box.w === 0 ? 0 : Math.max(1, snap(p.x));
+    return { w, h: box.round ? w : box.h === 0 ? 0 : Math.max(1, snap(p.y)) };
   }
   const angle = (p: Point) => (Math.atan2(p.y - box.y, p.x - box.x) * 180) / Math.PI;
   const rotation = box.rotation - box.parentAngle + angle(point) - angle(start);

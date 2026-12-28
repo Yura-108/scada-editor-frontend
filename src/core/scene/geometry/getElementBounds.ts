@@ -1,8 +1,8 @@
-import {absolutePosition} from "./getAbsolutePosition";
-import {DiagramElement, LeafElement} from "../types/editorElement.type";
-import {getRenderedElement} from "../render/getRenderedElement";
-import {ElementIndex, getChildElements, getElementIndex} from "../element/elementIndex";
-import {measureText} from "./measureText";
+import { absolutePosition } from './getAbsolutePosition';
+import { DiagramElement, LeafElement } from '../types/editorElement.type';
+import { getRenderedElement } from '../render/getRenderedElement';
+import { ElementIndex, getChildElements, getElementIndex } from '../element/elementIndex';
+import { measureText } from './measureText';
 
 /**
  * Габарит элемента И его начало координат — это РАЗНЫЕ вещи, и путать их нельзя.
@@ -44,10 +44,16 @@ export interface ElementBounds {
  * на холсте стоит ровно.
  */
 const rotationOf = (rendered: LeafElement): number =>
-  rendered.type === "arc" || rendered.type === "text" ? 0 : (rendered.rotate || 0);
+  rendered.type === 'arc' || rendered.type === 'text' ? 0 : rendered.rotate || 0;
 
 /** Габаритный прямоугольник повёрнутого бокса w×h с левым верхним углом в (x, y). */
-const rotatedBoxBounds = (x: number, y: number, w: number, h: number, rotate: number): ElementBounds => {
+const rotatedBoxBounds = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  rotate: number,
+): ElementBounds => {
   const cx = x + w / 2;
   const cy = y + h / 2;
   const radians = (rotate * Math.PI) / 180;
@@ -56,8 +62,16 @@ const rotatedBoxBounds = (x: number, y: number, w: number, h: number, rotate: nu
   const dx = w / 2;
   const dy = h / 2;
 
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const p of [{x: -dx, y: -dy}, {x: dx, y: -dy}, {x: dx, y: dy}, {x: -dx, y: dy}]) {
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
+  for (const p of [
+    { x: -dx, y: -dy },
+    { x: dx, y: -dy },
+    { x: dx, y: dy },
+    { x: -dx, y: dy },
+  ]) {
     const px = cx + p.x * cos - p.y * sin;
     const py = cy + p.x * sin + p.y * cos;
     if (px < minX) minX = px;
@@ -66,7 +80,7 @@ const rotatedBoxBounds = (x: number, y: number, w: number, h: number, rotate: nu
     if (py > maxY) maxY = py;
   }
 
-  return {minX, minY, maxX, maxY, absX: x, absY: y};
+  return { minX, minY, maxX, maxY, absX: x, absY: y };
 };
 
 /**
@@ -77,9 +91,9 @@ const rotatedBoxBounds = (x: number, y: number, w: number, h: number, rotate: nu
  * ним, рамка группы обжимала пустоту, направляющие липли не к тем краям, а поворот
  * (`transformSelection`) отражал текст относительно фантомного квадрата.
  */
-const textBounds = (rendered: LeafElement, abs: {x: number; y: number}): ElementBounds => {
-  const {w, h} = measureText(rendered);
-  return {minX: abs.x, minY: abs.y, maxX: abs.x + w, maxY: abs.y + h, absX: abs.x, absY: abs.y};
+const textBounds = (rendered: LeafElement, abs: { x: number; y: number }): ElementBounds => {
+  const { w, h } = measureText(rendered);
+  return { minX: abs.x, minY: abs.y, maxX: abs.x + w, maxY: abs.y + h, absX: abs.x, absY: abs.y };
 };
 
 /**
@@ -91,13 +105,16 @@ const textBounds = (rendered: LeafElement, abs: {x: number; y: number}): Element
 const groupChildrenBounds = (
   el: DiagramElement,
   index: ElementIndex,
-  abs: {x: number; y: number},
+  abs: { x: number; y: number },
   boundsOf: (child: DiagramElement) => ElementBounds,
 ): ElementBounds | null => {
   const children = getChildElements(el.key, index);
   if (!children.length) return null;
 
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   for (const child of children) {
     const b = boundsOf(child);
     if (b.minX < minX) minX = b.minX;
@@ -106,13 +123,13 @@ const groupChildrenBounds = (
     if (b.maxY > maxY) maxY = b.maxY;
   }
 
-  return {minX, minY, maxX, maxY, absX: abs.x, absY: abs.y};
+  return { minX, minY, maxX, maxY, absX: abs.x, absY: abs.y };
 };
 
 /** Разбирает `points` полигона: массив чисел либо JSON-строка. */
 const parsePoints = (raw: unknown): number[] => {
   if (Array.isArray(raw)) return raw as number[];
-  if (typeof raw !== "string") return [];
+  if (typeof raw !== 'string') return [];
   try {
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -128,19 +145,21 @@ export const getElementBounds = (el: DiagramElement, elements: DiagramElement[])
  * Rendered-aware variant: uses getRenderedElement for x/y/w/h/points. Use this when
  * you need the actual visual position (e.g. before grouping elements that were dragged).
  */
-export const getElementBoundsRendered = (el: DiagramElement, elements: DiagramElement[]): ElementBounds =>
-  elementBoundsRendered(el, getElementIndex(elements));
+export const getElementBoundsRendered = (
+  el: DiagramElement,
+  elements: DiagramElement[],
+): ElementBounds => elementBoundsRendered(el, getElementIndex(elements));
 
 /** Базовые (не rendered) границы поверх готового индекса. */
 export function elementBounds(el: DiagramElement, index: ElementIndex): ElementBounds {
   const abs = absolutePosition(el, index, false);
 
-  if (el.type === "group") {
-    const groupBounds = groupChildrenBounds(el, index, abs, child => elementBounds(child, index));
+  if (el.type === 'group') {
+    const groupBounds = groupChildrenBounds(el, index, abs, (child) => elementBounds(child, index));
     if (groupBounds) return groupBounds;
   }
 
-  if (el.type === "line") {
+  if (el.type === 'line') {
     const offsetX = abs.x - (el.x || 0);
     const offsetY = abs.y - (el.y || 0);
 
@@ -154,7 +173,10 @@ export function elementBounds(el: DiagramElement, index: ElementIndex): ElementB
       minY: Math.min(absY1, absY2),
       maxX: Math.max(absX1, absX2),
       maxY: Math.max(absY1, absY2),
-      absX1, absY1, absX2, absY2,
+      absX1,
+      absY1,
+      absX2,
+      absY2,
       absX: abs.x,
       absY: abs.y,
     };
@@ -162,7 +184,7 @@ export function elementBounds(el: DiagramElement, index: ElementIndex): ElementB
 
   const rendered = getRenderedElement(el) as LeafElement;
 
-  if (rendered.type === "text") return textBounds(rendered, abs);
+  if (rendered.type === 'text') return textBounds(rendered, abs);
 
   const w = rendered.w || 0;
   const h = rendered.h || 0;
@@ -185,12 +207,24 @@ export function elementBoundsRendered(el: DiagramElement, index: ElementIndex): 
   const abs = absolutePosition(el, index, true);
   const rendered = getRenderedElement(el) as LeafElement;
 
-  if (el.type === "group") {
-    const groupBounds = groupChildrenBounds(el, index, abs, child => elementBoundsRendered(child, index));
+  if (el.type === 'group') {
+    const groupBounds = groupChildrenBounds(el, index, abs, (child) =>
+      elementBoundsRendered(child, index),
+    );
     if (groupBounds) return groupBounds;
   }
 
-  if (el.type === "line" || rendered.type === "line") {
+  return renderedLeafBounds(rendered, abs, el.type);
+}
+
+/** Уже разрешённый вид фигуры. Здесь не читаем стор и не добавляем родителей повторно. */
+export function renderedLeafBounds(
+  view: DiagramElement,
+  abs: { x: number; y: number } = view,
+  type: DiagramElement['type'] = view.type,
+): ElementBounds {
+  const rendered = view as LeafElement;
+  if (type === 'line' || rendered.type === 'line') {
     const rx = rendered.x ?? 0;
     const ry = rendered.y ?? 0;
     const offsetX = abs.x - rx;
@@ -206,19 +240,25 @@ export function elementBoundsRendered(el: DiagramElement, index: ElementIndex): 
       minY: Math.min(absY1, absY2),
       maxX: Math.max(absX1, absX2),
       maxY: Math.max(absY1, absY2),
-      absX1, absY1, absX2, absY2,
+      absX1,
+      absY1,
+      absX2,
+      absY2,
       absX: abs.x,
       absY: abs.y,
     };
   }
 
   // Кривая — те же локальные точки, что у полигона (у неё это концы и направляющие).
-  const isPointsShape = (t: string) => t === "polygon" || t === "curve";
-  if (isPointsShape(el.type) || isPointsShape(rendered.type)) {
+  const isPointsShape = (t: string) => t === 'polygon' || t === 'curve';
+  if (isPointsShape(type) || isPointsShape(rendered.type)) {
     const pts = parsePoints(rendered.points);
 
     if (pts.length >= 2) {
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      let minX = Infinity,
+        minY = Infinity,
+        maxX = -Infinity,
+        maxY = -Infinity;
       for (let i = 0; i + 1 < pts.length; i += 2) {
         const px = abs.x + pts[i];
         const py = abs.y + pts[i + 1];
@@ -227,11 +267,11 @@ export function elementBoundsRendered(el: DiagramElement, index: ElementIndex): 
         if (py < minY) minY = py;
         if (py > maxY) maxY = py;
       }
-      return {minX, minY, maxX, maxY, absX: abs.x, absY: abs.y};
+      return { minX, minY, maxX, maxY, absX: abs.x, absY: abs.y };
     }
   }
 
-  if (el.type === "text" || rendered.type === "text") return textBounds(rendered, abs);
+  if (type === 'text' || rendered.type === 'text') return textBounds(rendered, abs);
 
   const w = rendered.w || 0;
   const h = rendered.h || 0;

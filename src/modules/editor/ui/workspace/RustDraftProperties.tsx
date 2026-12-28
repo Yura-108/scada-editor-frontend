@@ -18,7 +18,7 @@ import { NumberInput } from '@/shared/ui/field/NumberInput';
 import { PickerSelect } from '@/shared/ui/field/PickerSelect';
 import { useEditorStore } from '../../model/editorStore';
 import { runRustAction } from '../../model/rustCanvas';
-import type { Box } from '../../lib/rustGeometry';
+import { measuredBox, type Box } from '../../lib/rustGeometry';
 const fields = { x: 'X', y: 'Y', w: 'Ширина', h: 'Высота', rotation: 'Поворот, °' } as const;
 import { SaveButton } from '../tools-panel/SaveButton';
 
@@ -32,13 +32,15 @@ function CoordinateInput({
   value: number;
 }) {
   const field = useFieldContext();
+  const size = axis === 'w' || axis === 'h';
   return (
     <NumberInput
       id={field?.id}
       className="min-w-0 w-full"
       value={value}
-      min={axis === 'w' || axis === 'h' ? 1 : -RUST_MAX_COORDINATE}
-      max={RUST_MAX_COORDINATE}
+      min={size ? Math.min(value, 1) : -RUST_MAX_COORDINATE}
+      max={size && value === 0 ? 0 : RUST_MAX_COORDINATE}
+      displayPrecision={3}
       onCommit={(next) => runRustAction({ [axis]: next }, [shapeKey])}
     />
   );
@@ -123,6 +125,7 @@ export function RustDraftProperties() {
   );
   const preview = useEditorStore(previewElements);
   const shape = preview.find((element) => element.key === selected && element.rustShape);
+  const measured = shape && measuredBox(shape);
   const owner = shape
     ? elements.find((e) => e.rustDrawing?.key === shape.rustShape?.component)
     : node;
@@ -236,7 +239,10 @@ export function RustDraftProperties() {
                             key={shape.key}
                             shapeKey={shape.key}
                             axis={axis}
-                            value={axis === 'rotation' ? (shape.rustRotation ?? 0) : shape[axis]}
+                            value={
+                              measured?.[axis] ??
+                              (axis === 'rotation' ? (shape.rustRotation ?? 0) : shape[axis])
+                            }
                           />
                         </Field>
                       ))}
